@@ -31,7 +31,9 @@ describe("script", function()
         expect(load("@src/main.luau", 'return script.relative("../note.txt")\n')()).toBe("note.txt")
         expect(load("@src/init.luau", 'return script.relative("../note.txt")\n')()).toBe("note.txt")
 
-        expect(load("@/absolute/main.luau", 'return script.relative("note.txt")\n')()).toBe("/absolute/note.txt")
+        expect(load("@/absolute/main.luau", 'return script.relative("note.txt")\n')()).toBe(
+            fs.path.resolve("/absolute/note.txt")
+        )
 
         expect(script.relative("")).never.toBeNil()
 

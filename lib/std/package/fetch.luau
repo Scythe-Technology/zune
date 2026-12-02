@@ -5,6 +5,7 @@ local mem = zune.mem
 local ascii = zune.ascii
 local crypto = zune.crypto
 
+local fs = require("@zune/fs")
 local io = require("@zune/io")
 local uri = require("@zune/net/uri")
 local head = require("@zune/net/http/head")
@@ -97,15 +98,28 @@ function fetch.arrayToBuffer(array: BufferArray): buffer
     return dest
 end
 
+function fetch.fileUrl(path: string): string
+    local real = fs.realPathFileAlloc(io.cwd(), path)
+    local slashed = string.gsub(real, "\\", "/")
+    if not mem.startsWith(slashed, "/") then
+        slashed = `/{slashed}`
+    end
+    return `file://{slashed}`
+end
+
 local function fileUrlPath(url: string): string?
-    if not mem.eqlSlice(url, 0, "file://", 0, 7) then
+    if not mem.startsWith(url, "file://") then
         return nil
     end
     local parsed = uri.parse(url)
-    if parsed.path == "" then
-        error("file url missing path", 0)
+    local path = parsed.path
+    if zune.platform.os == "windows" then
+        local drive = string.match(path, "^/(%a:.*)$")
+        if drive then
+            path = drive
+        end
     end
-    return parsed.path
+    return path
 end
 
 local function joinUrl(base: string, location: string): string
@@ -113,7 +127,7 @@ local function joinUrl(base: string, location: string): string
         return location
     end
     local parsed = session.parseUrl(base)
-    if mem.eqlSlice(location, 0, "/", 0, 1) then
+    if mem.startsWith(location, "/") then
         local scheme = if parsed.tls then "https" else "http"
         local host = parsed.host
         if parsed.port ~= (if parsed.tls then 443 else 80) then

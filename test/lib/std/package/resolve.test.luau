@@ -316,7 +316,7 @@ return {
         local packed = `{store}/blob.tar`
         fs.writeFile(packed, blob)
         local hash = fetch.hashBuffer(blob)
-        local url = `file://{fs.realPathFileAlloc(io.cwd(), packed)}`
+        local url = fetch.fileUrl(packed)
         local cache = fs.path.join(slot.cacheRoot(), "pkg")
         testing.defer(function()
             pcall(fs.deleteFile, fs.path.join(cache, `sample-1.0.0-{hash}.tar`))
@@ -382,8 +382,8 @@ return {
         local plain_hash = fetch.hashBuffer(plain_tar)
         expect(#sample_hash).toBe(44)
         expect(#plain_hash).toBe(44)
-        local sample_url = `file://{fs.realPathFileAlloc(io.cwd(), sample_file)}`
-        local plain_url = `file://{fs.realPathFileAlloc(io.cwd(), plain_file)}`
+        local sample_url = fetch.fileUrl(sample_file)
+        local plain_url = fetch.fileUrl(plain_file)
         writePackage(
             root,
             "app",
@@ -886,7 +886,7 @@ error("foreign")
         local packed = `{store}/blob.tar`
         fs.writeFile(packed, blob)
         local hash = fetch.hashBuffer(blob)
-        local url = `file://{fs.realPathFileAlloc(io.cwd(), packed)}`
+        local url = fetch.fileUrl(packed)
         local cache = fs.path.join(slot.cacheRoot(), "pkg")
         testing.defer(function()
             pcall(fs.deleteFile, fs.path.join(cache, `P_-{hash}.tar`))

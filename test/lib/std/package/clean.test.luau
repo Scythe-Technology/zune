@@ -79,7 +79,7 @@ local function pinProject(dir: string): (string, string)
     local file = `{store}/blob.tar`
     fs.writeFile(file, blob)
     local hash = fetch.hashBuffer(blob)
-    local url = `file://{fs.realPathFileAlloc(io.cwd(), file)}`
+    local url = fetch.fileUrl(file)
     writePackage(dir, "app", `        b.dependency(\{ url = "{url}", hash = "{hash}" \})`)
     package.install({ dir = dir })
     local real = fs.realPathFileAlloc(io.cwd(), dir)

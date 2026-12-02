@@ -980,7 +980,11 @@ local function inside(path: string, root: string): boolean
     if path == root then
         return true
     end
-    return not mem.startsWith(fs.path.relative(root, path), "../")
+    local relative = fs.path.relative(root, path)
+    if fs.path.isAbsolute(relative) then
+        return false
+    end
+    return not mem.startsWith(relative, "../") and not mem.startsWith(relative, "..\\")
 end
 
 local function allow(ctx: Context, path: string): string

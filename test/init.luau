@@ -78,6 +78,7 @@ local function runTest(path: string, args: { string }?)
         TEMP = process.env.TEMP, -- windows
         TMP = process.env.TMP, -- windows
         PATHEXT = process.env.PATHEXT, -- windows
+        LOCALAPPDATA = process.env.LOCALAPPDATA, -- windows
     }
 
     if PARALLEL then
