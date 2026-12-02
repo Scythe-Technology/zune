@@ -97,7 +97,7 @@ local function relative(path: string, strip: string?): string
         return ""
     end
     local prefix = `{strip}/`
-    if #normal > #prefix and mem.eqlSlice(normal, 0, prefix, 0, #prefix) then
+    if #normal > #prefix and mem.startsWith(normal, prefix) then
         return string.sub(normal, #prefix + 1)
     end
     return normal
@@ -131,10 +131,7 @@ local function listed(path: string, files: { string }?): boolean
             if fs.path.globMatch(path, normal) or fs.path.globMatch(path, `{normal}/**`) then
                 return true
             end
-        elseif
-            path == normal
-            or mem.eqlSlice(path, #normal, "/", 0, 1) and mem.eqlSlice(path, 0, normal, 0, #normal)
-        then
+        elseif path == normal or mem.eqlSlice(path, #normal, "/", 0, 1) and mem.startsWith(path, normal) then
             return true
         end
     end
@@ -219,7 +216,7 @@ function archive.unpack(src: buffer, dest: string, options: UnpackOptions?): num
             return ""
         end
         local prefix = `{strip}/`
-        if #normal > #prefix and mem.eqlSlice(normal, 0, prefix, 0, #prefix) then
+        if #normal > #prefix and mem.startsWith(normal, prefix) then
             return string.sub(normal, #prefix + 1)
         end
         return normal

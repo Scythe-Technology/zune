@@ -1043,7 +1043,7 @@ local function aliasValue(from_dir: string, target: string): string
     if rel == ".." then
         return "../"
     end
-    if mem.eqlSlice(rel, 0, "./", 0, 2) or mem.eqlSlice(rel, 0, "../", 0, 3) then
+    if mem.startsWith(rel, "./") or mem.startsWith(rel, "../") then
         return rel
     end
     return `./{rel}`
@@ -1083,14 +1083,10 @@ local function copyPaths(value: any, label: string, target: string): { string }?
 end
 
 local function checkUrl(url: string)
-    if
-        mem.eqlSlice(url, 0, "https://", 0, 8)
-        or mem.eqlSlice(url, 0, "http://", 0, 7)
-        or mem.eqlSlice(url, 0, "file://", 0, 7)
-    then
+    if mem.startsWith(url, "https://") or mem.startsWith(url, "http://") or mem.startsWith(url, "file://") then
         return
     end
-    if mem.eqlSlice(url, 0, "git+https:", 0, 10) then
+    if mem.startsWith(url, "git+https:") then
         return
     end
     error(`unsupported url {url}`, 0)
@@ -1199,7 +1195,7 @@ local function download(
     local partial = partialPath()
     local hash: string
     local ok, err: any = pcall(function()
-        if mem.eqlSlice(url, 0, "git+https:", 0, 10) or mem.eqlSlice(url, 0, "git+http:", 0, 9) then
+        if mem.startsWith(url, "git+https:") or mem.startsWith(url, "git+http:") then
             local spool = partialPath()
             local tar, got = git.archive(url, spool, {
                 on_progress = on_progress,

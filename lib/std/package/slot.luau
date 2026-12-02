@@ -62,7 +62,7 @@ function slot.ensureDir(path: string)
 end
 
 function slot.rooted(path: string): boolean
-    return mem.eqlSlice(path, 0, "/", 0, 1) or mem.eqlSlice(path, 0, "\\", 0, 1)
+    return mem.startsWith(path, "/") or mem.startsWith(path, "\\")
 end
 
 function slot.noEscapes(path: string, phrase: string): string

@@ -46,7 +46,7 @@ function pack.sideband(src: buffer): buffer
         elseif data then
             if mem.eql(data, "packfile\n") then
                 mode = "pack"
-            elseif mem.eqlSlice(data, 0, "ERR ", 0, 4) then
+            elseif mem.startsWith(data, "ERR ") then
                 error((string.gsub(buffer.tostring(data), "\n", "")), 0)
             elseif mode == "pack" then
                 if mem.startsWith(data, "PACK") then
