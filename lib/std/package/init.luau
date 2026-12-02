@@ -547,11 +547,11 @@ end
 
 local package = {}
 
-function package.hostTarget(): string
+function package.hostTarget(short: boolean?): string
     local arch = zune.platform.cpu.arch
     local os_name = zune.platform.os
     local abi = zune.platform.abi
-    if abi == "gnu" or abi == "musl" then
+    if not short or abi == "gnu" or abi == "musl" then
         return `{arch}-{os_name}-{abi}`
     end
     return `{arch}-{os_name}`

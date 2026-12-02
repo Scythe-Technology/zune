@@ -161,7 +161,7 @@ test("basic unix stream", function()
 end)
 
 test("basic unix datagram", function()
-    if not net.HAS_UNIX_SOCKETS then
+    if zune.platform.os == "windows" or not net.HAS_UNIX_SOCKETS then
         error("SkipTest", 0)
     end
     if fs.stat(fs.path.join(TEMP_DIR, "zune_test_a.sock")).kind ~= "none" then

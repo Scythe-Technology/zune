@@ -1531,7 +1531,7 @@ error("foreign")
             ["aarch64-macos"] = "samplelib.dylib",
             ["x86_64-windows"] = "samplelib.dll",
         }
-        local file_name = names[package.hostTarget()] or "samplelib.so"
+        local file_name = names[package.hostTarget()] or names[package.hostTarget(true)] or "samplelib.so"
         expect(fs.readFile(`{root}/{file_name}`)).toBe("libsample")
         expect(fs.readFile(`{root}/.zune/out/{file_name}`)).toBe("libsample")
 

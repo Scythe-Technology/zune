@@ -773,7 +773,7 @@ pub fn lua_symLink(self: *Dir, L: *VM.lua.State) !i32 {
     };
     const opts: Options = try L.Zcheckvalue(?Options, 4, null) orelse .{};
 
-    if (comptime builtin.os.tag == .windows or !L.isyieldable()) {
+    if (!L.isyieldable() or comptime builtin.os.tag == .windows) {
         // [SYNC]
         try self.dir.symLink(Zune.io(), target_path, sym_link_path, .{
             .is_directory = opts.is_directory,
