@@ -37,6 +37,7 @@ pub fn build(b: *std.Build) !void {
         .target = target,
         .optimize = fast_optimize,
         .Analysis = false,
+        .sanitize_c = .off,
     });
     const dep_zio = b.dependency("zio", .{ .target = target, .optimize = fast_optimize });
     const dep_tls = b.dependency("tls", .{ .target = target, .optimize = fast_optimize });
