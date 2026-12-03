@@ -485,9 +485,9 @@ test("invalid close code", function()
 end, 5)
 
 local function waitFor(pred: () -> boolean)
-    local started = os.clock()
+    local started = os.clock() + 2
     while not pred() do
-        if os.clock() - started > 2 then
+        if os.clock() > started then
             error("timed out waiting", 0)
         end
         task.wait(0.02)
@@ -574,7 +574,7 @@ test("server upgrade", function()
 
     sock:send("bye")
     waitFor(function()
-        return events[#events] == "close:1000"
+        return events[#events] == "close:1000" and client_events[#client_events] == "close:1000"
     end)
     expect(client_events).toBe(expect.similar({ "Echo: hi", "xyz", "Echo: bye", "close:1000" }))
     expect(sock:isConnected()).toBe(false)
