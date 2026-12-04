@@ -27,26 +27,29 @@ local Dependency = require("@zune/package/Dependency")
 
 trace.mask(getfenv())
 
+export type Node = Node.Node
+export type Dependency = Dependency.Dependency
+
 export type RegistryValue = {
     value: any,
 }
 
 export type CopyFile = {
-    node: Node.Node,
+    node: Node,
     key: string,
     override: boolean,
 }
 
 export type InstallFile = {
-    node: Node.Node,
+    node: Node,
     key: string,
     name: string,
     dir_text: string?,
-    dir_node: Node.Node?,
+    dir_node: Node?,
 }
 
 export type ModuleFile = {
-    dest: Node.Node,
+    dest: Node,
     value: any,
 }
 
@@ -64,10 +67,10 @@ export type PackageState = {
 export type BundleImage = {
     name: string,
     key: string,
-    entry: Node.Node?,
-    scripts: { Node.Node },
-    files: { Node.Node },
-    exe: Node.Node?,
+    entry: Node?,
+    scripts: { Node },
+    files: { Node },
+    exe: Node?,
     release: boolean?,
     trace: string,
 }
@@ -77,11 +80,11 @@ export type Package = {
     version: string?,
     dir: string,
     file: string?,
-    deps: { Node.Node },
+    deps: { Node },
     bundles: { BundleImage },
     paths: { string }?,
     config: any?,
-    scheduled: { Node.Node },
+    scheduled: { Node },
     state: PackageState,
 }
 
@@ -123,21 +126,21 @@ export type Context = {
     by_path: { [string]: Package },
     stack_path: { [string]: boolean },
     loaded: { Package },
-    live: { [Node.Node]: boolean },
-    waiting: { [Node.Node]: string },
-    settled: { [Node.Node]: boolean },
+    live: { [Node]: boolean },
+    waiting: { [Node]: string },
+    settled: { [Node]: boolean },
     next_id: number,
     meter: Meter,
     no_fetch: boolean,
     no_unpack: boolean,
-    missing: { Node.Node },
+    missing: { Node },
     copy_at: { [string]: Claim },
     install_at: { [string]: Claim },
     out: string?,
     failed: string,
     given: { [string]: any }?,
 
-    createNode: (ctx: Context, pkg: Package, kind: Node.Kind, name: string) -> Node.Node,
+    createNode: (ctx: Context, pkg: Package, kind: Node.Kind, name: string) -> Node,
 }
 
 export type LuauConfig = {
@@ -175,7 +178,7 @@ export type DependencySpec = {
 
 export type PlaceOptions = {
     --- Destination directory as a node, or a path relative to the build directory.
-    dir: (string | Node.Node)?,
+    dir: (string | Node)?,
     --- Target filename. Defaults to the source node's basename.
     name: string?,
 }
@@ -183,7 +186,7 @@ export type PlaceOptions = {
 export type CopyOptions = {
     --- Destination directory as a node, or a path relative to the build directory.
     --- Defaults to the current package directory.
-    dir: (string | Node.Node)?,
+    dir: (string | Node)?,
     --- Target filename. Defaults to the source node's basename.
     name: string?,
     --- Overwrite the destination if it already exists. Defaults to `false`.
@@ -194,14 +197,14 @@ export type CommandSpec = {
     --- Shell command to run.
     run: string,
     --- Input nodes copied into `ZUNE_INPUTS` before running the command.
-    inputs: { Node.Node }?,
+    inputs: { Node }?,
     --- Cache the step's output across runs. Defaults to `true`.
     cache: boolean?,
 }
 
 export type ExecuteSpec = {
     --- Input nodes copied into `ZUNE_INPUTS` before running the script.
-    inputs: { Node.Node }?,
+    inputs: { Node }?,
     --- Cache the step's output across runs. Defaults to `true`.
     cache: boolean?,
 }
@@ -209,13 +212,13 @@ export type ExecuteSpec = {
 export type BundleSpec = {
     --- File name of this executable.
     name: string,
+    --- Entry point of the executable.
+    entry: Node,
     --- Zune executable to patch. A path node or `b.runtime()`.
     --- Defaults to using `--zune-bin`, or the executable running the build.
-    exe: Node.Node?,
+    exe: Node?,
     --- Defaults to following the build's `debug` flag.
     release: boolean?,
-    --- Entry point of the executable.
-    entry: Node.Node?,
 }
 
 export type Build = {
@@ -238,7 +241,7 @@ export type Build = {
     ---
     --- @param spec - Dependency specification.
     --- @return The dependency handle.
-    dependency: (spec: DependencySpec) -> Dependency.Dependency,
+    dependency: (spec: DependencySpec) -> Dependency,
 
     --- Exports a named value for dependent packages to read via `dep:get(name)`.
     ---
@@ -280,7 +283,7 @@ export type Build = {
     ---
     --- @param item - File or directory node to install.
     --- @param options - Optional destination directory and filename.
-    install: (item: Node.Node, options: PlaceOptions?) -> (),
+    install: (item: Node, options: PlaceOptions?) -> (),
 
     --- Copies a file or directory into the current package.
     ---
@@ -296,7 +299,7 @@ export type Build = {
     --- @param item - File or directory node to copy.
     --- @param options - Optional destination directory, filename, and overwrite behavior.
     --- @return A node for the destination path (`dir:path(name)`), or `nil` for an unnamed export.
-    copy: (item: Node.Node, options: CopyOptions?) -> Node.Node?,
+    copy: (item: Node, options: CopyOptions?) -> Node?,
 
     --- Generates a Luau module (`return <value>`) inside the current package.
     ---
@@ -312,7 +315,7 @@ export type Build = {
     ---
     --- @param dest - Target file node inside the current package.
     --- @param value - Literal value, node, or table of those to serialize.
-    module: (dest: Node.Node, value: any) -> (),
+    module: (dest: Node, value: any) -> (),
 
     --- Creates bundled executable app, written as `<output>/<name>`.
     ---
@@ -364,7 +367,7 @@ export type Build = {
     --- ```
     ---
     --- @return The package directory node.
-    self: () -> Node.Node,
+    self: () -> Node,
 
     --- Runs a shell command during install (requires permission).
     ---
@@ -381,7 +384,7 @@ export type Build = {
     ---
     --- @param spec - Command specification.
     --- @return The output node for the command step.
-    command: (spec: CommandSpec) -> Node.Node,
+    command: (spec: CommandSpec) -> Node,
 
     --- Runs a Luau script with `zune run` during install (requires permission).
     ---
@@ -398,7 +401,7 @@ export type Build = {
     --- @param script - Path to the Luau script to run.
     --- @param spec - Optional execution settings.
     --- @return The output node for the execute step.
-    execute: (script: string, spec: ExecuteSpec?) -> Node.Node,
+    execute: (script: string, spec: ExecuteSpec?) -> Node,
 
     --- Returns a node for the zune executable of this target.
     ---
@@ -410,7 +413,7 @@ export type Build = {
     --- ```
     ---
     --- @return The runtime executable node.
-    runtime: () -> Node.Node,
+    runtime: () -> Node,
 
     --- Returns a node for a system library file, or nil when that file is not on disk.
     ---
@@ -426,7 +429,7 @@ export type Build = {
     ---
     --- @param name - Library name.
     --- @return The library file node.
-    findSystemLibrary: (name: string) -> Node.Node?,
+    findSystemLibrary: (name: string) -> Node?,
 
     --- Returns a node for the bundled `zune` standard library.
     ---
@@ -444,7 +447,7 @@ export type Build = {
     --- ```
     ---
     --- @return The standard library directory node.
-    std: () -> Node.Node,
+    std: () -> Node,
 
     --- Returns the target platform being resolved for this build.
     ---
@@ -491,7 +494,7 @@ export type Bundle = {
     --- ```
     ---
     --- @param item - File, directory, or glob node.
-    addScript: (item: Node.Node) -> (),
+    addScript: (item: Node) -> (),
 
     --- Embeds a file, or every match of a glob node.
     ---
@@ -501,7 +504,7 @@ export type Bundle = {
     --- ```
     ---
     --- @param item - File or glob node.
-    addFile: (item: Node.Node) -> (),
+    addFile: (item: Node) -> (),
 }
 
 export type Options = {
@@ -546,7 +549,7 @@ local function shortHash(hash: string): string
     return `{string.sub(hash, 1, SHORT_HASH)}...`
 end
 
-local function display(node: Node.Node): string
+local function display(node: Node): string
     local hash = node.info.hash
     if hash and hash ~= "" then
         return shortHash(hash)
@@ -1205,7 +1208,7 @@ end
 local function download(
     url: string,
     expected: string?,
-    node: Node.Node?,
+    node: Node?,
     on_progress: ((number, number?) -> ())?,
     should_stop: (() -> boolean)?
 ): string
@@ -1402,7 +1405,7 @@ local function snapshotSpec(given: any, kind: string): (string?, string?, string
     return url, path, hash, paths, artifact, max_size, given.options
 end
 
-local function recordNode(ctx: Context, pkg: Package, item: Node.Node)
+local function recordNode(ctx: Context, pkg: Package, item: Node)
     local kind = item.kind
     if kind ~= "export" then
         table.insert(pkg.scheduled, item)
@@ -1415,7 +1418,7 @@ local function recordNode(ctx: Context, pkg: Package, item: Node.Node)
     end
 end
 
-function createNode(ctx: Context, pkg: Package, kind: Node.Kind, name: string): Node.Node
+function createNode(ctx: Context, pkg: Package, kind: Node.Kind, name: string): Node
     if not textSpec(name) or mem.findPos(name, 0, "\0") then
         error("name is required", 0)
     end
@@ -1438,7 +1441,7 @@ function createNode(ctx: Context, pkg: Package, kind: Node.Kind, name: string): 
             artifact = false,
         },
         state = {},
-    }, Node) :: Node.Node
+    }, Node) :: Node
 
     ctx.live[created] = true
 
@@ -1532,7 +1535,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
 
     local dep = {} :: Build
 
-    function dep.dependency(spec: any): Dependency.Dependency
+    function dep.dependency(spec: any): Dependency
         if state.phase == "build" then
             local existing = pkg.deps[state.dep_at]
             state.dep_at += 1
@@ -1540,16 +1543,16 @@ local function makeDependency(ctx: Context, pkg: Package): Build
                 error("build changed", 0)
             end
             table.insert(pkg.scheduled, existing)
-            return (existing :: any) :: Dependency.Dependency
+            return (existing :: any) :: Dependency
         end
         local url, path, hash, paths, artifact, max_size, options = snapshotSpec(spec, "dependency")
         if not path and not url then
             error("dependency needs a path or a url", 0)
         end
         local label = if hash and hash ~= "" then (string.gsub(hash, "=+$", "")) else `d{ctx.next_id}`
-        local created: Dependency.Dependency = (
+        local created: Dependency = (
             setmetatable(createNode(ctx, pkg, "dependency", label), Dependency) :: any
-        ) :: Dependency.Dependency
+        ) :: Dependency
 
         created.info.url = url
         created.info.place = path
@@ -1562,7 +1565,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return created
     end
 
-    local function rootOf(item: Node.Node): Node.Node
+    local function rootOf(item: Node): Node
         local current = item
         while current.info.base do
             current = current.info.base
@@ -1570,7 +1573,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return current
     end
 
-    local function anchored(item: Node.Node): string?
+    local function anchored(item: Node): string?
         local root = rootOf(item)
         local base: string? = nil
         if root.kind == "self" then
@@ -1608,7 +1611,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return base
     end
 
-    local function leafName(item: Node.Node): string
+    local function leafName(item: Node): string
         if item.kind == "path" then
             local sub = item.info.sub
             if sub and sub ~= "" then
@@ -1656,7 +1659,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         }
     end
 
-    local function packageRelative(item: Node.Node): string
+    local function packageRelative(item: Node): string
         if item.info.owner ~= pkg then
             error("path leaves the package", 0)
         end
@@ -1724,7 +1727,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return state.phase ~= "build" and isNode(value) and value.kind == "export"
     end
 
-    function dep.install(item: Node.Node, options: any?)
+    function dep.install(item: Node, options: any?)
         if not isNode(item) then
             error("install expects a file or a directory", 0)
         end
@@ -1740,7 +1743,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         end
         local chosen = if renamed ~= nil then renamed else leafName(item)
         local dir_text: string? = nil
-        local dir_node: Node.Node? = nil
+        local dir_node: Node? = nil
         local folder = outputDir(ctx)
         local key: string
         if settings.dir == nil then
@@ -1787,7 +1790,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         })
     end
 
-    function dep.copy(item: Node.Node, options: any?): Node.Node?
+    function dep.copy(item: Node, options: any?): Node?
         if not isNode(item) then
             error("copy path missing", 0)
         end
@@ -1837,7 +1840,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return dep.self():path(relative)
     end
 
-    function dep.module(dest: Node.Node, value: any)
+    function dep.module(dest: Node, value: any)
         if not isNode(dest) then
             error("path is required", 0)
         end
@@ -1859,7 +1862,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
     function dep.bundle(options: any): Bundle
         reject(bundleSpec, options)
         local name = oneName(options.name, "bundle name is not a file name")
-        local exe: Node.Node? = nil
+        local exe: Node? = nil
         if options.exe ~= nil then
             local kind = options.exe.kind
             local pending = kind == "export" and state.phase ~= "build"
@@ -1883,7 +1886,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
 
         local bundle = {}
 
-        function bundle.addScript(item: Node.Node)
+        function bundle.addScript(item: Node)
             if not isNode(item) then
                 error("script expects a node", 0)
             end
@@ -1892,7 +1895,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
             end
         end
 
-        function bundle.addFile(item: Node.Node)
+        function bundle.addFile(item: Node)
             if not isNode(item) then
                 error("embed expects a node", 0)
             end
@@ -1999,20 +2002,20 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         pkg.config = stored
     end
 
-    function dep.self(): Node.Node
+    function dep.self(): Node
         local created = createNode(ctx, pkg, "self", pkg.name)
         created.info.place = "."
         return created
     end
 
-    function dep.command(given: CommandSpec): Node.Node
+    function dep.command(given: CommandSpec): Node
         reject(commandSpec, given)
 
         local created = createNode(ctx, pkg, "command", pkg.name)
         created.info.run = given.run
         created.info.cache = if given.cache == false then false else true
 
-        local inputs: { Node.Node } = {}
+        local inputs: { Node } = {}
 
         created.info.inputs = inputs
 
@@ -2024,7 +2027,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return created
     end
 
-    function dep.execute(script: string, given: ExecuteSpec?): Node.Node
+    function dep.execute(script: string, given: ExecuteSpec?): Node
         if not textSpec(script) then
             error("execute script is required", 0)
         end
@@ -2035,7 +2038,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         created.info.script = script
         created.info.cache = if options.cache == false then false else true
 
-        local inputs: { Node.Node } = {}
+        local inputs: { Node } = {}
 
         created.info.inputs = inputs
 
@@ -2047,11 +2050,11 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return created
     end
 
-    function dep.runtime(): Node.Node
+    function dep.runtime(): Node
         return createNode(ctx, pkg, "runtime", "runtime")
     end
 
-    function dep.findSystemLibrary(name: string): Node.Node?
+    function dep.findSystemLibrary(name: string): Node?
         if not textSpec(name) or mem.findPos(name, 0, "\0") then
             error("library name is required", 0)
         end
@@ -2073,7 +2076,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return nil
     end
 
-    function dep.std(): Node.Node
+    function dep.std(): Node
         return createNode(ctx, pkg, "std", "std")
     end
 
@@ -2115,7 +2118,7 @@ end
 
 local unpackHash: (hash: string, dest: string, paths: { string }?, url: string, quiet: boolean?) -> number
 
-local function loadSource(ctx: Context, pkg: Package, source: string, call_build: boolean, node: Node.Node?): boolean
+local function loadSource(ctx: Context, pkg: Package, source: string, call_build: boolean, node: Node?): boolean
     local function ignoreLoad(): boolean
         if call_build then
             return false
@@ -2286,8 +2289,8 @@ local function loadSource(ctx: Context, pkg: Package, source: string, call_build
     return true
 end
 
-local function pointsAt(node: Node.Node, target: Node.Node): boolean
-    local cursor: Node.Node? = node.info.base
+local function pointsAt(node: Node, target: Node): boolean
+    local cursor: Node? = node.info.base
     while cursor do
         if cursor == target then
             return true
@@ -2297,7 +2300,7 @@ local function pointsAt(node: Node.Node, target: Node.Node): boolean
     return false
 end
 
-local function adoptName(ctx: Context, node: Node.Node, name: string)
+local function adoptName(ctx: Context, node: Node, name: string)
     local previous = node.name
     if previous ~= name then
         node.name = name
@@ -2346,7 +2349,7 @@ local function publishArchive(hash: string, stem: string)
     end
 end
 
-local function relocate(ctx: Context, node: Node.Node, pkg: Package)
+local function relocate(ctx: Context, node: Node, pkg: Package)
     local hash = node.info.hash
     local version = pkg.version
     local current = node.state.dir
@@ -2380,7 +2383,7 @@ local function relocate(ctx: Context, node: Node.Node, pkg: Package)
     adoptName(ctx, node, pkg.name)
 end
 
-local openPackage: (ctx: Context, dir: string, call_build: boolean, node: Node.Node?) -> Package?
+local openPackage: (ctx: Context, dir: string, call_build: boolean, node: Node?) -> Package?
 
 local function linkChildren(ctx: Context, pkg: Package)
     for _, dep in pkg.deps do
@@ -2396,7 +2399,7 @@ local function linkChildren(ctx: Context, pkg: Package)
     end
 end
 
-openPackage = function(ctx: Context, dir: string, call_build: boolean, node: Node.Node?): Package?
+openPackage = function(ctx: Context, dir: string, call_build: boolean, node: Node?): Package?
     local real = allow(ctx, dir)
     if ctx.stack_path[real] then
         error(`cycle on {fs.path.basename(real)}`, 0)
@@ -2469,7 +2472,7 @@ end
 
 local DOWNLOAD_KEY = "packages"
 
-local function packageKey(node: Node.Node): string
+local function packageKey(node: Node): string
     local hash = node.info.hash
     if hash and hash ~= "" then
         return hash
@@ -2481,7 +2484,7 @@ local function packageKey(node: Node.Node): string
     return `missing-{node.id}`
 end
 
-local function archiveCached(ctx: Context, node: Node.Node): boolean
+local function archiveCached(ctx: Context, node: Node): boolean
     local hash = node.info.hash
     if not hash or hash == "" then
         return false
@@ -2520,11 +2523,11 @@ local function paintDownload(ctx: Context)
     end
 end
 
-local function fetchWave(ctx: Context, nodes: { Node.Node })
+local function fetchWave(ctx: Context, nodes: { Node })
     if ctx.no_fetch or #nodes == 0 then
         return
     end
-    local groups: { [string]: { Node.Node } } = {}
+    local groups: { [string]: { Node } } = {}
     local order: { string } = {}
     for _, node in nodes do
         local key = packageKey(node)
@@ -2663,7 +2666,7 @@ local function fetchWave(ctx: Context, nodes: { Node.Node })
     end
 end
 
-local function materialize(ctx: Context, nodes: { Node.Node })
+local function materialize(ctx: Context, nodes: { Node })
     local created: { [string]: boolean } = {}
     for _, node in nodes do
         local hash = node.info.hash
@@ -2720,7 +2723,7 @@ local function materialize(ctx: Context, nodes: { Node.Node })
     end
 end
 
-local function loadUrlPackage(ctx: Context, node: Node.Node)
+local function loadUrlPackage(ctx: Context, node: Node)
     if node.kind ~= "dependency" or node.state.child then
         return
     end
@@ -2798,9 +2801,9 @@ local function resolveGraph(ctx: Context): Package
         error("package.luau is missing", 0)
     end
     ctx.known[root.name] = true
-    local seen: { [Node.Node]: boolean } = {}
+    local seen: { [Node]: boolean } = {}
 
-    local function add(node: Node.Node, out: { Node.Node })
+    local function add(node: Node, out: { Node })
         if seen[node] or not node.info.url or node.info.place then
             return
         end
@@ -2814,7 +2817,7 @@ local function resolveGraph(ctx: Context): Package
     local guard = 0
     while guard < 64 do
         guard += 1
-        local pending: { Node.Node } = {}
+        local pending: { Node } = {}
         for _, pkg in ctx.loaded do
             for _, node in pkg.scheduled do
                 add(node, pending)
@@ -2856,7 +2859,7 @@ local function resolveGraph(ctx: Context): Package
     return root
 end
 
-local function nodePlace(node: Node.Node): string
+local function nodePlace(node: Node): string
     local sub = node.info.sub
     if sub and sub ~= "" then
         return sub
@@ -2960,7 +2963,7 @@ local function importStd(root: string): string
     return dest
 end
 
-local function nodeDir(node: Node.Node): string
+local function nodeDir(node: Node): string
     local dir = node.state.dir
     if not dir or dir == "" then
         error(`{ansi.red}unresolved{ansi.reset}: could not get dir with node ({nodePlace(node)})\n{node.info.trace}`, 0)
@@ -2968,7 +2971,7 @@ local function nodeDir(node: Node.Node): string
     return dir
 end
 
-local function hashInputs(script: string, inputs: { Node.Node }): string
+local function hashInputs(script: string, inputs: { Node }): string
     local hasher = crypto.createHash("blake3")
     hasher:update(script)
     hasher:update("\0")
@@ -3271,7 +3274,7 @@ local function slashPath(path: string): string
     return (string.gsub(path, "\\", "/"))
 end
 
-local function scriptArg(node: Node.Node): string
+local function scriptArg(node: Node): string
     local node_kind = node.kind
     if node_kind == "glob" then
         local base = node.info.base
@@ -3662,7 +3665,7 @@ local function dependencyList(ctx: Context, root: Package): { string }
 end
 
 local function hashInfo(ctx: Context, hash: string): { string }
-    local found: Node.Node? = nil
+    local found: Node? = nil
     for _, pkg in ctx.loaded do
         for _, dep in pkg.deps do
             if dep.info.hash == hash then
@@ -3677,7 +3680,7 @@ local function hashInfo(ctx: Context, hash: string): { string }
     if not found then
         error(`unknown hash {hash}`, 0)
     end
-    local dep = found :: Node.Node
+    local dep = found :: Node
     local lines: { string } = {}
     local child = dep.state.child
     if child and child.name ~= "" then
@@ -3844,7 +3847,7 @@ local function say(ctx: Context, text: string)
     reporter:message(text)
 end
 
-local function depLabel(node: Node.Node): string
+local function depLabel(node: Node): string
     local dir = node.state.dir
     if dir and dir ~= "" then
         local base = fs.path.basename(dir)
