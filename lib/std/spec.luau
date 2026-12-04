@@ -167,6 +167,10 @@ local function missArgs(name: string, ...: any): (boolean, string)
     return false, `expected {name}`
 end
 
+function spec.any(value: any): (boolean, string?)
+    return true, nil
+end
+
 function spec.string(value: any): (boolean, string?)
     if type(value) == "string" then
         return true, nil

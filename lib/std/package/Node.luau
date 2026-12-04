@@ -68,8 +68,8 @@ export type Impl = {
     --- bundle at runtime.
     ---
     --- ```lua
-    --- b.embedScript(tree:glob("**/*.luau"))
-    --- b.embedFile(tree:glob("**/*.png"))
+    --- app.addScript(tree:glob("**/*.luau"))
+    --- app.addFile(tree:glob("**/*.png"))
     --- ```
     ---
     --- @param pattern - Relative glob pattern (for example, `**/*.png`).

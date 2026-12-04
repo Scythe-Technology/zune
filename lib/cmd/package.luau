@@ -4,7 +4,7 @@
 --- @description   package install [--yes] [--target <arch>-<os>[-<abi>]] [<options>]
 --- @description   package add <url>
 --- @description   package why [hash]
---- @description   package build [--yes] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <file>] [--debug] [<options>]
+--- @description   package build [--yes] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]
 --- @description   package clean [--unused] [--cache] [--cache-system] [--env] [--reset]
 --- @description
 
@@ -20,7 +20,7 @@ local USAGE = table.concat({
     `{ansi.red}usage{ansi.reset}: package install [--yes] [--target <arch>-<os>[-<abi>]] [<options>]`,
     "       package add <url>",
     "       package why [hash]",
-    "       package build [--yes] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <file>] [--debug] [<options>]",
+    "       package build [--yes] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]",
     "       package clean [--unused] [--cache] [--cache-system] [--env] [--reset]",
 }, "\n")
 
@@ -132,7 +132,7 @@ local function main()
             i += 1
             options.out = args[i]
             if not options.out or options.out == "" then
-                error(`{ansi.red}usage{ansi.reset}: --out <file>`, 0)
+                error(`{ansi.red}usage{ansi.reset}: --out <dir>`, 0)
             end
         elseif arg == "--debug" and sub == "build" then
             options.debug = true

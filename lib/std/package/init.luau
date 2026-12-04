@@ -61,15 +61,24 @@ export type PackageState = {
     rerun: (() -> ())?,
 }
 
+export type BundleImage = {
+    name: string,
+    key: string,
+    entry: Node.Node?,
+    scripts: { Node.Node },
+    files: { Node.Node },
+    exe: Node.Node?,
+    release: boolean?,
+    trace: string,
+}
+
 export type Package = {
     name: string,
     version: string?,
     dir: string,
     file: string?,
     deps: { Node.Node },
-    entry: Node.Node?,
-    scripts: { Node.Node },
-    embeds: { Node.Node },
+    bundles: { BundleImage },
     paths: { string }?,
     config: any?,
     scheduled: { Node.Node },
@@ -197,6 +206,18 @@ export type ExecuteSpec = {
     cache: boolean?,
 }
 
+export type BundleSpec = {
+    --- File name of this executable.
+    name: string,
+    --- Zune executable to patch. A path node or `b.runtime()`.
+    --- Defaults to using `--zune-bin`, or the executable running the build.
+    exe: Node.Node?,
+    --- Defaults to following the build's `debug` flag.
+    release: boolean?,
+    --- Entry point of the executable.
+    entry: Node.Node?,
+}
+
 export type Build = {
     --- Declares a package or archive dependency, fetched on demand.
     ---
@@ -293,40 +314,26 @@ export type Build = {
     --- @param value - Literal value, node, or table of those to serialize.
     module: (dest: Node.Node, value: any) -> (),
 
-    --- Sets the bundle's entry point script.
+    --- Creates bundled executable app, written as `<output>/<name>`.
+    ---
+    --- Only the root package can create bundles.
     ---
     --- ```lua
-    --- b.entry(b.self():path("main.luau"))
+    --- local app = b.bundle({
+    ---     name = "my-bundled-app",
+    ---     exe = b.runtime(),
+    ---     release = true,
+    ---     entry = b.self():path("main.luau"),
+    --- })
+    --- app.addScript(b.self():path("src/lib.luau"))
+    --- app.addScript(b.self():glob("**/*.luau"))
+    --- app.addFile(b.self():path("assets/icon.png"))
+    --- app.addFile(b.self():glob("**/*.png"))
     --- ```
     ---
-    --- @param item - File node for the entry script.
-    entry: (item: Node.Node) -> (),
-
-    --- Includes Luau scripts in the bundle from a file, directory, or glob node.
-    ---
-    --- Directories expand to `<dir>/**/*.luau` (including `.config.luau`). `require` calls
-    --- are not automatically crawled, so include needed scripts explicitly.
-    ---
-    --- ```lua
-    --- b.embedScript(b.self():path("src/lib.luau"))
-    --- b.embedScript(b.self():glob("**/*.luau"))
-    --- b.embedScript(sample)
-    --- ```
-    ---
-    --- @param item - File, directory, or glob node.
-    embedScript: (item: Node.Node) -> (),
-
-    --- Embeds static files into the bundle from a file or glob node.
-    ---
-    --- Pass a glob node to embed files from a directory.
-    ---
-    --- ```lua
-    --- b.embedFile(b.self():path("assets/icon.png"))
-    --- b.embedFile(b.self():glob("**/*.png"))
-    --- ```
-    ---
-    --- @param item - File or glob node.
-    embedFile: (item: Node.Node) -> (),
+    --- @param spec - Bundle configurations
+    --- @return Bundle object
+    bundle: (spec: BundleSpec) -> Bundle,
 
     --- Writes the package's `.config.luau` file, overwriting any existing file.
     ---
@@ -353,7 +360,6 @@ export type Build = {
     --- Returns a node for the current package directory.
     ---
     --- ```lua
-    --- b.entry(b.self():path("main.luau"))
     --- local src = b.self():path("src")
     --- ```
     ---
@@ -472,6 +478,30 @@ export type Build = {
     --- @param spec - Map of `<arch>-<os>` or `<arch>-<os>-<abi>` keys to values, with an optional `default`.
     --- @return The resolved value for the current target.
     switch: (spec: { [string]: any }) -> any,
+}
+
+export type Bundle = {
+    --- Includes Luau scripts from a file, directory, or glob node.
+    ---
+    --- A directory is passed as `<dir>/**/*.luau`, including `.config.luau`.
+    ---
+    --- ```lua
+    --- app.addScript(b.self():path("src/lib.luau"))
+    --- app.addScript(b.self():glob("**/*.luau"))
+    --- ```
+    ---
+    --- @param item - File, directory, or glob node.
+    addScript: (item: Node.Node) -> (),
+
+    --- Embeds a file, or every match of a glob node.
+    ---
+    --- ```lua
+    --- app.addFile(b.self():path("assets/icon.png"))
+    --- app.addFile(b.self():glob("**/*.png"))
+    --- ```
+    ---
+    --- @param item - File or glob node.
+    addFile: (item: Node.Node) -> (),
 }
 
 export type Options = {
@@ -1003,10 +1033,10 @@ local function allow(ctx: Context, path: string): string
     error("path leaves the workspace", 0)
 end
 
-local function outputFile(ctx: Context, name: string): string
+local function outputDir(ctx: Context): string
     local given = ctx.out
     if given == nil or given == "" then
-        return fs.path.join(ctx.root_dir, ".zune", "out", name)
+        return fs.path.join(ctx.root_dir, ".zune", "out")
     end
     if fs.path.isAbsolute(given) then
         return given
@@ -1014,17 +1044,8 @@ local function outputFile(ctx: Context, name: string): string
     return fs.path.resolve(ctx.root_dir, given)
 end
 
-local function outputDir(ctx: Context): string
-    local given = ctx.out
-    if given == nil or given == "" then
-        return fs.path.join(ctx.root_dir, ".zune", "out")
-    end
-    local file = if fs.path.isAbsolute(given) then given else fs.path.resolve(ctx.root_dir, given)
-    local found = fs.path.dirname(file)
-    if not found or found == "" then
-        error("output path is missing", 0)
-    end
-    return found
+local function outputFile(ctx: Context, name: string): string
+    return fs.path.join(outputDir(ctx), name)
 end
 
 local function resolveRelative(ctx: Context, base: string, rel: string): string
@@ -1308,9 +1329,7 @@ local function emptyPackage(name: string, dir: string): Package
         dir = dir,
         file = nil,
         deps = {},
-        entry = nil,
-        scripts = {},
-        embeds = {},
+        bundles = {},
         paths = nil,
         config = nil,
         scheduled = {},
@@ -1463,10 +1482,12 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         inputs = spec.optional(nodeList),
         cache = spec.optional(spec.boolean),
     }))
-
-    local function allow(): (boolean, string?)
-        return true, nil
-    end
+    local bundleSpec = spec.strict(spec.struct({
+        name = textSpec,
+        entry = spec.reason(nodeSpec, "must be a path node"),
+        exe = spec.optional(nodeSpec),
+        release = spec.optional(spec.boolean),
+    }))
 
     local lintSpec = spec.strict(spec.struct({
         [textSpec] = spec.boolean,
@@ -1499,7 +1520,7 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         typeErrors = spec.optional(spec.boolean),
         globals = spec.optional(stringList),
         aliases = spec.optional(aliasSpec),
-        [spec.string] = allow,
+        [spec.string] = spec.any,
     }
     local luauKnown: { [any]: boolean } = {}
     for key in luauShape do
@@ -1612,12 +1633,12 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         return item.name
     end
 
-    local function oneName(name: any): string
+    local function oneName(name: any, phrase: string?): string
         if not textSpec(name) or name == "." or name == ".." then
-            error("install name is not a file name", 0)
+            error(phrase or "install name is not a file name", 0)
         end
         if mem.findScalar(name, 47) or mem.findScalar(name, 92) then -- '/' or '\'
-            error("install name is not a file name", 0)
+            error(phrase or "install name is not a file name", 0)
         end
         return name
     end
@@ -1835,28 +1856,57 @@ local function makeDependency(ctx: Context, pkg: Package): Build
         })
     end
 
-    function dep.entry(item: Node.Node)
-        if not isNode(item) then
-            error("entry expects a node", 0)
+    function dep.bundle(options: any): Bundle
+        reject(bundleSpec, options)
+        local name = oneName(options.name, "bundle name is not a file name")
+        local exe: Node.Node? = nil
+        if options.exe ~= nil then
+            local kind = options.exe.kind
+            local pending = kind == "export" and state.phase ~= "build"
+            if not pending and kind ~= "path" and kind ~= "runtime" then
+                error(`exe must be a file\n{options.exe.info.trace}`, 0)
+            end
+            exe = options.exe
         end
-        if pkg.entry then
-            error("entry already set", 0)
-        end
-        pkg.entry = item
-    end
 
-    function dep.embedScript(item: Node.Node)
-        if not isNode(item) then
-            error("script expects a node", 0)
-        end
-        table.insert(pkg.scripts, item)
-    end
+        local key = outputFile(ctx, name)
+        local record: BundleImage = {
+            name = name,
+            key = key,
+            entry = options.entry,
+            scripts = {},
+            files = {},
+            exe = exe,
+            release = options.release,
+            trace = trace.capture(),
+        }
 
-    function dep.embedFile(item: Node.Node)
-        if not isNode(item) then
-            error("embed expects a node", 0)
+        local bundle = {}
+
+        function bundle.addScript(item: Node.Node)
+            if not isNode(item) then
+                error("script expects a node", 0)
+            end
+            if record then
+                table.insert(record.scripts, item)
+            end
         end
-        table.insert(pkg.embeds, item)
+
+        function bundle.addFile(item: Node.Node)
+            if not isNode(item) then
+                error("embed expects a node", 0)
+            end
+            if record then
+                table.insert(record.files, item)
+            end
+        end
+
+        if pkg.dir == ctx.root_dir then
+            claim(ctx.install_at, key, "output path already used")
+            table.insert(pkg.bundles, record)
+        end
+
+        return bundle
     end
 
     local function copyPlain(value: any, label: string): any
@@ -2707,9 +2757,13 @@ local function clearBuild(ctx: Context, pkg: Package)
     state.installs = {}
     state.copies = {}
     state.modules = {}
-    pkg.entry = nil
-    pkg.scripts = {}
-    pkg.embeds = {}
+    for _, item in pkg.bundles do
+        local found = ctx.install_at[item.key]
+        if found and found.pkg == pkg then
+            ctx.install_at[item.key] = nil
+        end
+    end
+    pkg.bundles = {}
     pkg.scheduled = {}
     pkg.config = nil
 end
@@ -3703,6 +3757,31 @@ function package.add(url: string, options: Options?): AddResult
     }
 end
 
+local function backingExe(ctx: Context, item: BundleImage): string
+    local node = item.exe
+    if not node then
+        local exe = ctx.zune_bin
+        if not exe then
+            if not targetMatchesHost(ctx.target) then
+                error(`{ansi.red}error{ansi.reset}: runtime for {ctx.target} is not available\n{item.trace}`, 0)
+            end
+            exe = process.getExePath()
+        end
+        return exe :: string
+    end
+    if node.kind == "runtime" then
+        return nodeDir(node)
+    end
+    if node.kind ~= "path" then
+        error(`{ansi.red}build{ansi.reset}: exe must be a file\n{node.info.trace}`, 0)
+    end
+    local dir = nodeDir(node)
+    if fs.stat(dir).kind ~= "file" then
+        error(`{ansi.red}build{ansi.reset}: exe must be a file ({dir})\n{node.info.trace}`, 0)
+    end
+    return dir
+end
+
 function package.build(options: Options?): string
     local opts = options or {} :: Options
     local ctx = makeContext(opts)
@@ -3715,43 +3794,46 @@ function package.build(options: Options?): string
             error(`zune bin must be a file ({opts.zune_bin})`, 0)
         end
         ctx.zune_bin = path
-    elseif not targetMatchesHost(ctx.target) then
-        error(`{ansi.red}error{ansi.reset}: runtime for {ctx.target} is not available`, 0)
     end
     local root, _aliases = setup(ctx, true, true)
-    local entry = root.entry
-    if not entry then
-        error(`{ansi.red}build{ansi.reset}: entry is required`, 0)
+    if #root.bundles == 0 then
+        error(`{ansi.red}build{ansi.reset}: bundle is required`, 0)
     end
-    local entry_path = scriptArg(entry)
-    if fs.stat(entry_path).kind ~= "file" then
-        error(`{ansi.red}build{ansi.reset}: entry must be a file ({entry_path})\n{entry.info.trace}`, 0)
-    end
-    local scripts = { entry_path }
-    for _, item in root.scripts do
-        table.insert(scripts, scriptArg(item))
-    end
-    local files: { string } = {}
-    for _, item in root.embeds do
-        local kind = item.kind
-        if kind == "glob" then
-            table.insert(files, scriptArg(item))
-            continue
+    local folder = outputDir(ctx)
+    for _, item in root.bundles do
+        local entry = item.entry
+        if not entry then
+            error(`{ansi.red}build{ansi.reset}: entry is required\n{item.trace}`, 0)
         end
-        local dir = nodeDir(item)
-        if fs.stat(dir).kind ~= "file" then
-            error(`{ansi.red}build{ansi.reset}: embed expects a file or a glob ({dir})\n{item.info.trace}`, 0)
+        local entry_path = scriptArg(entry)
+        if fs.stat(entry_path).kind ~= "file" then
+            error(`{ansi.red}build{ansi.reset}: entry must be a file ({entry_path})\n{entry.info.trace}`, 0)
         end
-        table.insert(files, dir)
+        local scripts = { entry_path }
+        for _, script in item.scripts do
+            table.insert(scripts, scriptArg(script))
+        end
+        local files: { string } = {}
+        for _, file in item.files do
+            local kind = file.kind
+            if kind == "glob" then
+                table.insert(files, scriptArg(file))
+                continue
+            end
+            local dir = nodeDir(file)
+            if fs.stat(dir).kind ~= "file" then
+                error(`{ansi.red}build{ansi.reset}: embed expects a file or a glob ({dir})\n{file.info.trace}`, 0)
+            end
+            table.insert(files, dir)
+        end
+        local store_source = if item.release ~= nil then item.release == false else opts.debug == true
+        bundleExe(ctx.root_dir, scripts, files, outputFile(ctx, item.name), backingExe(ctx, item), store_source)
     end
-    local out = outputFile(ctx, root.name)
-    local exe = ctx.zune_bin or process.getExePath()
-    bundleExe(ctx.root_dir, scripts, files, out, exe, opts.debug == true)
     runInstalls(ctx)
     if ctx.reporter then
-        ctx.reporter:message(`built {out}`)
+        ctx.reporter:message(`built {folder}`)
     end
-    return out
+    return folder
 end
 
 local function say(ctx: Context, text: string)

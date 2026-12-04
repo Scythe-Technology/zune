@@ -1545,7 +1545,7 @@ error("foreign")
         b.install(b.self():path("lib/libsample.so"), { name = "samplelib" })
 ]=]
         )
-        package.install({ dir = sample_only, out = "build/sample" })
+        package.install({ dir = sample_only, out = "build" })
         expect(fs.readFile(`{sample_only}/build/samplelib`)).toBe("libsample")
         expect(fs.stat(`{sample_only}/.zune/out/samplelib`).kind).toBe("none")
 
@@ -1603,7 +1603,7 @@ error("foreign")
             dir,
             "app",
             [=[
-        b.entry(b.self():path("missing.luau"))
+        local app = b.bundle({ name = "app", entry = b.self():path("missing.luau") })
 ]=]
         )
         local ok, err = pcall(function()
@@ -1613,7 +1613,96 @@ error("foreign")
         local message = tostring(err)
         expect(string.find(message, "unresolved", 1, true)).toBeTruthy()
         expect(string.find(message, "missing.luau", 1, true)).toBeTruthy()
-        expect(string.find(message, "b.entry", 1, true)).toBeTruthy()
+        expect(string.find(message, "entry = ", 1, true)).toBeTruthy()
+
+        writePackage(dir, "app", "")
+        local none_ok, none_err = pcall(function()
+            package.build({ dir = dir })
+        end)
+        expect(none_ok).toBe(false)
+        expect(string.find(tostring(none_err), "bundle is required", 1, true)).toBeTruthy()
+
+        writePackage(
+            dir,
+            "app",
+            [=[
+        b.bundle({ name = "app" })
+]=]
+        )
+        local bare_ok, bare_err, bare_log = capturePrint(function()
+            package.build({ dir = dir })
+        end)
+        expect(bare_ok).toBe(false)
+        expect(tostring(bare_err)).toBe("build failed")
+        expect(string.find(bare_log, "must be a path node", 1, true)).toBeTruthy()
+        expect(string.find(bare_log, "package.luau", 1, true)).toBeTruthy()
+    end)
+
+    test("bundle", function()
+        local dir = `{TEMP_DIR}/pkg-bundle`
+        writePackage(
+            dir,
+            "app",
+            [=[
+        b.bundle({ name = "a/b", entry = b.self() })
+]=]
+        )
+        local name_ok, name_err, name_log = capturePrint(function()
+            package.build({ dir = dir })
+        end)
+        expect(name_ok).toBe(false)
+        expect(tostring(name_err)).toBe("build failed")
+        expect(string.find(name_log, "bundle name is not a file name", 1, true)).toBeTruthy()
+
+        writePackage(
+            dir,
+            "app",
+            [=[
+        b.bundle({ name = "app", release = "yes", entry = b.self() })
+]=]
+        )
+        local mode_ok, mode_err, mode_log = capturePrint(function()
+            package.build({ dir = dir })
+        end)
+        expect(mode_ok).toBe(false)
+        expect(tostring(mode_err)).toBe("build failed")
+        expect(string.find(mode_log, 'release: expected boolean, got "yes"', 1, true)).toBeTruthy()
+
+        writePackage(
+            dir,
+            "app",
+            [=[
+        local app = b.bundle({
+            name = "app",
+            exe = b.self(),
+            entry = b.self():path("main.luau"),
+        })
+]=]
+        )
+        local exe_ok, exe_err, exe_log = capturePrint(function()
+            package.build({ dir = dir })
+        end)
+        expect(exe_ok).toBe(false)
+        expect(tostring(exe_err)).toBe("build failed")
+        expect(string.find(exe_log, "exe must be a file", 1, true)).toBeTruthy()
+
+        fs.writeFile(`{dir}/mine.txt`, "mine")
+        fs.writeFile(`{dir}/main.luau`, "print(1)\n")
+        writePackage(
+            dir,
+            "app",
+            [=[
+        b.install(b.self():path("mine.txt"), { name = "app" })
+        local app = b.bundle({ name = "app", entry = b.self():path("main.luau") })
+]=]
+        )
+        local clash_ok, clash_err, clash_log = capturePrint(function()
+            package.build({ dir = dir })
+        end)
+        expect(clash_ok).toBe(false)
+        expect(tostring(clash_err)).toBe("build failed")
+        expect(string.find(clash_log, "output path already used", 1, true)).toBeTruthy()
+        expect(string.find(clash_log, "package.luau", 1, true)).toBeTruthy()
     end)
 
     test("build out", function()
@@ -1626,6 +1715,7 @@ error("foreign")
         fs.writeFile(
             `{dir}/main.luau`,
             [=[
+-- bundle-source-marker-zune-x.x.x
 local scripts = table.concat(zune.fs.embeddedScripts(), "\n")
 local files = table.concat(zune.fs.embeddedFiles(), "\n")
 print(scripts)
@@ -1644,24 +1734,60 @@ end
         fs.writeFile(`{dir}/glob/more.luau`, 'return "more-marker"\n')
         fs.writeFile(`{dir}/asset.txt`, "asset")
         writePackage(
+            `{dir}/deps/extra`,
+            "extra",
+            [=[
+        local extra = b.bundle({ name = "extra-app", entry = b.self():path("nope.luau") })
+]=]
+        )
+        writePackage(
             dir,
             "app",
             [=[
-        b.entry(b.self():path("main.luau"))
-        b.embedScript(b.self():path("src/extra.luau"))
-        b.embedScript(b.self():glob("glob/**/*.luau"))
-        b.embedFile(b.self():path("asset.txt"))
+        b.dependency({ path = "deps/extra" })
+        local app = b.bundle({ name = "app", entry = b.self():path("main.luau") })
+        app.addScript(b.self():path("src/extra.luau"))
+        app.addScript(b.self():glob("glob/**/*.luau"))
+        app.addFile(b.self():path("asset.txt"))
+        local compiled = b.bundle({
+            name = "compiled",
+            exe = b.runtime(),
+            release = true,
+            entry = b.self():path("main.luau")
+        })
 ]=]
         )
         local out = package.build({
             dir = dir,
-            out = "out/app",
+            out = "out",
             debug = true,
         })
-        expect(string.find(out, "/out/app", 1, true)).toBeTruthy()
-        expect(fs.stat(out).kind).toBe("file")
+        expect(string.find(out, "/out", 1, true)).toBeTruthy()
+        expect(string.find(out, "/.zune/", 1, true)).toBe(nil)
+        expect(fs.stat(out).kind).toBe("directory")
         expect(fs.stat(`{dir}/.zune/out`).kind).toBe("none")
-        local ran = zune.process.run(out, {}, {
+        expect(fs.stat(`{out}/extra-app`).kind).toBe("none")
+
+        local app = `{out}/app`
+        local compiled = `{out}/compiled`
+        expect(fs.stat(app).kind).toBe("file")
+        expect(fs.stat(compiled).kind).toBe("file")
+
+        local function tailHas(path: string, needle: string): boolean
+            local size = (fs.stat(path) :: any).size
+            local count = math.min(size, 1024 * 1024)
+            local opened = io.cwd():openFile(path, { mode = "r" })
+            local dest = buffer.create(count)
+            local got, read_err = opened:readPositional(size - count, dest)
+            opened:close()
+            if read_err or got ~= count then
+                error(read_err or "short read", 0)
+            end
+            return string.find(buffer.readstring(dest, 0, got), needle, 1, true) ~= nil
+        end
+        expect(tailHas(app, "bundle-source-marker-zune-x.x.x")).toBe(true)
+        expect(tailHas(compiled, "bundle-source-marker-zune-x.x.x")).toBe(false)
+        local ran = zune.process.run(app, {}, {
             stdout = "pipe",
             stderr = "pipe",
         })
@@ -1725,29 +1851,27 @@ end
             return
         end
         fs.writeFile(`{dir}/main.luau`, 'print("target-bin")\n')
+        local exe = zune.process.getExePath()
+        fs.symlink(exe, `{dir}/host-zune`)
         writePackage(
             dir,
             "app",
             [=[
-        b.entry(b.self():path("main.luau"))
-        b.module(b.self():path("where.luau"), {
-            bin = b.runtime(),
+        local app = b.bundle({
+            name = "app",
+            exe = b.self():path("host-zune"),
+            entry = b.self():path("main.luau"),
         })
 ]=]
         )
-        local exe = zune.process.getExePath()
         local out = package.build({
             dir = dir,
             target = "aarch64-linux-musl",
-            zune_bin = exe,
         })
-        expect(fs.stat(out).kind).toBe("file")
-        local where = fs.readFile(`{dir}/where.luau`)
-        local rel = string.match(where, 'bin = "(.-)"')
-        expect(rel).toBeTruthy()
-        local resolved = fs.path.resolve(dir, rel :: string)
-        expect(fs.realPathFileAlloc(io.cwd(), resolved)).toBe(fs.realPathFileAlloc(io.cwd(), exe))
-        local ran = zune.process.run(out, {}, {
+        expect(fs.stat(out).kind).toBe("directory")
+        local app = `{out}/app`
+        expect(fs.stat(app).kind).toBe("file")
+        local ran = zune.process.run(app, {}, {
             stdout = "pipe",
             stderr = "pipe",
         })
