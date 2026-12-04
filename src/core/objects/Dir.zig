@@ -316,8 +316,6 @@ pub fn lua_openDir(self: *Dir, L: *VM.lua.State) !i32 {
     };
     const opts: Options = try L.Zcheckvalue(?Options, 3, null) orelse .{};
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         const sub_dir = try self.dir.openDir(Zune.io(), path, .{
@@ -332,6 +330,8 @@ pub fn lua_openDir(self: *Dir, L: *VM.lua.State) !i32 {
 
         return 1;
     }
+
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -471,13 +471,13 @@ pub fn lua_setPermissions(self: *Dir, L: *VM.lua.State) !i32 {
 
     const mode = try L.Zcheckvalue(u32, 2, null);
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.setPermissions(Zune.io(), @fromBackingInt(@truncate(mode)));
         return 0;
     }
+
+    const scheduler = Scheduler.fromState(L);
 
     // [ASYNC]
     const async = try scheduler.createAsync();
@@ -503,13 +503,13 @@ pub fn lua_setOwner(self: *Dir, L: *VM.lua.State) !i32 {
     const owner = try L.Zcheckvalue(u32, 2, null);
     const group = try L.Zcheckvalue(u32, 3, null);
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.setOwner(Zune.io(), owner, group);
         return 0;
     }
+
+    const scheduler = Scheduler.fromState(L);
 
     // [ASYNC]
     const async = try scheduler.createAsync();
@@ -535,8 +535,6 @@ pub fn lua_setFilePermissions(self: *Dir, L: *VM.lua.State) !i32 {
     const path = try L.Zcheckvalue([]const u8, 2, null);
     const mode = try L.Zcheckvalue(u32, 3, null);
 
-    const scheduler = Scheduler.fromState(L);
-
     const Options = struct {
         follow_symlinks: bool = true,
     };
@@ -550,6 +548,7 @@ pub fn lua_setFilePermissions(self: *Dir, L: *VM.lua.State) !i32 {
         return 0;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -582,8 +581,6 @@ pub fn lua_setFileOwner(self: *Dir, L: *VM.lua.State) !i32 {
     const owner = try L.Zcheckvalue(?u32, 3, null);
     const group = try L.Zcheckvalue(?u32, 4, null);
 
-    const scheduler = Scheduler.fromState(L);
-
     const Options = struct {
         follow_symlinks: bool = true,
     };
@@ -597,6 +594,7 @@ pub fn lua_setFileOwner(self: *Dir, L: *VM.lua.State) !i32 {
         return 0;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -635,8 +633,6 @@ pub fn lua_setFileTimestamps(self: *Dir, L: *VM.lua.State) !i32 {
     };
     const opts: Options = try L.Zcheckvalue(?Options, 5, null) orelse .{};
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.setTimestamps(Zune.io(), path, .{
@@ -646,6 +642,7 @@ pub fn lua_setFileTimestamps(self: *Dir, L: *VM.lua.State) !i32 {
         return 0;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -677,8 +674,6 @@ pub fn lua_stat(self: *Dir, L: *VM.lua.State) !i32 {
     if (!self.mode.isOpen())
         return L.Zerror("directory closed");
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         const stat = try self.dir.stat(Zune.io());
@@ -693,6 +688,8 @@ pub fn lua_stat(self: *Dir, L: *VM.lua.State) !i32 {
         });
         return 1;
     }
+
+    const scheduler = Scheduler.fromState(L);
 
     // [ASYNC]
     const async = try scheduler.createAsync();
@@ -714,8 +711,6 @@ pub fn lua_stat(self: *Dir, L: *VM.lua.State) !i32 {
 pub fn lua_statFile(self: *Dir, L: *VM.lua.State) !i32 {
     if (!self.mode.isOpen())
         return L.Zerror("directory closed");
-
-    const scheduler = Scheduler.fromState(L);
 
     const path = try L.Zcheckvalue([]const u8, 2, null);
 
@@ -741,6 +736,7 @@ pub fn lua_statFile(self: *Dir, L: *VM.lua.State) !i32 {
         return 1;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -777,9 +773,7 @@ pub fn lua_symLink(self: *Dir, L: *VM.lua.State) !i32 {
     };
     const opts: Options = try L.Zcheckvalue(?Options, 4, null) orelse .{};
 
-    const scheduler = Scheduler.fromState(L);
-
-    if (!L.isyieldable()) {
+    if (!L.isyieldable() or comptime builtin.os.tag == .windows) {
         // [SYNC]
         try self.dir.symLink(Zune.io(), target_path, sym_link_path, .{
             .is_directory = opts.is_directory,
@@ -787,6 +781,7 @@ pub fn lua_symLink(self: *Dir, L: *VM.lua.State) !i32 {
         return 0;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_target_path = try allocator.dupe(u8, target_path);
@@ -826,14 +821,13 @@ pub fn lua_readLink(self: *Dir, L: *VM.lua.State) !i32 {
         else => return err,
     };
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         L.pushnumber(@floatFromInt(try self.dir.readLink(Zune.io(), path, buf)));
         return 1;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -862,7 +856,6 @@ pub fn lua_access(self: *Dir, L: *VM.lua.State) !i32 {
         return L.Zerror("directory closed");
 
     const path = try L.Zcheckvalue([]const u8, 2, null);
-    const scheduler = Scheduler.fromState(L);
 
     const opts = try L.Zcheckvalue(struct {
         follow_symlinks: bool = true,
@@ -882,6 +875,7 @@ pub fn lua_access(self: *Dir, L: *VM.lua.State) !i32 {
         return 0;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -921,13 +915,13 @@ pub fn lua_realPath(self: *Dir, L: *VM.lua.State) !i32 {
         else => return err,
     };
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         L.pushnumber(@floatFromInt(try self.dir.realPath(Zune.io(), buf)));
         return 1;
     }
+
+    const scheduler = Scheduler.fromState(L);
 
     // [ASYNC]
     const async = try scheduler.createAsync();
@@ -960,14 +954,13 @@ pub fn lua_realPathFile(self: *Dir, L: *VM.lua.State) !i32 {
         else => return err,
     };
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         L.pushnumber(@floatFromInt(try self.dir.realPathFile(Zune.io(), path, buf)));
         return 1;
     }
 
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -999,13 +992,13 @@ pub fn lua_createDir(self: *Dir, L: *VM.lua.State) !i32 {
 
     const mode = try L.Zcheckvalue(?u32, 3, null) orelse @backingInt(std.Io.Dir.Permissions.default_dir);
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.createDir(Zune.io(), path, @fromBackingInt(@truncate(mode)));
         return 0;
     }
+
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_path = try allocator.dupe(u8, path);
@@ -1117,13 +1110,13 @@ pub fn lua_rename(self: *Dir, L: *VM.lua.State) !i32 {
     const new_dir = Dir.to(L, 3) orelse return L.Zerror("expected directory");
     const new_path = try L.Zcheckvalue([]const u8, 4, null);
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.rename(old_path, new_dir.dir, new_path, Zune.io());
         return 0;
     }
+
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_old_path = try allocator.dupe(u8, old_path);
@@ -1157,13 +1150,13 @@ pub fn lua_renamePreserve(self: *Dir, L: *VM.lua.State) !i32 {
     const new_dir = Dir.to(L, 3) orelse return L.Zerror("expected directory");
     const new_path = try L.Zcheckvalue([]const u8, 4, null);
 
-    const scheduler = Scheduler.fromState(L);
-
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.renamePreserve(old_path, new_dir.dir, new_path, Zune.io());
         return 0;
     }
+
+    const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
 
     const copy_old_path = try allocator.dupe(u8, old_path);
