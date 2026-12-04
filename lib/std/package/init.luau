@@ -3099,7 +3099,7 @@ local function runStepsFixed(ctx: Context, packages: { Package })
                     error(`execute failed ({result.code})`, 0)
                 end
             else
-                local result = process.run(step.info.run or "", {
+                local result = process.run(step.info.run or "", {}, {
                     shell = true,
                     cwd = work,
                     env = env,
