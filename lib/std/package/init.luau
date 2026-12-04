@@ -2626,7 +2626,7 @@ local function fetchWave(ctx: Context, nodes: { Node })
                 )
                 if not pinned then
                     error(
-                        `{ansi.bold}{ansi.underline}package.luau:{primary.info.line}:{ansi.reset} hash for {label}\n  hash = "{got}",`,
+                        `{ansi.bold}{ansi.underline}{primary.info.owner.file or "package.luau"}:{primary.info.line}:{ansi.reset} hash for {label}\n\{\n  ...\n  hash = "{got}",\n}`,
                         0
                     )
                 end
