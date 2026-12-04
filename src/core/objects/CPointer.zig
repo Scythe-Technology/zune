@@ -422,11 +422,7 @@ pub fn lua_span(ptr: *CPointer, L: *VM.lua.State) !i32 {
                 const bytes: []const u8 = target[src_offset .. src_offset + i];
                 break :blk bytes;
             } else break :blk &[0]u8{};
-        } else {
-            const bytes: [:0]const u8 = std.mem.span(target[src_offset..]);
-            ptr.size = bytes.len;
-            break :blk bytes;
-        }
+        } else break :blk std.mem.span(target[src_offset..]);
     };
 
     const buf = try L.newbuffer(bytes.len + 1);
