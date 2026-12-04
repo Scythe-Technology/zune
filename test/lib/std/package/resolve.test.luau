@@ -1620,7 +1620,7 @@ error("foreign")
             package.build({ dir = dir })
         end)
         expect(none_ok).toBe(false)
-        expect(string.find(tostring(none_err), "bundle is required", 1, true)).toBeTruthy()
+        expect(string.find(tostring(none_err), "no bundle to build", 1, true)).toBeTruthy()
 
         writePackage(
             dir,

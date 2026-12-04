@@ -3800,7 +3800,7 @@ function package.build(options: Options?): string
     end
     local root, _aliases = setup(ctx, true, true)
     if #root.bundles == 0 then
-        error(`{ansi.red}build{ansi.reset}: bundle is required`, 0)
+        error(`{ansi.red}build{ansi.reset}: no bundle to build`, 0)
     end
     local folder = outputDir(ctx)
     for _, item in root.bundles do
