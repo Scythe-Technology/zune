@@ -1895,8 +1895,16 @@
         "documentation": "@zune/globaltype/_zune_serde_json.decode/param/0"
       },
       {
-        "name": "config",
+        "name": "offset",
         "documentation": "@zune/globaltype/_zune_serde_json.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/2"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/3"
       }
     ]
   },
@@ -1904,7 +1912,7 @@
     "code_sample": "",
     "documentation": "The JSON string to decode."
   },
-  "@zune/globaltype/_zune_serde_json.decode/param/1": {
+  "@zune/globaltype/_zune_serde_json.decode/param/3": {
     "code_sample": "",
     "documentation": "The configuration for the decoding."
   },
@@ -5804,8 +5812,16 @@
         "documentation": "@zune/globaltype/_zune_serde.json.decode/param/0"
       },
       {
-        "name": "config",
+        "name": "offset",
         "documentation": "@zune/globaltype/_zune_serde.json.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde.json.decode/param/2"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde.json.decode/param/3"
       }
     ]
   },
@@ -5813,7 +5829,7 @@
     "code_sample": "",
     "documentation": "The JSON string to decode."
   },
-  "@zune/globaltype/_zune_serde.json.decode/param/1": {
+  "@zune/globaltype/_zune_serde.json.decode/param/3": {
     "code_sample": "",
     "documentation": "The configuration for the decoding."
   },
@@ -5874,8 +5890,16 @@
         "documentation": "@zune/globaltype/_zune_serde.json5.decode/param/0"
       },
       {
-        "name": "config",
+        "name": "offset",
         "documentation": "@zune/globaltype/_zune_serde.json5.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde.json5.decode/param/2"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde.json5.decode/param/3"
       }
     ]
   },
@@ -5883,7 +5907,7 @@
     "code_sample": "",
     "documentation": "The JSON string to decode."
   },
-  "@zune/globaltype/_zune_serde.json5.decode/param/1": {
+  "@zune/globaltype/_zune_serde.json5.decode/param/3": {
     "code_sample": "",
     "documentation": "The configuration for the decoding."
   },
@@ -5984,6 +6008,14 @@
       {
         "name": "yaml",
         "documentation": "@zune/globaltype/_zune_serde.yaml.decode/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_serde.yaml.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde.yaml.decode/param/2"
       }
     ]
   },
@@ -9693,8 +9725,16 @@
         "documentation": "@zune/globaltype/_zune_serde_json5.decode/param/0"
       },
       {
-        "name": "config",
+        "name": "offset",
         "documentation": "@zune/globaltype/_zune_serde_json5.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_json5.decode/param/2"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde_json5.decode/param/3"
       }
     ]
   },
@@ -9702,7 +9742,7 @@
     "code_sample": "",
     "documentation": "The JSON string to decode."
   },
-  "@zune/globaltype/_zune_serde_json5.decode/param/1": {
+  "@zune/globaltype/_zune_serde_json5.decode/param/3": {
     "code_sample": "",
     "documentation": "The configuration for the decoding."
   },
@@ -11316,6 +11356,14 @@
       {
         "name": "yaml",
         "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/2"
       }
     ]
   },

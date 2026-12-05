@@ -410,18 +410,20 @@ pub fn decodeValue(L: *VM.lua.State, jsonValue: json.Value, preserve_null: bool)
 pub fn LuaDecoder(comptime json_kind: JsonKind) fn (L: *VM.lua.State) anyerror!i32 {
     return struct {
         fn inner(L: *VM.lua.State) !i32 {
-            const string = L.Lcheckstring(1);
-            if (string.len == 0) {
-                L.pushnil();
-                return 1;
-            }
+            const buf = Scripting.getControlledBuffer(L, []const u8, 1) catch |err| switch (err) {
+                error.NoSpace => {
+                    L.pushnil();
+                    return 1;
+                },
+                else => return err,
+            };
 
             var preserve_null = false;
 
-            const config_type = L.typeOf(2);
+            const config_type = L.typeOf(4);
             if (!config_type.isnoneornil()) {
-                try L.Zchecktype(2, .Table);
-                const preserve_null_type = L.rawgetfield(2, "preserve_null");
+                try L.Zchecktype(4, .Table);
+                const preserve_null_type = L.rawgetfield(4, "preserve_null");
                 if (!preserve_null_type.isnoneornil()) {
                     try L.Zchecktype(-1, .Boolean);
                     preserve_null = L.toboolean(-1);
@@ -432,8 +434,8 @@ pub fn LuaDecoder(comptime json_kind: JsonKind) fn (L: *VM.lua.State) anyerror!i
             const allocator = Scheduler.fromState(L).allocator();
 
             var root = try switch (json_kind) {
-                .JSON => json.parse(allocator, string),
-                .JSON5 => json.parseJson5(allocator, string),
+                .JSON => json.parse(allocator, buf),
+                .JSON5 => json.parseJson5(allocator, buf),
             };
             defer root.deinit(allocator);
 

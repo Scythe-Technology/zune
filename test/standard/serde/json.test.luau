@@ -150,10 +150,10 @@ describe("json", function()
         test("null", function()
             expect(serde.json.decode("null")).toBe(nil)
             expect(serde.json.decode("[null]")).toBe(expect.similar({}))
-            expect(serde.json.decode("null", {
+            expect(serde.json.decode("null", nil, nil, {
                 preserve_null = true,
             })).toBe(serde.json.null)
-            expect(serde.json.decode("[null]", {
+            expect(serde.json.decode("[null]", nil, nil, {
                 preserve_null = true,
             })).toBe(expect.similar({ serde.json.null }))
         end)
@@ -165,6 +165,9 @@ describe("json", function()
             expect(serde.json.decode(`\{ "a" :1 , "b"   : 2,       "c"   :    3       \}`)).toBe(
                 expect.similar({ a = 1, b = 2, c = 3 })
             )
+        end)
+        test("slice", function()
+            expect(serde.json.decode(buffer.fromstring("xx[1]yy"), 2, 3)).toBe(expect.similar({ 1 }))
         end)
         test("fail", function()
             expect(function()
@@ -243,7 +246,7 @@ describe("json", function()
         full_table["h"]["g"] = nil :: any -- circular reference
 
         test("encode/decode", function()
-            expect(serde.json.decode(serde.json.encode(full_table), { preserve_null = true })).toBe(
+            expect(serde.json.decode(serde.json.encode(full_table), nil, nil, { preserve_null = true })).toBe(
                 expect.similar(full_table)
             )
         end)

@@ -5,6 +5,7 @@ const luau = @import("luau");
 const Zune = @import("zune");
 
 const Scheduler = Zune.Runtime.Scheduler;
+const Scripting = Zune.Runtime.Scripting;
 
 const VM = luau.VM;
 
@@ -172,13 +173,15 @@ fn decodeMap(L: *VM.lua.State, map: yaml.Yaml.Map) anyerror!void {
 
 pub fn lua_decode(L: *VM.lua.State) !i32 {
     const allocator = Scheduler.fromState(L).allocator();
-    const string = try L.Zcheckvalue([]const u8, 1, null);
-    if (string.len == 0) {
-        L.pushnil();
-        return 1;
-    }
+    const buf = Scripting.getControlledBuffer(L, []const u8, 1) catch |err| switch (err) {
+        error.NoSpace => {
+            L.pushnil();
+            return 1;
+        },
+        else => return err,
+    };
 
-    var raw: yaml.Yaml = .{ .source = string };
+    var raw: yaml.Yaml = .{ .source = buf };
     defer raw.deinit(allocator);
     raw.load(allocator) catch |err| {
         switch (err) {

@@ -42,6 +42,11 @@ describe("yaml", function()
         test("string", function()
             expect(serde.yaml.decode("foo bar")).toBe("foo bar")
         end)
+        test("slice", function()
+            expect(serde.yaml.decode(buffer.fromstring("xxa: 1yy"), 2, 4)).toBe(expect.similar({
+                a = "1",
+            }))
+        end)
         test("map", function()
             expect(serde.yaml.decode("a: 1\nb: 2\nc: 3")).toBe(expect.similar({
                 a = "1",
