@@ -38,6 +38,10 @@ describe("io", function()
     require("@self/io.test")
 end)
 
+describe("tui", function()
+    require("@self/tui")
+end)
+
 describe("package", function()
     require("@self/package")
 end)
