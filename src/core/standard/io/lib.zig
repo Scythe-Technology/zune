@@ -117,7 +117,7 @@ pub fn lua_createPipe(L: *VM.lua.State) !i32 {
     var pipe_create: zio.ev.PipeCreate = .init();
 
     if (!L.isyieldable()) {
-        zio.ev.executeBlocking(&pipe_create.c, allocator);
+        zio.ev.executeBlocking(&pipe_create.c);
 
         const handle = try pipe_create.getResult();
 

@@ -402,7 +402,7 @@ pub fn lua_openFile(self: *Dir, L: *VM.lua.State) !i32 {
 
     if (!L.isyieldable()) {
         // [SYNC]
-        zio.ev.executeBlocking(&op.c, allocator);
+        zio.ev.executeBlocking(&op.c);
 
         const result = try op.getResult();
         const file: std.Io.File = .{
@@ -1050,7 +1050,7 @@ pub fn lua_createFile(self: *Dir, L: *VM.lua.State) !i32 {
 
     if (!L.isyieldable()) {
         // [SYNC]
-        zio.ev.executeBlocking(&op.c, allocator);
+        zio.ev.executeBlocking(&op.c);
 
         const result = try op.getResult();
         const file: std.Io.File = .{
