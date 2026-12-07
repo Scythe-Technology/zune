@@ -7,6 +7,10 @@ describe("uri", function()
     require("@self/uri.test")
 end)
 
+describe("stream", function()
+    require("@self/stream.test")
+end)
+
 describe("http", function()
     describe("server", function()
         require("@self/http/server.test")

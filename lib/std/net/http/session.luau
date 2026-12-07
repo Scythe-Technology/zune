@@ -8,6 +8,7 @@ local crypto = zune.crypto
 
 local uri = require("@zune/net/uri")
 local spec = require("@zune/spec")
+local Stream = require("@zune/net/Stream")
 
 local PLAIN_RECORD = 8192
 
@@ -47,6 +48,7 @@ type Gate = {
 
 type Connection = {
     socket: Socket,
+    stream: Stream.Stream,
     tls: CryptoTls?,
     gate: Gate,
 
@@ -130,7 +132,7 @@ local function socketRecv(self: Connection, dest: buffer, offset: number, count:
     if not limit then
         limit = remaining(self.gate)
     end
-    local amount, err = self.socket:recv(dest, offset, count, limit)
+    local amount, err = self.stream:read(dest, offset, count, limit)
     if err then
         if self.gate.timed_out or err == "Timeout" then
             if not timeout then
@@ -153,7 +155,7 @@ local function sendAll(self: Connection, src: string | buffer, count: number)
             error("connection closed", 0)
         end
         local timeout = remaining(self.gate)
-        local amount, err = self.socket:send(src, written, count - written, timeout)
+        local amount, err = self.stream:write(src, written, count - written, timeout)
         if err then
             if self.gate.timed_out or err == "Timeout" then
                 self.gate.timed_out = true
@@ -418,6 +420,7 @@ local function newConnection(sock: Socket, tls: CryptoTls?, gate: Gate): Connect
     local record = if tls then crypto.tls.MAX_RECORD_SIZE else 1
     local self: Connection = {
         socket = sock,
+        stream = Stream.create(sock),
         tls = tls,
         gate = gate,
         cipher = buffer.create(record),
