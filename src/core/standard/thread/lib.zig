@@ -68,7 +68,7 @@ pub const Runtime = struct {
     module_snapshot: ?*Tracking.Snapshot = null,
     debug: ?*Scheduler.Debug.Context = null,
     join_queue: std.DoublyLinkedList = .{},
-    status: std.atomic.Value(enum(u8) { ready, running, dead }) align(std.atomic.cache_line) = .init(.ready),
+    status: std.atomic.Value(enum(u8) { ready, running, dead }) = .init(.ready),
     owner: enum { lua, thread } = .lua,
 
     pub fn from(node: *std.DoublyLinkedList.Node) *Runtime {

@@ -156,8 +156,8 @@ pub const Synchronization = struct {
     completed: LinkedList = .{},
     queue: LinkedList = .{},
     mutex: std.Io.Mutex = .init,
-    notified: std.atomic.Value(bool) align(std.atomic.cache_line) = .init(false),
-    waiting: std.atomic.Value(bool) align(std.atomic.cache_line) = .init(false),
+    notified: std.atomic.Value(bool) = .init(false),
+    waiting: std.atomic.Value(bool) = .init(false),
 
     pub const LinkedList = std.DoublyLinkedList;
 
