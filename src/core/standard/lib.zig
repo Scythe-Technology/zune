@@ -7,7 +7,7 @@ const VM = luau.VM;
 const Scripting = Zune.Runtime.Scripting;
 
 pub const libraries = struct {
-    // native libraries
+    // native
     pub const io = @import("io/lib.zig");
     pub const mem = @import("mem.zig");
     pub const fmt = @import("fmt.zig");
@@ -25,7 +25,7 @@ pub const libraries = struct {
     pub const process = @import("process.zig");
     pub const platform = @import("platform/lib.zig");
 
-    // platform specific libraries
+    // platform specific
     pub const fs = @import("fs/lib.zig");
     pub const c = @import("c.zig");
     pub const gpio = @import("gpio.zig");

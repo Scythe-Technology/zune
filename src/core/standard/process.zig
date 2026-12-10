@@ -23,8 +23,9 @@ const native_os = builtin.os.tag;
 pub const LIB_NAME = "process";
 
 pub var SIGINT_LUA: ?LuaSigHandler = null;
+pub var SIGTERM_LUA: ?LuaSigHandler = null;
 
-const LuaSigHandler = struct {
+pub const LuaSigHandler = struct {
     state: *VM.lua.State,
     ref: Scripting.Reference,
 };
@@ -716,16 +717,40 @@ pub fn lua_onSignal(L: *VM.lua.State) !i32 {
     const sig = try L.Zcheckvalue([:0]const u8, 1, null);
     try L.Zchecktype(2, .Function);
 
-    if (std.mem.eql(u8, sig, "INT")) {
-        if (Zune.State.main_thread_id) |id|
-            if (id != std.Thread.getCurrentId())
-                return L.Zerror("function can only be called in the main thread");
+    const is_int = std.mem.eql(u8, sig, "INT");
+    const is_term = std.mem.eql(u8, sig, "TERM");
+    if (!is_int and !is_term)
+        return L.Zerrorf("unknown signal: {s}", .{sig});
 
-        SIGINT_LUA = .{
-            .state = L.mainthread(),
-            .ref = .init(L, 2),
-        };
-    } else return L.Zerrorf("unknown signal: {s}", .{sig});
+    if (Zune.State.main_thread_id) |id|
+        if (id != std.Thread.getCurrentId())
+            return L.Zerror("function can only be called in the main thread");
+
+    const slot = if (is_int) &SIGINT_LUA else &SIGTERM_LUA;
+    if (slot.*) |*old|
+        old.ref.deref(L);
+    slot.* = .{
+        .state = L.mainthread(),
+        .ref = .init(L, 2),
+    };
+
+    if (is_term) {
+        switch (comptime builtin.os.tag) {
+            .linux, .macos, .freebsd, .openbsd, .netbsd => {
+                const handle = struct {
+                    fn handler(_: std.posix.SIG) callconv(.c) void {
+                        Zune.shutdown(SIGTERM_LUA);
+                    }
+                }.handler;
+                std.posix.sigaction(std.posix.SIG.TERM, &.{
+                    .handler = .{ .handler = handle },
+                    .mask = std.posix.sigemptyset(),
+                    .flags = 0,
+                }, null);
+            },
+            else => {},
+        }
+    }
 
     return 0;
 }

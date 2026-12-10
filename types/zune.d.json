@@ -8809,7 +8809,7 @@
   },
   "@zune/globaltype/_zune_process.onSignal": {
     "code_sample": "",
-    "documentation": "Registers a signal handler.\n\nSupported signals:\n- `INT` - Interrupt signal (SIGINT).\n\n**Parameters**\n- `signal`: The signal to handle.\n- `callback`: The callback to call when the signal is received.\n\n\n**Throws**\n- Process Error\n- Thread Error\n",
+    "documentation": "Registers a signal handler.\n\nSupported signals:\n- `INT` - Interrupt signal (SIGINT).\n- `TERM` - Termination signal (SIGTERM).\n\n**Parameters**\n- `signal`: The signal to handle.\n- `callback`: The callback to call when the signal is received.\n\n\n**Throws**\n- Process Error\n- Thread Error\n",
     "returns": [],
     "params": [
       {

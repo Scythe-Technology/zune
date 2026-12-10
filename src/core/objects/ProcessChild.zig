@@ -201,17 +201,21 @@ pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
             .ACCESS_DENIED => return error.AlreadyTerminated,
             else => return error.Unexpected,
         },
-        else => {
-            self.status = .{ .exited = .{ .code = 0, .signal = @backingInt(std.posix.SIG.TERM) } };
-            try std.posix.kill(handle, std.posix.SIG.TERM);
-        },
+        else => try std.posix.kill(handle, std.posix.SIG.TERM),
     }
 
     if (!L.isyieldable()) {
         // [SYNC]
         if (self.staged.list.first == null)
             self.waitSync();
-        try self.pushStatus(L);
+        if (self.status != .none)
+            try self.pushStatus(L)
+        else
+            try L.Zpushvalue(.{
+                .code = @as(u32, if (comptime builtin.os.tag == .windows) 1 else @backingInt(std.posix.SIG.TERM)),
+                .ok = false,
+                .kind = "signal",
+            });
         return 1;
     }
 

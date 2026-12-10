@@ -681,7 +681,7 @@ export type _zune_process = {
     create: (exec: string, args: {string}?, opts: ProcessOptions?) -> ProcessChild,
     run: (exec: string, args: {string}?, opts: ProcessOptions?) -> ProcessRunResult,
     exit: (code: number) -> never,
-    onSignal: (signal: "INT", callback: () -> ()) -> (), 
+    onSignal: (signal: "INT" | "TERM", callback: () -> ()) -> (), 
 }
 --[[ ascii ]]
 export type _zune_ascii = {
