@@ -107,6 +107,10 @@ return heavy
         )
 
         local child, socket, hello = support.connectInspect(script, true)
+        testing.defer(function()
+            pcall(support.touch, release)
+            pcall(socket.close, socket)
+        end)
         assert(hello.protocol_version == ipc.protocol_version and hello.process_id > 0)
         assert(#hello.zune_version > 0, "zune version missing")
 
@@ -125,7 +129,7 @@ return heavy
             local snapshot = support.memory(socket, ipc.memory.baseline)
             if snapshot.module_memory then
                 for _, entry in snapshot.module_memory do
-                    if entry.module:find("/heavy", 1, true) then
+                    if entry.module:match("[/\\]heavy") then
                         heavy_bytes = entry.bytes
                     end
                 end
@@ -144,7 +148,7 @@ return heavy
             for _, group in loaded do
                 local found = false
                 for _, mod in group do
-                    if mod:find("/heavy", 1, true) then
+                    if mod:match("[/\\]heavy") then
                         found = true
                         break
                     end

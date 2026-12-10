@@ -278,8 +278,8 @@ end
 
 function support.succeeded(socket: Stream.Stream, child: ProcessChild)
     local code = buffer.readi32(event(socket, ipc.opcode.exited).payload, 0)
-    local status, text = support.reap(child)
     socket:close()
+    local status, text = support.reap(child)
     assert(code == 0 and status.ok and status.code == 0, text)
 end
 

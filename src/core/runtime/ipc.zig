@@ -260,7 +260,7 @@ pub const Session = struct {
     stream: ?std.Io.net.Stream = null,
     stream_id: u32 = 0,
     read_id: u32 = 0,
-    reader_thread: ?std.Thread = null,
+    reader: ?std.Io.Future(void) = null,
     allocator: std.mem.Allocator = undefined,
     inbox: std.ArrayList(u8) = .empty,
     inbox_at: usize = 0,
@@ -303,7 +303,7 @@ pub const Session = struct {
             self.stream = null;
             self.state = .closed;
         }
-        self.reader_thread = try std.Thread.spawn(.{}, receive, .{self});
+        self.reader = try Zune.io().concurrent(receive, .{self});
     }
 
     pub fn initListen(self: *Session, allocator: std.mem.Allocator, port: u16) !void {
@@ -319,7 +319,7 @@ pub const Session = struct {
 
     pub fn startAccept(self: *Session) !void {
         std.debug.assert(self.server != null);
-        self.reader_thread = try std.Thread.spawn(.{}, acceptLoop, .{self});
+        self.reader = try Zune.io().concurrent(acceptLoop, .{self});
     }
 
     pub fn isListen(self: *const Session) bool {
@@ -335,17 +335,13 @@ pub const Session = struct {
         self.send_mutex.lockUncancelable(Zune.io());
         self.closing.store(true, .release);
         if (self.stream) |stream|
-            stream.shutdown(Zune.io(), .recv) catch {};
+            stream.shutdown(Zune.io(), .both) catch {};
         self.send_mutex.unlock(Zune.io());
 
-        if (self.server) |server| {
-            if (server.socket.address.connect(Zune.io(), .{ .mode = .stream })) |wake_stream| {
-                wake_stream.close(Zune.io());
-            } else |_| {}
+        if (self.reader) |*reader| {
+            reader.cancel(Zune.io());
+            self.reader = null;
         }
-
-        if (self.reader_thread) |thread|
-            thread.join();
         if (self.stream) |stream| {
             stream.close(Zune.io());
             self.stream = null;
@@ -566,12 +562,12 @@ pub const Session = struct {
         while (true) {
             const data = reader.interface.peekGreedy(1) catch |err| switch (err) {
                 error.EndOfStream => {
-                    if (session.server == null)
+                    if (session.server == null and !session.closing.load(.acquire))
                         session.fail(error.EndOfStream);
                     return;
                 },
                 error.ReadFailed => {
-                    if (session.server == null)
+                    if (session.server == null and !session.closing.load(.acquire))
                         session.fail(reader.err orelse error.ReadFailed);
                     return;
                 },
