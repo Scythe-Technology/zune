@@ -23,6 +23,7 @@ end
 
 local function vscode(definition_path: string, documentation_path: string): string
     return serde.json.encode({
+        ["luau-lsp.fflags.enableNewSolver"] = true,
         ["luau-lsp.types.definitionFiles"] = { zune = definition_path },
         ["luau-lsp.types.documentationFiles"] = { documentation_path },
     }, { pretty_indent = 1 })
@@ -34,6 +35,9 @@ local function zed(definition_path: string, documentation_path: string): string
             ["luau-lsp"] = {
                 settings = {
                     ext = {
+                        fflags = {
+                            enable_new_solver = true,
+                        },
                         definitions = { definition_path },
                         documentation = { documentation_path },
                     },
@@ -56,6 +60,9 @@ local function neovim(definition_path: string, documentation_path: string): stri
         "  platform = {",
         '    type = "standard",',
         "  },",
+        "  fflags = {",
+        "    enable_new_solver = true,",
+        "  },",
         "  types = {",
         "    definition_files = {",
         `      zune = "{definition}",`,
@@ -73,7 +80,8 @@ local function emacs(definition_path: string, documentation_path: string): strin
     local definition = escape(definition_path)
     local documentation = escape(documentation_path)
     return table.concat({
-        `((nil . ((eglot-luau-custom-type-files . ("{definition}"))`,
+        '((nil . ((eglot-luau-fflag-overrides . (("LuauSolverV2" "True")))',
+        `         (eglot-luau-custom-type-files . ("{definition}"))`,
         `         (eglot-luau-custom-doc-files . ("{documentation}")))))`,
         "",
     }, "\n")
