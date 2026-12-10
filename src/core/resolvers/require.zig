@@ -6,8 +6,8 @@ const Zune = @import("zune");
 
 const Engine = Zune.Runtime.Engine;
 const Scheduler = Zune.Runtime.Scheduler;
-const Debugger = Zune.Runtime.Debugger;
 const Scripting = Zune.Runtime.Scripting;
+const ModuleMemory = Zune.Runtime.ModuleMemory;
 
 const File = Zune.Resolvers.File;
 const Config = Zune.Resolvers.Config;
@@ -31,76 +31,86 @@ const RequireContext = struct {
 
 const MAX_RESUME_DEPTH: u16 = 200;
 
-fn require_finished(self: *RequireContext, ML: *VM.lua.State, scheduler: *Scheduler) void {
-    var out_err: ?[]const u8 = null;
-    const allocator = scheduler.allocator();
-    defer allocator.destroy(self);
+fn RequireFinished(comptime track_modules: bool) fn (*RequireContext, *VM.lua.State, *Scheduler) void {
+    return struct {
+        fn inner(self: *RequireContext, ML: *VM.lua.State, scheduler: *Scheduler) void {
+            defer ModuleMemory.unbind(ML);
 
-    const queue = REQUIRE_MAP.getEntry(self.path) orelse std.debug.panic("require_finished: queue not found", .{});
-    std.debug.assert(queue.value_ptr.* == .yielded);
+            var out_err: ?[]const u8 = null;
+            const allocator = scheduler.allocator();
+            defer allocator.destroy(self);
 
-    var free_path = false;
+            const queue = REQUIRE_MAP.getEntry(self.path) orelse std.debug.panic("require_finished: queue not found", .{});
+            std.debug.assert(queue.value_ptr.* == .yielded);
 
-    if (ML.status() == .Ok) jmp: {
-        const t = ML.gettop();
-        if (t > 1 or t < 0) {
-            out_err = "module must return one value";
-            break :jmp;
-        } else if (t == 0)
-            ML.pushnil();
-    } else out_err = "requested module failed to load";
+            var free_path = false;
 
-    const GL = ML.mainthread();
+            if (ML.status() == .Ok) jmp: {
+                const t = ML.gettop();
+                if (t > 1 or t < 0) {
+                    out_err = "module must return one value";
+                    break :jmp;
+                } else if (t == 0)
+                    ML.pushnil();
+            } else out_err = "requested module failed to load";
 
-    GL.rawcheckstack(2) catch |e| std.debug.panic("{}", .{e});
+            const GL = ML.mainthread();
 
-    var list = queue.value_ptr.*.yielded;
+            GL.rawcheckstack(2) catch |e| std.debug.panic("{}", .{e});
 
-    if (out_err != null)
-        queue.value_ptr.* = .@"error"
-    else {
-        _ = GL.Lfindtable(VM.lua.REGISTRYINDEX, "_MODULES", 1) catch |e| std.debug.panic("{}", .{e});
-        ML.xpush(GL, -1);
-        if (GL.typeOf(-1) != .Nil) {
-            free_path = true;
-            GL.rawsetfield(-2, self.path) catch |e| std.debug.panic("{}", .{e}); // SET: _MODULES[moduleName] = module
-        } else {
-            GL.pop(1); // drop: nil
-            queue.value_ptr.* = .loaded;
-        }
-        GL.pop(1); // drop: _MODULES
-    }
+            var list = queue.value_ptr.*.yielded;
 
-    if (free_path) {
-        defer allocator.free(self.path);
-        _ = REQUIRE_MAP.remove(self.path);
-    }
-
-    for (list.items, 0..) |item, i| {
-        const L = item.value;
-        if (L.status() != .Yield)
-            continue;
-        if (i == 0) {
-            if (out_err) |msg| {
-                L.pushlstring(msg) catch |e| std.debug.panic("{}", .{e});
-                _ = Scheduler.resumeStateErrorFast(L, null) catch {};
-                continue;
+            if (out_err != null)
+                queue.value_ptr.* = .@"error"
+            else {
+                _ = GL.Lfindtable(VM.lua.REGISTRYINDEX, "_MODULES", 1) catch |e| std.debug.panic("{}", .{e});
+                ML.xpush(GL, -1);
+                if (GL.typeOf(-1) != .Nil) {
+                    free_path = true;
+                    GL.rawsetfield(-2, self.path) catch |e| std.debug.panic("{}", .{e}); // SET: _MODULES[moduleName] = module
+                    if (comptime track_modules) {
+                        if (Zune.standard.libraries.thread.RECORD_WORKER_MODULES)
+                            Zune.standard.libraries.thread.recordLoadedModule(GL, self.path) catch |e| std.debug.panic("{}", .{e});
+                    }
+                } else {
+                    GL.pop(1); // drop: nil
+                    queue.value_ptr.* = .loaded;
+                }
+                GL.pop(1); // drop: _MODULES
             }
-        }
-        if (out_err != null) {
-            L.pushlstring("requested module failed to load") catch |e| std.debug.panic("{}", .{e});
-            _ = Scheduler.resumeStateErrorFast(L, null) catch {};
-        } else {
-            ML.xpush(L, -1);
-            _ = Scheduler.resumeStateFast(L, null, 1) catch {};
-        }
-    }
 
-    ML.pop(1);
+            if (free_path) {
+                defer allocator.free(self.path);
+                _ = REQUIRE_MAP.remove(self.path);
+            }
 
-    for (list.items) |*item|
-        item.deref();
-    list.deinit(Zune.DEFAULT_ALLOCATOR);
+            for (list.items, 0..) |item, i| {
+                const L = item.value;
+                if (L.status() != .Yield)
+                    continue;
+                if (i == 0) {
+                    if (out_err) |msg| {
+                        L.pushlstring(msg) catch |e| std.debug.panic("{}", .{e});
+                        _ = Scheduler.resumeStateErrorFast(L, null) catch {};
+                        continue;
+                    }
+                }
+                if (out_err != null) {
+                    L.pushlstring("requested module failed to load") catch |e| std.debug.panic("{}", .{e});
+                    _ = Scheduler.resumeStateErrorFast(L, null) catch {};
+                } else {
+                    ML.xpush(L, -1);
+                    _ = Scheduler.resumeStateFast(L, null, 1) catch {};
+                }
+            }
+
+            ML.pop(1);
+
+            for (list.items) |*item|
+                item.deref();
+            list.deinit(Zune.DEFAULT_ALLOCATOR);
+        }
+    }.inner;
 }
 
 const RequireNavigatorContext = struct {
@@ -409,196 +419,214 @@ pub fn checkSearchResult(
     }
 }
 
-pub fn zune_require(L: *VM.lua.State) !i32 {
-    const scheduler = Scheduler.fromState(L);
-    const allocator = scheduler.allocator();
+fn ZuneRequire(comptime track_modules: bool) fn (L: *VM.lua.State) anyerror!i32 {
+    return struct {
+        fn inner(L: *VM.lua.State) !i32 {
+            const scheduler = Scheduler.fromState(L);
+            const allocator = scheduler.allocator();
 
-    if (L.nCcalls >= MAX_RESUME_DEPTH) {
-        @branchHint(.cold);
-        return L.Zerror("C stack overflow");
-    }
-
-    const moduleName = L.Lcheckstring(1);
-
-    const cwd = std.Io.Dir.cwd();
-
-    const script_path = try resolveScriptPath(allocator, L, moduleName, cwd);
-    jmp: {
-        errdefer allocator.free(script_path);
-        _ = try L.Lfindtable(VM.lua.REGISTRYINDEX, "_MODULES", 1);
-        const res = REQUIRE_MAP.getEntry(script_path) orelse {
-            switch (L.rawgetfield(-1, script_path)) {
-                .Nil => {},
-                else => {
-                    defer allocator.free(script_path);
-                    return 1;
-                },
+            if (L.nCcalls >= MAX_RESUME_DEPTH) {
+                @branchHint(.cold);
+                return L.Zerror("C stack overflow");
             }
-            L.pop(1); // drop: nil
-            break :jmp;
-        };
-        switch (res.value_ptr.*) {
-            .loading => return L.Zerror("cyclic dependency detected"),
-            .@"error" => return L.Zerror("requested module failed to load"),
-            .loaded => {
-                defer allocator.free(script_path);
-                L.pushnil(); // return nil
-                return 1;
-            },
-            .yielded => |*arr| {
-                defer allocator.free(script_path);
-                if (!L.isyieldable())
-                    return L.Zyielderror();
 
-                try arr.append(Zune.DEFAULT_ALLOCATOR, .init(L));
-                return L.yield(0);
-            },
-        }
-    }
+            const moduleName = L.Lcheckstring(1);
 
-    const module_src_buf: [:0]u8 = try allocator.allocSentinel(u8, 1 + script_path.len + File.LARGEST_EXTENSION.len, 0);
-    defer allocator.free(module_src_buf);
+            const cwd = std.Io.Dir.cwd();
 
-    const search_result = blk: {
-        errdefer allocator.free(script_path);
-
-        std.debug.assert(script_path.len <= std.Io.Dir.max_path_bytes);
-
-        module_src_buf[0] = '@';
-        @memcpy(module_src_buf[1..][0..script_path.len], script_path);
-
-        const input_buf = module_src_buf[1..][0 .. script_path.len + File.LARGEST_EXTENSION.len];
-        const result = (if (Zune.State.bundle) |*bundle|
-            File.searchLuauFileBundle(input_buf, bundle, script_path)
-        else
-            File.searchLuauFile(input_buf, cwd, script_path)) catch |err| switch (err) {
-            error.RedundantFileExtension => return L.Zerrorf("redundant file extension, remove '{s}'", .{std.fs.path.extension(script_path)}),
-            else => return err,
-        };
-        errdefer result.deinit();
-
-        try checkSearchResult(allocator, L, script_path, result);
-
-        break :blk result;
-    };
-    defer search_result.deinit();
-
-    const file = search_result.first();
-
-    if (file.ext.type == .Luau and std.mem.eql(u8, std.fs.path.basename(script_path), ".config")) {
-        return L.Zerror("cannot require configuration file");
-    }
-
-    const extended = module_src_buf[1 + script_path.len ..];
-    @memcpy(extended[0..file.ext.ext.len], file.ext.ext);
-    extended[file.ext.ext.len] = 0;
-
-    const module_src: [:0]u8 = module_src_buf[0 .. 1 + script_path.len + file.ext.ext.len :0];
-
-    var entry: @TypeOf(REQUIRE_MAP).Entry = blk: {
-        errdefer allocator.free(script_path);
-        const result = try REQUIRE_MAP.getOrPut(Zune.DEFAULT_ALLOCATOR, script_path);
-        break :blk .{
-            .key_ptr = result.key_ptr,
-            .value_ptr = result.value_ptr,
-        };
-    };
-
-    entry.value_ptr.* = .loading;
-
-    const GL = L.mainthread();
-    const ML = try GL.newthread();
-    GL.xmove(L, 1);
-    {
-        const file_content: []const u8 = switch (file.val) {
-            .contents => |c| c,
-            .handle => |h| blk: {
-                var reader = h.reader(Zune.io(), &.{});
-                break :blk reader.interface.allocRemaining(allocator, .unlimited) catch |err| {
-                    entry.value_ptr.* = .@"error";
-                    return L.Zerrorf("could not read file: {}", .{err});
+            const script_path = try resolveScriptPath(allocator, L, moduleName, cwd);
+            jmp: {
+                errdefer allocator.free(script_path);
+                _ = try L.Lfindtable(VM.lua.REGISTRYINDEX, "_MODULES", 1);
+                const res = REQUIRE_MAP.getEntry(script_path) orelse {
+                    switch (L.rawgetfield(-1, script_path)) {
+                        .Nil => {},
+                        else => {
+                            defer allocator.free(script_path);
+                            return 1;
+                        },
+                    }
+                    L.pop(1); // drop: nil
+                    break :jmp;
                 };
-            },
-        };
-        defer if (file.val == .handle) allocator.free(file_content);
+                switch (res.value_ptr.*) {
+                    .loading => return L.Zerror("cyclic dependency detected"),
+                    .@"error" => return L.Zerror("requested module failed to load"),
+                    .loaded => {
+                        defer allocator.free(script_path);
+                        L.pushnil(); // return nil
+                        return 1;
+                    },
+                    .yielded => |*arr| {
+                        defer allocator.free(script_path);
+                        if (!L.isyieldable())
+                            return L.Zyielderror();
 
-        try ML.Lsandboxthread();
+                        try arr.append(Zune.DEFAULT_ALLOCATOR, .init(L));
+                        return L.yield(0);
+                    },
+                }
+            }
 
-        try Engine.setLuaFileContext(ML, .{
-            .main = false,
-        });
+            const module_src_buf: [:0]u8 = try allocator.allocSentinel(u8, 1 + script_path.len + File.LARGEST_EXTENSION.len, 0);
+            defer allocator.free(module_src_buf);
 
-        ML.setsafeenv(VM.lua.GLOBALSINDEX, true);
+            const search_result = blk: {
+                errdefer allocator.free(script_path);
 
-        if (Zune.State.bundle == null or Zune.State.bundle.?.mode.compiled == .debug) {
-            @branchHint(.likely);
-            Engine.loadModule(ML, module_src, file_content, null) catch |err| switch (err) {
-                error.Syntax => {
-                    L.pop(1); // drop: thread
-                    entry.value_ptr.* = .@"error";
-                    return L.Zerror(ML.tostring(-1) orelse "UnknownError");
-                },
+                std.debug.assert(script_path.len <= std.Io.Dir.max_path_bytes);
+
+                module_src_buf[0] = '@';
+                @memcpy(module_src_buf[1..][0..script_path.len], script_path);
+
+                const input_buf = module_src_buf[1..][0 .. script_path.len + File.LARGEST_EXTENSION.len];
+                const result = (if (Zune.State.bundle) |*bundle|
+                    File.searchLuauFileBundle(input_buf, bundle, script_path)
+                else
+                    File.searchLuauFile(input_buf, cwd, script_path)) catch |err| switch (err) {
+                    error.RedundantFileExtension => return L.Zerrorf("redundant file extension, remove '{s}'", .{std.fs.path.extension(script_path)}),
+                    else => return err,
+                };
+                errdefer result.deinit();
+
+                try checkSearchResult(allocator, L, script_path, result);
+
+                break :blk result;
             };
-        } else {
-            ML.load(module_src, file_content, 0) catch unreachable; // should not error
-            Engine.loadNative(ML);
-        }
-    }
+            defer search_result.deinit();
 
-    switch (Scheduler.resumeStateFast(ML, L, 0) catch {
-        L.pop(1); // drop: thread
-        entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
-        entry.value_ptr.* = .@"error";
-        return L.Zerror("requested module failed to load");
-    }) {
-        .Ok => {
-            const t = ML.gettop();
-            if (t > 1) {
-                L.pop(1); // drop: thread
-                entry.value_ptr.* = .@"error";
-                return L.Zerror("module must return one value");
-            } else if (t == 0)
-                return L.Zerror("module did not exactly return one value");
-        },
-        .Yield => {
-            {
-                const ptr = try allocator.create(RequireContext);
+            const file = search_result.first();
 
-                ptr.* = .{
-                    .path = script_path,
-                };
-
-                scheduler.awaitResult(RequireContext, ptr, ML, require_finished, .Internal);
+            if (file.ext.type == .Luau and std.mem.eql(u8, std.fs.path.basename(script_path), ".config")) {
+                return L.Zerror("cannot require configuration file");
             }
 
-            var list: std.ArrayList(Scheduler.ThreadRef) = .empty;
-            if (L.isyieldable())
-                try list.append(Zune.DEFAULT_ALLOCATOR, .init(L));
+            const extended = module_src_buf[1 + script_path.len ..];
+            @memcpy(extended[0..file.ext.ext.len], file.ext.ext);
+            extended[file.ext.ext.len] = 0;
 
-            entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
+            const module_src: [:0]u8 = module_src_buf[0 .. 1 + script_path.len + file.ext.ext.len :0];
+            if (comptime track_modules)
+                Zune.Runtime.Debugger.notifyModuleLoaded(module_src[1..]);
 
-            entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
-            entry.value_ptr.* = .{ .yielded = list };
+            var entry: @TypeOf(REQUIRE_MAP).Entry = blk: {
+                errdefer allocator.free(script_path);
+                const result = try REQUIRE_MAP.getOrPut(Zune.DEFAULT_ALLOCATOR, script_path);
+                break :blk .{
+                    .key_ptr = result.key_ptr,
+                    .value_ptr = result.value_ptr,
+                };
+            };
 
-            if (!L.isyieldable())
-                return L.Zyielderror();
-            return L.yield(0);
-        },
-        else => unreachable,
-    }
+            entry.value_ptr.* = .loading;
 
-    ML.xmove(L, 1);
-    if (L.typeOf(-1) != .Nil) {
-        defer allocator.free(script_path);
-        _ = REQUIRE_MAP.remove(script_path);
-        L.pushvalue(-1);
-        try L.rawsetfield(-4, script_path); // SET: _MODULES[moduleName] = module
-    } else {
-        entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
-        entry.value_ptr.* = .loaded;
-    }
+            const GL = L.mainthread();
+            const ML = try GL.newthread();
+            GL.xmove(L, 1);
+            var yielded = false;
+            defer if (!yielded) ModuleMemory.unbind(ML);
+            ModuleMemory.bind(ML, script_path);
+            {
+                const file_content: []const u8 = switch (file.val) {
+                    .contents => |c| c,
+                    .handle => |h| blk: {
+                        var reader = h.reader(Zune.io(), &.{});
+                        break :blk reader.interface.allocRemaining(allocator, .unlimited) catch |err| {
+                            entry.value_ptr.* = .@"error";
+                            return L.Zerrorf("could not read file: {}", .{err});
+                        };
+                    },
+                };
+                defer if (file.val == .handle) allocator.free(file_content);
 
-    return 1;
+                try ML.Lsandboxthread();
+
+                try Engine.setLuaFileContext(ML, .{
+                    .main = false,
+                });
+
+                ML.setsafeenv(VM.lua.GLOBALSINDEX, true);
+
+                if (Zune.State.bundle == null or Zune.State.bundle.?.mode.compiled == .debug) {
+                    @branchHint(.likely);
+                    Engine.loadModule(ML, module_src, file_content, null) catch |err| switch (err) {
+                        error.Syntax => {
+                            L.pop(1); // drop: thread
+                            entry.value_ptr.* = .@"error";
+                            return L.Zerror(ML.tostring(-1) orelse "UnknownError");
+                        },
+                    };
+                } else {
+                    ML.load(module_src, file_content, 0) catch unreachable; // should not error
+                    Engine.loadNative(ML);
+                }
+            }
+
+            switch (Scheduler.resumeStateFast(ML, L, 0) catch {
+                L.pop(1); // drop: thread
+                entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
+                entry.value_ptr.* = .@"error";
+                return L.Zerror("requested module failed to load");
+            }) {
+                .Ok => {
+                    const t = ML.gettop();
+                    if (t > 1) {
+                        L.pop(1); // drop: thread
+                        entry.value_ptr.* = .@"error";
+                        return L.Zerror("module must return one value");
+                    } else if (t == 0)
+                        return L.Zerror("module did not exactly return one value");
+                },
+                .Yield => {
+                    {
+                        const ptr = try allocator.create(RequireContext);
+
+                        ptr.* = .{
+                            .path = script_path,
+                        };
+
+                        scheduler.awaitResult(
+                            RequireContext,
+                            ptr,
+                            ML,
+                            if (comptime track_modules) RequireFinished(true) else RequireFinished(false),
+                            .Internal,
+                        );
+                        yielded = true;
+                    }
+
+                    var list: std.ArrayList(Scheduler.ThreadRef) = .empty;
+                    if (L.isyieldable())
+                        try list.append(Zune.DEFAULT_ALLOCATOR, .init(L));
+
+                    entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
+                    entry.value_ptr.* = .{ .yielded = list };
+
+                    if (!L.isyieldable())
+                        return L.Zyielderror();
+                    return L.yield(0);
+                },
+                else => unreachable,
+            }
+
+            ML.xmove(L, 1);
+            if (L.typeOf(-1) != .Nil) {
+                defer allocator.free(script_path);
+                _ = REQUIRE_MAP.remove(script_path);
+                L.pushvalue(-1);
+                try L.rawsetfield(-4, script_path); // SET: _MODULES[moduleName] = module
+                if (comptime track_modules) {
+                    if (Zune.standard.libraries.thread.RECORD_WORKER_MODULES)
+                        try Zune.standard.libraries.thread.recordLoadedModule(L, script_path);
+                }
+            } else {
+                entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
+                entry.value_ptr.* = .loaded;
+            }
+
+            return 1;
+        }
+    }.inner;
 }
 
 pub fn init(allocator: std.mem.Allocator) !void {
@@ -627,5 +655,8 @@ pub fn deinit(allocator: std.mem.Allocator) void {
 }
 
 pub fn load(L: *VM.lua.State) !void {
-    try L.Zsetglobalfn("require", Scripting.toCFn(zune_require));
+    try L.Zsetglobalfn("require", if (Zune.Runtime.Tracking.track_modules.load(.acquire)) blk: {
+        @branchHint(.cold);
+        break :blk Scripting.toCFn(ZuneRequire(true));
+    } else Scripting.toCFn(ZuneRequire(false)));
 }

@@ -224,7 +224,7 @@ pub const Lane = struct {
 pub const Entry = struct {
     lane: Lane = .{},
     name: []const u8,
-    ref_count: std.atomic.Value(u32) align(std.atomic.cache_line) = .init(0),
+    ref_count: std.atomic.Value(u32) = .init(0),
 
     pub fn abandon(self: *Entry, current: std.Thread.Id) void {
         self.lane.abandon(current);

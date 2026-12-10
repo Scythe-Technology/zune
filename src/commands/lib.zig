@@ -179,7 +179,6 @@ const Execution = @import("execution.zig");
 
 pub const Commands: []const Command = &.{
     Execution.RunCmd,
-    Execution.DebugCmd,
 
     @import("help.zig").Command,
     @import("info.zig").Command,

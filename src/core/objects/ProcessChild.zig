@@ -25,7 +25,9 @@ status: union(enum) {
     exited: zio.ev.ProcessWait.ExitStatus,
     error_code: u8,
 } = .none,
+staged: Scheduler.Async.Staged = .{},
 ref: Scripting.CountedReference = .{},
+waiters: std.ArrayList(Scheduler.ThreadRef) = .empty,
 
 stdin: ?std.Io.File = null,
 stdout: ?std.Io.File = null,
@@ -97,12 +99,10 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
     const proc: *Child = @ptrCast(@alignCast(completion.userdata));
 
     proc.ref.deref(L);
+    proc.staged.remove(async);
 
     switch (async.op) {
         .process_wait => |*e| {
-            if (L.status() != .Yield)
-                return;
-
             if (proc.status == .none) jmp: {
                 proc.status = .{
                     .exited = e.op.getResult() catch |err| {
@@ -117,8 +117,21 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
                 };
             }
 
-            proc.pushStatus(L) catch |err| std.debug.panic("{}", .{err});
-            _ = Scheduler.resumeState(L, null, 1) catch {};
+            if (L.status() == .Yield) {
+                proc.pushStatus(L) catch |err| std.debug.panic("{}", .{err});
+                _ = Scheduler.resumeState(L, null, 1) catch {};
+            }
+
+            var waiters = proc.waiters;
+            proc.waiters = .empty;
+            defer waiters.deinit(scheduler.allocator());
+            for (waiters.items) |*waiter| {
+                defer waiter.deref();
+                if (waiter.value.status() != .Yield)
+                    continue;
+                proc.pushStatus(waiter.value) catch |err| std.debug.panic("{}", .{err});
+                _ = Scheduler.resumeState(waiter.value, null, 1) catch {};
+            }
         },
         else => unreachable,
     }
@@ -132,7 +145,46 @@ fn startAsync(self: *Child, async: *Scheduler.Async, L: *VM.lua.State, scheduler
     common.op.c.userdata = @ptrCast(@alignCast(self));
     common.op.c.callback = asyncCallback;
 
+    self.staged.append(async);
     scheduler.loop.add(&common.op.c);
+}
+
+fn waitSync(self: *Child) void {
+    var proc = self.child;
+    proc.stdin = null;
+    proc.stdout = null;
+    proc.stderr = null;
+    const term = proc.wait(Zune.io()) catch {
+        if (self.status == .none)
+            self.status = .{ .error_code = 3 };
+        return;
+    };
+    if (self.status == .none) {
+        self.status = switch (term) {
+            .exited => |code| .{ .exited = .{ .code = code } },
+            .signal => |sig| .{ .exited = .{ .code = 0, .signal = @intCast(@backingInt(sig)) } },
+            .stopped, .unknown => .{ .error_code = 3 },
+        };
+    }
+}
+
+fn waitAsync(self: *Child, L: *VM.lua.State, scheduler: *Scheduler) !i32 {
+    if (self.staged.list.first != null) {
+        try self.waiters.append(scheduler.allocator(), .init(L));
+        return L.yield(0) catch unreachable;
+    }
+
+    const async = try scheduler.createAsync();
+    async.* = .{
+        .ref = .init(L),
+        .op = .{
+            .process_wait = .{
+                .op = .init(self.child.id orelse unreachable),
+            },
+        },
+    };
+    self.startAsync(async, L, scheduler);
+    return L.yield(0) catch unreachable;
 }
 
 pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
@@ -140,8 +192,6 @@ pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
         try self.pushStatus(L);
         return 1;
     }
-    if (!L.isyieldable())
-        return L.Zyielderror();
 
     const handle = self.child.id orelse unreachable;
 
@@ -151,28 +201,26 @@ pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
             .ACCESS_DENIED => return error.AlreadyTerminated,
             else => return error.Unexpected,
         },
-        else => {
-            self.status = .{ .exited = .{ .code = 0, .signal = @backingInt(std.posix.SIG.TERM) } };
-            try std.posix.kill(handle, std.posix.SIG.TERM);
-        },
+        else => try std.posix.kill(handle, std.posix.SIG.TERM),
     }
 
-    const scheduler = Scheduler.fromState(L);
+    if (!L.isyieldable()) {
+        // [SYNC]
+        if (self.staged.list.first == null)
+            self.waitSync();
+        if (self.status != .none)
+            try self.pushStatus(L)
+        else
+            try L.Zpushvalue(.{
+                .code = @as(u32, if (comptime builtin.os.tag == .windows) 1 else @backingInt(std.posix.SIG.TERM)),
+                .ok = false,
+                .kind = "signal",
+            });
+        return 1;
+    }
 
-    const async = try scheduler.createAsync();
-
-    async.* = .{
-        .ref = .init(L),
-        .op = .{
-            .process_wait = .{
-                .op = .init(handle),
-            },
-        },
-    };
-
-    self.startAsync(async, L, scheduler);
-
-    return L.yield(0) catch unreachable;
+    // [ASYNC]
+    return self.waitAsync(L, Scheduler.fromState(L));
 }
 
 pub fn lua_wait(self: *Child, L: *VM.lua.State) !i32 {
@@ -180,28 +228,24 @@ pub fn lua_wait(self: *Child, L: *VM.lua.State) !i32 {
         try self.pushStatus(L);
         return 1;
     }
-    if (!L.isyieldable())
-        return L.Zyielderror();
 
-    const scheduler = Scheduler.fromState(L);
+    if (!L.isyieldable()) {
+        if (self.staged.list.first != null)
+            return L.Zyielderror();
+        // [SYNC]
+        self.waitSync();
+        try self.pushStatus(L);
+        return 1;
+    }
 
-    const async = try scheduler.createAsync();
-
-    async.* = .{
-        .ref = .init(L),
-        .op = .{
-            .process_wait = .{
-                .op = .init(self.child.id.?),
-            },
-        },
-    };
-
-    self.startAsync(async, L, scheduler);
-
-    return L.yield(0);
+    // [ASYNC]
+    return self.waitAsync(L, Scheduler.fromState(L));
 }
 
 pub fn __dtor(L: *VM.lua.State, self: *Child) void {
+    for (self.waiters.items) |*waiter|
+        waiter.deref();
+    self.waiters.deinit(Scheduler.fromState(L).allocator());
     self.stdin_file.deref(L);
     self.stdout_file.deref(L);
     self.stderr_file.deref(L);

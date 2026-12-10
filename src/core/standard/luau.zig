@@ -652,7 +652,7 @@ const AstSerializer = struct {
                 .Checked => if (attr.args.size > 0) "checked" else "@checked",
                 .Native => if (attr.args.size > 0) "native" else "@native",
                 .Deprecated => if (attr.args.size > 0) "deprecated" else "@deprecated",
-                .DebugNoinline => if (attr.args.size > 0) "debug_noinline" else "@debug_noinline",
+                .NoInline => if (attr.args.size > 0) "debug_noinline" else "@debug_noinline",
                 .Unknown => @panic("unreachable"), // parse error?
             }, null);
             try self.L.rawsetfield(-2, "type");

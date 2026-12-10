@@ -6,6 +6,7 @@ local task = zune.task
 
 local HttpServer = require("@zune/net/http/server")
 local HttpClient = require("@zune/net/http/client")
+local Stream = require("@zune/net/Stream")
 
 export type Server = HttpServer.Server
 export type Response = HttpServer.Response
@@ -100,28 +101,24 @@ end
 function support.exchange(port: number, data: string, timeout: number?): string
     local socket = net.openSocket("ipv4", "stream", "tcp")
     socket:connectAddress("127.0.0.1", port)
-    local payload = buffer.fromstring(data)
-    local sent = 0
-    while sent < buffer.len(payload) do
-        local wrote, err = socket:send(payload, sent)
-        if err then
-            error(err, 0)
-        end
-        sent += wrote
+    local stream = Stream.create(socket)
+    local err = stream:writeAll(data)
+    if err then
+        error(err, 0)
     end
     local incoming = buffer.create(8192)
     local got = 0
     while got < buffer.len(incoming) do
-        local n, err = socket:recv(incoming, got, nil, timeout or 2)
-        if err then
-            error(err, 0)
+        local n, read_err = stream:read(incoming, got, nil, timeout or 2)
+        if read_err then
+            error(read_err, 0)
         end
         if n == 0 then
             break
         end
         got += n
     end
-    socket:close()
+    stream:close()
     return buffer.readstring(incoming, 0, got)
 end
 
@@ -137,11 +134,11 @@ function support.rawServe(response: string): Socket
         if not accepted then
             return
         end
-        local peer = conn :: Socket
+        local peer = Stream.create(conn)
         local buf = buffer.create(4096)
         local got = 0
         while got < buffer.len(buf) do
-            local n, err = peer:recv(buf, got, nil, 2)
+            local n, err = peer:read(buf, got, nil, 2)
             if err then
                 error(err, 0)
             end
@@ -153,14 +150,9 @@ function support.rawServe(response: string): Socket
                 break
             end
         end
-        local payload = buffer.fromstring(response)
-        local sent = 0
-        while sent < buffer.len(payload) do
-            local wrote, err = peer:send(payload, sent)
-            if err then
-                error(err, 0)
-            end
-            sent += wrote
+        local err = peer:writeAll(response)
+        if err then
+            error(err, 0)
         end
         peer:close()
     end)

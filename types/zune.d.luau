@@ -32,7 +32,7 @@ type YamlOutput = string | {
 }
 export type _zune_serde_json = {
     encode: (value: any, config: SerdeEncodeConfig?) -> string,
-    decode: (json: string, config: SerdeJsonDecodeConfig?) -> any,
+    decode: (json: string | buffer, offset: number?, count: number?, config: SerdeJsonDecodeConfig?) -> any,
     indents: {
         none: number,
         two_spaces: number,
@@ -43,7 +43,7 @@ export type _zune_serde_json = {
 }
 export type _zune_serde_json5 = {
     encode: (value: any, config: SerdeEncodeConfig?) -> string,
-    decode: (json: string, config: SerdeJsonDecodeConfig?) -> any,
+    decode: (json: string | buffer, offset: number?, count: number?, config: SerdeJsonDecodeConfig?) -> any,
     indents: {
         none: number,
         two_spaces: number,
@@ -58,7 +58,7 @@ export type _zune_serde_toml = {
 }
 export type _zune_serde_yaml = {
     encode: (object: YamlInput, config: SerdeYamlEncodeConfig?) -> string,
-    decode: (yaml: string | buffer) -> YamlOutput, 
+    decode: (yaml: string | buffer, offset: number?, count: number?) -> YamlOutput, 
 }
 export type _zune_serde_luau = {
     encode: (value: any, config: SerdeEncodeConfig?) -> string, 
@@ -681,7 +681,7 @@ export type _zune_process = {
     create: (exec: string, args: {string}?, opts: ProcessOptions?) -> ProcessChild,
     run: (exec: string, args: {string}?, opts: ProcessOptions?) -> ProcessRunResult,
     exit: (code: number) -> never,
-    onSignal: (signal: "INT", callback: () -> ()) -> (), 
+    onSignal: (signal: "INT" | "TERM", callback: () -> ()) -> (), 
 }
 --[[ ascii ]]
 export type _zune_ascii = {

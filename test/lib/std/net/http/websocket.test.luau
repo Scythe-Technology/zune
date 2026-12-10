@@ -10,6 +10,7 @@ local websocket = require("@zune/net/http/websocket")
 local HttpServer = require("@zune/net/http/server")
 local HttpClient = require("@zune/net/http/client")
 local support = require("./support")
+local Stream = require("@zune/net/Stream")
 
 local expect = testing.expect
 local test = testing.test
@@ -19,14 +20,9 @@ local GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 type Recv = (Socket, buffer, number?, number?, number?) -> (number, string?)
 
 local function sendAll(sock: Socket, src: string | buffer)
-    local total = if type(src) == "string" then #src else buffer.len(src)
-    local sent = 0
-    while sent < total do
-        local n, err = sock:send(src, sent, total - sent)
-        if err ~= nil or n == 0 then
-            error(err or "short write", 0)
-        end
-        sent += n
+    local err = Stream.create(sock):writeAll(src)
+    if err then
+        error(err, 0)
     end
 end
 

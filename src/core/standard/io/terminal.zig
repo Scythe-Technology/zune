@@ -135,6 +135,39 @@ pub fn getSize() !struct { u16, u16 } {
     }
 }
 
+// related to https://codeberg.org/ziglang/zig/issues/37228
+// from: std/posix.zig
+fn tcgetattr(handle: std.posix.fd_t) std.posix.TermiosGetError!std.posix.termios {
+    if (comptime builtin.os.tag != .linux)
+        return std.posix.tcgetattr(handle);
+    while (true) {
+        var term: std.os.linux.termios = std.mem.zeroes(std.os.linux.termios);
+        switch (std.os.linux.errno(std.os.linux.tcgetattr(handle, &term))) {
+            .SUCCESS => return term,
+            .INTR => continue,
+            .BADF => unreachable,
+            .NOTTY => return error.NotATerminal,
+            else => |err| return std.posix.unexpectedErrno(err),
+        }
+    }
+}
+// from: std/posix.zig
+fn tcsetattr(handle: std.posix.fd_t, optional_action: std.posix.TCSA, termios_p: std.posix.termios) std.posix.TermiosSetError!void {
+    if (comptime builtin.os.tag != .linux)
+        return std.posix.tcsetattr(handle, optional_action, termios_p);
+    while (true) {
+        switch (std.os.linux.errno(std.os.linux.tcsetattr(handle, optional_action, &termios_p))) {
+            .SUCCESS => return,
+            .BADF => unreachable,
+            .INTR => continue,
+            .INVAL => unreachable,
+            .NOTTY => return error.NotATerminal,
+            .IO => return error.ProcessOrphaned,
+            else => |err| return std.posix.unexpectedErrno(err),
+        }
+    }
+}
+
 pub fn saveSettings() !void {
     comptime std.debug.assert(SupportedPlatform());
     switch (comptime builtin.os.tag) {
@@ -147,7 +180,7 @@ pub fn saveSettings() !void {
     if (state.settings != null)
         return;
     if (builtin.os.tag != .windows) {
-        state.settings = try std.posix.tcgetattr(state.stdin_file.handle);
+        state.settings = try tcgetattr(state.stdin_file.handle);
     } else {
         var settings: WindowsSettings = .{
             .stdin_mode = 0,
@@ -228,10 +261,10 @@ pub fn setRawMode() !void {
             }
         }
     } else {
-        var newSettings = try std.posix.tcgetattr(state.stdin_file.handle);
+        var newSettings = try tcgetattr(state.stdin_file.handle);
         newSettings.lflag.ICANON = false;
         newSettings.lflag.ECHO = false;
-        try std.posix.tcsetattr(state.stdin_file.handle, std.posix.TCSA.NOW, newSettings);
+        try tcsetattr(state.stdin_file.handle, std.posix.TCSA.NOW, newSettings);
     }
 }
 
@@ -276,10 +309,10 @@ pub fn setNormalMode() !void {
             }
         }
     } else {
-        var newSettings = try std.posix.tcgetattr(state.stdin_file.handle);
+        var newSettings = try tcgetattr(state.stdin_file.handle);
         newSettings.lflag.ICANON = true;
         newSettings.lflag.ECHO = true;
-        try std.posix.tcsetattr(state.stdin_file.handle, std.posix.TCSA.NOW, newSettings);
+        try tcsetattr(state.stdin_file.handle, std.posix.TCSA.NOW, newSettings);
     }
 }
 
@@ -310,7 +343,7 @@ pub fn restoreSettings() !void {
         state.current_settings.stdout_mode = settings.stdout_mode;
     } else {
         if (state.settings) |old_settings| {
-            try std.posix.tcsetattr(state.stdin_file.handle, std.posix.TCSA.NOW, old_settings);
+            try tcsetattr(state.stdin_file.handle, std.posix.TCSA.NOW, old_settings);
         }
     }
 }

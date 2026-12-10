@@ -18,6 +18,10 @@ describe("spec", function()
     require("@self/spec.test")
 end)
 
+describe("ipc", function()
+    require("@self/ipc.test")
+end)
+
 describe("script", function()
     require("@self/script.test")
 end)
@@ -36,6 +40,10 @@ end)
 
 describe("io", function()
     require("@self/io.test")
+end)
+
+describe("tui", function()
+    require("@self/tui")
 end)
 
 describe("package", function()

@@ -25,7 +25,7 @@ pub const Entry = struct {
     active: ?*Op = null,
     queue: std.DoublyLinkedList = .{},
     name: []const u8,
-    ref_count: std.atomic.Value(u32) align(std.atomic.cache_line) = .init(0),
+    ref_count: std.atomic.Value(u32) = .init(0),
 
     pub fn abandon(self: *Entry, current: std.Thread.Id) void {
         self.mutex.lockUncancelable(Zune.io());

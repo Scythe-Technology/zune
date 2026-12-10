@@ -590,8 +590,8 @@ pub inline fn controlledSlice(L: *VM.lua.State, comptime T: type, buf: T, offset
 
 pub fn getControlledBuffer(L: *VM.lua.State, comptime T: type, index: i32) !T {
     const buf = try L.Zcheckvalue(T, index, "invalid buffer");
-    const buf_offset: u32 = L.tounsigned(index + 1) orelse 0;
-    const count = L.tounsigned(index + 2);
+    const buf_offset: u32 = try L.Zcheckvalue(?u32, index + 1, null) orelse 0;
+    const count = try L.Zcheckvalue(?u32, index + 2, null);
 
     return try controlledSlice(L, T, buf, buf_offset, count);
 }
@@ -625,16 +625,16 @@ pub fn getWritable(L: *VM.lua.State, index: i32) ![]u8 {
 
 pub fn getControlledReadable(L: *VM.lua.State, index: i32) ![]const u8 {
     const buf = try getReadable(L, index);
-    const buf_offset: u32 = L.tounsigned(index + 1) orelse 0;
-    const count = L.tounsigned(index + 2);
+    const buf_offset: u32 = try L.Zcheckvalue(?u32, index + 1, null) orelse 0;
+    const count = try L.Zcheckvalue(?u32, index + 2, null);
 
     return try controlledSlice(L, []const u8, buf, buf_offset, count);
 }
 
 pub fn getControlledWritable(L: *VM.lua.State, index: i32) ![]u8 {
     const buf = try getWritable(L, index);
-    const buf_offset: u32 = L.tounsigned(index + 1) orelse 0;
-    const count = L.tounsigned(index + 2);
+    const buf_offset: u32 = try L.Zcheckvalue(?u32, index + 1, null) orelse 0;
+    const count = try L.Zcheckvalue(?u32, index + 2, null);
 
     return try controlledSlice(L, []u8, buf, buf_offset, count);
 }

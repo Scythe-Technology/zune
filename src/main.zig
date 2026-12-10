@@ -431,10 +431,20 @@ pub fn main(i: std.process.Init.Minimal) !void {
                 ) callconv(.winapi) w.BOOL;
 
                 fn handler(dwCtrlType: w.DWORD) callconv(.winapi) w.BOOL {
-                    if (dwCtrlType == 0) { // CTRL_C_EVENT
-                        shutdown();
-                        return .TRUE;
-                    } else return .FALSE;
+                    switch (dwCtrlType) {
+                        0 => { // CTRL_C_EVENT
+                            shutdown(standard.libraries.process.SIGINT_LUA);
+                            return .TRUE;
+                        },
+                        2, 6 => { // CTRL_CLOSE_EVENT, CTRL_SHUTDOWN_EVENT
+                            if (standard.libraries.process.SIGTERM_LUA) |h| {
+                                shutdown(h);
+                                return .TRUE;
+                            }
+                            return .FALSE;
+                        },
+                        else => return .FALSE,
+                    }
                 }
             };
             _ = WinApi.SetConsoleCtrlHandler(WinApi.handler, .TRUE);
@@ -442,7 +452,7 @@ pub fn main(i: std.process.Init.Minimal) !void {
         .linux, .macos, .freebsd, .openbsd, .netbsd => {
             const handle = struct {
                 fn handler(_: std.posix.SIG) callconv(.c) void {
-                    shutdown();
+                    shutdown(standard.libraries.process.SIGINT_LUA);
                 }
             }.handler;
             std.posix.sigaction(std.posix.SIG.INT, &.{
@@ -529,8 +539,8 @@ pub fn main(i: std.process.Init.Minimal) !void {
     try cli.start(args);
 }
 
-fn shutdown() void {
-    if (standard.libraries.process.SIGINT_LUA) |handler| {
+pub fn shutdown(sig_handler: ?standard.libraries.process.LuaSigHandler) void {
+    if (sig_handler) |handler| {
         if (Runtime.Scripting.callSyncGlobalFunction(handler.state, handler.ref, @as(void, undefined)) catch |err| std.debug.panic("{}", .{err})) |res| {
             switch (res) {
                 .none => return, // User will handle process close.
@@ -539,7 +549,6 @@ fn shutdown() void {
             }
         }
     }
-    Runtime.Debugger.SigInt();
     Runtime.Engine.stateCleanUp();
     std.process.exit(0);
 }

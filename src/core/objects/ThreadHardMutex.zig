@@ -20,7 +20,7 @@ pub const Entry = struct {
     mutex: std.Io.Mutex = .init,
     owner: std.atomic.Value(std.Thread.Id) = .init(0),
     name: []const u8,
-    ref_count: std.atomic.Value(u32) align(std.atomic.cache_line) = .init(0),
+    ref_count: std.atomic.Value(u32) = .init(0),
 
     pub fn abandon(self: *Entry, current: std.Thread.Id) void {
         if (self.owner.cmpxchgStrong(current, 0, .acq_rel, .acquire) == null)
