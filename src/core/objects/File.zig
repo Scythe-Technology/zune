@@ -69,13 +69,15 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         .file_write,
         .file_write_streaming,
         .file_real_path,
-        => |*e| {
+        => |*e, tag| {
             e.buffer_ref.deref(L);
 
             if (L.status() != .Yield)
                 return;
 
-            const bytes = e.op.getResult() catch |err| {
+            const bytes = e.op.getResult() catch |err| blk: {
+                if (comptime builtin.os.tag == .windows and tag == .file_read_streaming)
+                    if (err == error.BrokenPipe) break :blk 0;
                 L.pushunsigned(0);
                 L.pushlstring(@errorName(err)) catch |oom|
                     return Scheduler.resumeStateError(L, null, oom) catch {};
