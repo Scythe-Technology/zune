@@ -51,7 +51,7 @@ fn dumpSegfaultInfo(case: SegfaultCase, addr: usize, stderr: *std.Io.Writer) !vo
                     break :jmp;
             try dumpLuauStackTrace(L, stderr);
         }
-        try Runtime.Debug.writerPrint(stderr, "<yellow>cause<clear>: This is most likely caused by the loaded external module.\n\n", .{});
+        try Runtime.Debug.writerPrint(stderr, "\n<yellow>cause<clear>: This is most likely caused by the loaded external module.\n\n", .{});
     } else {
         if (Runtime.Scheduler.RUNNING_STATE) |L| {
             jmp: {
@@ -61,7 +61,7 @@ fn dumpSegfaultInfo(case: SegfaultCase, addr: usize, stderr: *std.Io.Writer) !vo
                 try dumpLuauStackTrace(L, stderr);
             }
         }
-        try Runtime.Debug.writerPrint(stderr, "<yellow>cause<clear>: This is most likely a bug in zune. Please report this to the developers.\n\n", .{});
+        try Runtime.Debug.writerPrint(stderr, "\n<yellow>cause<clear>: This is most likely a bug in zune. Please report this to the developers.\n\n", .{});
     }
 
     try Runtime.Debug.writerPrint(stderr, "- Report this issue at <green><bold><underline>https://zune.sh/issues<clear> if you find this to be a bug in zune.\n", .{});
