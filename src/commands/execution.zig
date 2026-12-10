@@ -9,6 +9,7 @@ const Engine = Zune.Runtime.Engine;
 const Scheduler = Zune.Runtime.Scheduler;
 const Debugger = Zune.Runtime.Debugger;
 const Profiler = Zune.Runtime.Profiler;
+const ModuleMemory = Zune.Runtime.ModuleMemory;
 
 const File = Zune.Resolvers.File;
 
@@ -65,6 +66,35 @@ fn splitArgs(args: []const [:0]const u8) struct { []const [:0]const u8, ?[]const
     return .{ run_args, flags };
 }
 
+fn parseIpcFlag(value: []const u8, mode: Zune.Runtime.Ipc.Mode) Debugger.IpcConfig {
+    var rest = value;
+    var listen = mode == .run;
+    if (mode == .run and std.mem.startsWith(u8, rest, "connect:")) {
+        listen = false;
+        rest = rest[8..];
+    }
+    var module_memory = false;
+    if (std.mem.indexOfScalar(u8, rest, ',')) |comma| {
+        const option = rest[comma + 1 ..];
+        if (!std.mem.eql(u8, option, "mmemory"))
+            Zune.quitMsg("<red>error<clear>: unknown ipc option '{s}'\n", .{option});
+        module_memory = true;
+        rest = rest[0..comma];
+    }
+    if (rest.len == 0)
+        Zune.quitMsg("<red>error<clear>: invalid port number\n", .{});
+    const port = std.fmt.parseInt(u16, rest, 10) catch
+        Zune.quitMsg("<red>error<clear>: invalid port number\n", .{});
+    if (port == 0)
+        Zune.quitMsg("<red>error<clear>: invalid port number\n", .{});
+    return .{
+        .mode = mode,
+        .port = port,
+        .listen = listen,
+        .module_memory = module_memory,
+    };
+}
+
 fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
     @branchHint(.likely);
     const run_args, const flags = splitArgs(args);
@@ -82,6 +112,8 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
 
     var LOAD_FLAGS: Zune.Flags = .{};
     var PROFILER: ?u64 = null;
+    var ipc_config: ?Debugger.IpcConfig = null;
+    var optimization_set = false;
     if (flags) |f| for (f) |flag| {
         if (flag.len < 2)
             continue;
@@ -95,6 +127,7 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
                         else => unreachable,
                     };
                     Zune.State.options.runtime.luau.optimization_level = level;
+                    optimization_set = true;
                 } else Zune.quitMsg("<red>error<clear>: invalid optimization level, usage: -O<<N>>\n", .{}),
                 'g' => if (flag.len == 3 and flag[2] >= '0' and flag[2] <= '2') {
                     const level: u2 = switch (flag[2]) {
@@ -130,6 +163,14 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
                     LOAD_FLAGS.limbo = true;
                 } else if (std.mem.eql(u8, flag, "--no-fmt")) {
                     Zune.State.options.format.enabled = false;
+                } else if (std.mem.startsWith(u8, flag, "--ipc-debug=")) {
+                    if (ipc_config != null)
+                        Zune.quitMsg("<red>error<clear>: --ipc-debug and --ipc-inspect cannot be combined\n", .{});
+                    ipc_config = parseIpcFlag(flag[12..], .debug);
+                } else if (std.mem.startsWith(u8, flag, "--ipc-inspect=")) {
+                    if (ipc_config != null)
+                        Zune.quitMsg("<red>error<clear>: --ipc-debug and --ipc-inspect cannot be combined\n", .{});
+                    ipc_config = parseIpcFlag(flag[14..], .run);
                 } else continue :sw 0,
                 else => Zune.quitMsg("<red>error<clear>: unknown flag '{s}'\n", .{flag}),
             },
@@ -152,8 +193,15 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
     defer allocator.free(file_src_path);
     defer allocator.free(file_content);
 
+    var ipc: ?*Debugger.Connection = null;
+    defer if (ipc) |connection| connection.close();
+    if (ipc_config) |config| {
+        @branchHint(.cold);
+        ipc = try Debugger.Connection.open(allocator, config, optimization_set);
+    }
+
     var L = try luau.VM.lstate.Lnewstate();
-    defer L.deinit();
+    defer ModuleMemory.close(L);
     var scheduler = try Scheduler.init(allocator);
     defer scheduler.deinit();
 
@@ -161,6 +209,9 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
 
     try Zune.initState(L, allocator);
     defer Zune.deinitState(L, allocator);
+
+    if (ipc) |connection|
+        connection.attach(&scheduler, L);
 
     try Engine.prep(L);
     try Zune.openZune(L, LOAD_FLAGS);
@@ -178,7 +229,12 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
     ML.setsafeenv(VM.lua.GLOBALSINDEX, true);
 
     Engine.loadModule(ML, file_src_path, file_content, null) catch |err| switch (err) {
-        error.Syntax => Zune.quitMsg("<red>syntax error<clear>: {s}\n", .{ML.tostring(-1) orelse "unknown"}),
+        error.Syntax => {
+            const message = ML.tostring(-1) orelse "unknown";
+            if (ipc) |connection|
+                connection.fail(message);
+            Zune.quitMsg("<red>syntax error<clear>: {s}\n", .{message});
+        },
     };
 
     if (PROFILER) |freq|
@@ -187,165 +243,12 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
         Profiler.end();
         Profiler.dump("profile.out");
     };
-    Engine.runAsync(ML, &scheduler, .{}) catch std.process.exit(1);
-}
 
-fn cmdDebug(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
-    if (comptime Debugger.PlatformSupported() == null) {
-        Zune.quitMsg("<red>error<clear>: platform not supported\n", .{});
-    }
-
-    Debugger.ACTIVE = true;
-
-    const run_args, const flags = splitArgs(args);
-
-    if (run_args.len < 1)
-        Zune.quitMsg("<red>usage<clear>: debug [OPTIONS] <<luau file>>\n", .{});
-
-    Zune.loadConfiguration(std.Io.Dir.cwd()) catch |err| switch (err) {
-        error.FileNotFound => {},
-        error.ParseFailed => Zune.debug.print("<blue>configuration warning:<clear> failed to parse <underline>zune.toml<clear>: {t}\n", .{err}),
-        else => Zune.debug.print("<blue>configuration warning:<clear> failed to read <underline>zune.toml<clear>: {t}\n", .{err}),
-    };
-
-    var LOAD_FLAGS: Zune.Flags = .{};
-    var ALWAYS_DEBUG = true;
-    var IPC_PORT: ?u16 = null;
-
-    if (flags) |f| for (f) |flag| {
-        if (flag.len < 2)
-            continue;
-        switch (flag[0]) {
-            '-' => sw: switch (flag[1]) {
-                'O' => if (flag.len == 3 and flag[2] >= '0' and flag[2] <= '2') {
-                    const level: u2 = switch (flag[2]) {
-                        '0' => 0,
-                        '1' => 1,
-                        '2' => 2,
-                        else => unreachable,
-                    };
-                    Zune.State.options.runtime.luau.optimization_level = level;
-                } else Zune.quitMsg("<red>error<clear>: invalid optimization level, usage: -O<<N>>\n", .{}),
-                'c' => if (flag.len == 3 and flag[2] >= '0' and flag[2] <= '2') {
-                    const level: u2 = switch (flag[2]) {
-                        '0' => 0,
-                        '1' => 1,
-                        '2' => 2,
-                        else => unreachable,
-                    };
-                    Zune.State.options.runtime.luau.coverage_level = level;
-                } else Zune.quitMsg("<red>error<clear>: invalid coverage level, usage: -c<<N>>\n", .{}),
-                '-' => if (std.mem.eql(u8, flag, "--once")) {
-                    ALWAYS_DEBUG = false;
-                } else if (std.mem.eql(u8, flag, "--limbo")) {
-                    LOAD_FLAGS.limbo = true;
-                } else if (std.mem.eql(u8, flag, "--no-fmt")) {
-                    Zune.State.options.format.enabled = false;
-                } else if (std.mem.startsWith(u8, flag, "--ipc-port=")) {
-                    const port = flag[11..];
-                    if (port.len == 0)
-                        Zune.quitMsg("<red>error<clear>: invalid port number\n", .{});
-                    IPC_PORT = try std.fmt.parseInt(u16, port, 10);
-                } else continue :sw 0,
-                else => Zune.quitMsg("<red>error<clear>: unknown flag '{s}'\n", .{flag}),
-            },
-            else => unreachable,
-        }
-    };
-
-    Zune.State.options.runtime.luau.debug_level = 2;
-    Zune.State.options.runtime.luau.default_ncg = false;
-    Zune.State.options.runtime.luau.jit_enabled = false;
-
-    const dir = std.Io.Dir.cwd();
-    const module = run_args[0];
-
-    const file_src_path, const file_content = getFile(allocator, .Other, dir, module) catch |err| switch (err) {
-        error.FileNotFound => Zune.quitMsg("<red>error<clear>: file not found '{s}'\n", .{module}),
-        else => return err,
-    };
-    defer allocator.free(file_src_path);
-    defer allocator.free(file_content);
-
-    const stdin = std.Io.File.stdin();
-    var reader_buffer: [128]u8 = undefined;
-    if (IPC_PORT) |port| {
-        const address = try std.Io.net.IpAddress.parseIp4("127.0.0.1", port);
-        const stream = try address.connect(Zune.io(), .{ .mode = .stream });
-        Debugger.COMM = .{ .stream = stream };
-        var write_buf: [128]u8 = undefined;
-        var stream_writer = stream.writer(Zune.io(), &write_buf);
-        try stream_writer.interface.writeAll("zune/" ++ Zune.VERSION_STR ++ "\n");
-        try stream_writer.interface.writeAll(std.fmt.comptimePrint("luau/{d}.{d}\n", .{ luau.LUAU_VERSION.major, luau.LUAU_VERSION.minor }));
-        try stream_writer.interface.flush();
-    } else {
-        Debugger.COMM = .{
-            .io = stdin.reader(Zune.io(), &reader_buffer),
-        };
-    }
-    defer switch (Debugger.COMM) {
-        .stream => |s| s.close(Zune.io()),
-        .io => {},
-    };
-
-    while (true) {
-        defer Debugger.DEBUG.dead = false;
-
-        Debugger.reloadBreakpoints();
-
-        var L = try luau.VM.lstate.Lnewstate();
-        defer L.deinit();
-
-        L.singlestep(true);
-
-        var scheduler = try Scheduler.init(allocator);
-        defer scheduler.deinit();
-
-        scheduler.setup(L);
-
-        try Zune.initState(L, allocator);
-        defer Zune.deinitState(L, allocator);
-
-        const callbacks = L.callbacks();
-
-        callbacks.*.debugbreak = Debugger.debugbreak;
-        callbacks.*.debugstep = Debugger.debugstep;
-        callbacks.*.debugprotectederror = Debugger.debugprotectederror;
-
-        try Engine.prep(L);
-        try Zune.openZune(L, LOAD_FLAGS);
-
-        L.setsafeenv(VM.lua.GLOBALSINDEX, true);
-
-        const terminal = Zune.standard.libraries.io.terminal;
-        errdefer terminal.restoreSettings() catch {};
-        errdefer terminal.restoreOutputMode() catch {};
-
-        try terminal.saveSettings();
-
-        const ML = try L.newthread();
-
-        try ML.Lsandboxthread();
-
-        try Engine.setLuaFileContext(ML, .{
-            .main = true,
-        });
-
-        ML.setsafeenv(VM.lua.GLOBALSINDEX, true);
-
-        Engine.loadModule(ML, file_src_path, file_content, null) catch |err| switch (err) {
-            error.Syntax => Zune.quitMsg("<red>syntax error<clear>: {s}\n", .{ML.tostring(-1) orelse "unknown"}),
-        };
-
-        try Debugger.prompt(ML, .None, null);
-        Engine.runAsync(ML, &scheduler, .{}) catch {}; // Soft continue
-
-        Debugger.printResult("execution finished\n", .{});
-        if (!ALWAYS_DEBUG)
-            break;
-    }
-
-    Debugger.DebuggerExit();
+    if (ipc) |connection| {
+        @branchHint(.cold);
+        try connection.start(&scheduler, ML);
+        connection.finish(Engine.runAsync(ML, &scheduler, .{}));
+    } else Engine.runAsync(ML, &scheduler, .{}) catch std.process.exit(1);
 }
 
 pub const RunCmd: command.Command = .{
@@ -363,21 +266,8 @@ pub const RunCmd: command.Command = .{
         .{ "--no-jit", "Disable JIT compilation" },
         .{ "--limbo", "Enable limbo mode" },
         .{ "--no-fmt", "Disable formatting" },
-    }),
-};
-
-pub const DebugCmd: command.Command = .{
-    .name = "debug",
-    .execute = cmdDebug,
-    .description = "Debug lua/luau file.",
-    .template = "./script.luau",
-    .flags = .construct(&.{
-        .{ "-O<N>", "Set optimization level (0-2)" },
-        .{ "-c<N>", "Set coverage level (0-2)" },
-        .{ "--once", "Run the script only once" },
-        .{ "--limbo", "Enable limbo mode" },
-        .{ "--no-fmt", "Disable formatting" },
-        .{ "--ipc-port=<N>", "Set IPC port number" },
+        .{ "--ipc-debug=<N>[,mmemory]", "Connect to debug IPC controller on port" },
+        .{ "--ipc-inspect=[connect:]<N>[,mmemory]", "Expose run-mode IPC inspection on port" },
     }),
 };
 

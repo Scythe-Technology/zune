@@ -834,6 +834,77 @@ sync: Synchronization = .{},
 policy: Policy = .{},
 
 frame: FrameKind = .None,
+safe_point: ?*const fn (*Scheduler, *VM.lua.State) void = null,
+debug: ?*Debug.Context = null,
+
+pub const Debug = struct {
+    pub const Context = struct {
+        node: std.DoublyLinkedList.Node = .{},
+
+        hooks: ?*const Hooks = null,
+
+        runtime_id: u32 = 0,
+        parent_id: ?u32 = null,
+
+        allocator: std.mem.Allocator = undefined,
+
+        state: std.atomic.Value(State) = .init(.running),
+        pause_id: std.atomic.Value(u32) = .init(0),
+
+        paused_payload: ?[]u8 = null,
+        published: bool = false,
+
+        command_ready: std.Io.Event = .unset,
+        reply_ready: std.Io.Event = .unset,
+
+        command: ?Command = null,
+        reply: ?Reply = null,
+
+        shutdown: std.atomic.Value(bool) = .init(false),
+
+        step: Step = .Run,
+
+        line: ?usize = null,
+        depth: ?usize = null,
+
+        force_pause: std.atomic.Value(bool) = .init(false),
+        seen_inbox: u32 = 0,
+        breakpoint_gen: u32 = 0,
+
+        pub const State = enum(u8) {
+            running,
+            paused,
+            dead,
+        };
+
+        pub const Step = enum {
+            Run,
+            Step,
+            Instruction,
+        };
+    };
+
+    pub const Hooks = struct {
+        userdata: *anyopaque,
+        attach: *const fn (*anyopaque, *Context, *VM.lua.State) void,
+        release: *const fn (*anyopaque, *Context) void,
+    };
+
+    pub const Command = struct {
+        opcode: u8,
+        payload: []const u8,
+    };
+
+    pub const Reply = union(enum) {
+        ack,
+        continued,
+        result: []u8,
+        @"error": struct {
+            code: u8,
+            message: []const u8,
+        },
+    };
+};
 
 pub fn allocator(self: *Scheduler) std.mem.Allocator {
     return self.loop.allocator;
@@ -999,6 +1070,13 @@ pub fn synchronize(self: *Scheduler, ctx: *Synchronization.Context) void {
     self.sync.notify();
 }
 
+pub fn notifySynchronization(self: *Scheduler, ctx: *Synchronization.Context) void {
+    self.sync.mutex.lockUncancelable(Zune.io());
+    self.sync.completed.append(&ctx.node);
+    self.sync.notify();
+    self.sync.mutex.unlock(Zune.io());
+}
+
 pub fn asyncWaitForSync(self: *Scheduler, ctx: *Synchronization.Context) void {
     self.sync.mutex.lockUncancelable(Zune.io());
     defer self.sync.mutex.unlock(Zune.io());
@@ -1015,6 +1093,11 @@ pub fn resumeThread(state: *VM.lua.State, from: ?*VM.lua.State, args: i32) VM.lu
     const frame = Policy.Resume.begin(state);
     const status = state.resumethread(from, args);
     frame.end(state, status);
+    const scheduler = Scheduler.fromState(state);
+    if (scheduler.safe_point) |safe_point| {
+        @branchHint(.cold);
+        safe_point(scheduler, state);
+    }
     return status;
 }
 

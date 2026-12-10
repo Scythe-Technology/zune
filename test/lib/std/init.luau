@@ -18,6 +18,10 @@ describe("spec", function()
     require("@self/spec.test")
 end)
 
+describe("ipc", function()
+    require("@self/ipc.test")
+end)
+
 describe("script", function()
     require("@self/script.test")
 end)

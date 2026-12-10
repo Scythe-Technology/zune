@@ -6,6 +6,8 @@ const Zune = @import("zune");
 
 const Scheduler = Zune.Runtime.Scheduler;
 const Scripting = Zune.Runtime.Scripting;
+const Tracking = Zune.Runtime.Tracking;
+const ModuleMemory = Zune.Runtime.ModuleMemory;
 
 const VM = luau.VM;
 
@@ -19,6 +21,7 @@ pub fn PlatformSupported() ?Zune.PlatformSupportKind {
 }
 
 pub threadlocal var THREADS: std.DoublyLinkedList = .{};
+pub threadlocal var RECORD_WORKER_MODULES = false;
 
 pub const MUTEX_REGISTRY = Zune.objects.ThreadMutex.Registry;
 pub const HARD_MUTEX_REGISTRY = Zune.objects.ThreadHardMutex.Registry;
@@ -62,6 +65,8 @@ pub const Runtime = struct {
     to_owner: ThreadLane.Lane = .{},
     access_mutex: std.Io.Mutex = .init,
     thread: ?std.Thread = null,
+    module_snapshot: ?*Tracking.Snapshot = null,
+    debug: ?*Scheduler.Debug.Context = null,
     join_queue: std.DoublyLinkedList = .{},
     status: std.atomic.Value(enum(u8) { ready, running, dead }) align(std.atomic.cache_line) = .init(.ready),
     owner: enum { lua, thread } = .lua,
@@ -72,6 +77,10 @@ pub const Runtime = struct {
 
     pub fn entry(self: *Runtime) void {
         const ML = self.L.tothread(1).?;
+        RECORD_WORKER_MODULES = self.module_snapshot != null;
+        defer RECORD_WORKER_MODULES = false;
+        if (ModuleMemory.isEnabled())
+            ModuleMemory.install(self.L) catch {}; // this worker stays untracked
 
         jmp: {
             const allocator = self.allocator;
@@ -80,6 +89,13 @@ pub const Runtime = struct {
             defer self.scheduler.deinit();
 
             self.scheduler.setup(self.L);
+            const debug_hooks = if (self.debug) |context| context.hooks else null;
+            if (debug_hooks) |hooks| {
+                @branchHint(.cold);
+                self.scheduler.debug = self.debug.?;
+                hooks.attach(hooks.userdata, self.debug.?, ML);
+            }
+            defer if (debug_hooks) |hooks| hooks.release(hooks.userdata, self.debug.?);
 
             Zune.openZune(self.L, .{}) catch break :jmp;
             Zune.initState(self.L, allocator) catch break :jmp;
@@ -106,7 +122,9 @@ pub const Runtime = struct {
         const allocator = self.allocator;
         self.to_worker.deinit();
         self.to_owner.deinit();
-        self.L.deinit();
+        if (self.debug) |debug|
+            self.allocator.destroy(debug);
+        ModuleMemory.close(self.L);
         allocator.destroy(self);
     }
 };
@@ -118,9 +136,31 @@ fn createThread(allocator: std.mem.Allocator, L: *VM.lua.State) !*VM.lua.State {
 
     const runtime = try allocator.create(Runtime);
     errdefer allocator.destroy(runtime);
+    const module_snapshot = if (Tracking.track_modules.load(.acquire)) blk: {
+        @branchHint(.cold);
+        break :blk try Tracking.createSnapshot(allocator);
+    } else null;
+    errdefer if (module_snapshot) |snapshot| {
+        Tracking.unlinkSnapshot(snapshot);
+        allocator.destroy(snapshot);
+    };
+    const debug_context = if (Scheduler.fromState(L).debug) |parent| blk: {
+        @branchHint(.cold);
+        const context = try allocator.create(Scheduler.Debug.Context);
+        context.* = .{
+            .hooks = parent.hooks,
+            .runtime_id = Tracking.nextRuntimeId(),
+            .parent_id = parent.runtime_id,
+            .allocator = allocator,
+        };
+        break :blk context;
+    } else null;
+    errdefer if (debug_context) |context| allocator.destroy(context);
     runtime.* = .{
         .L = try luau.VM.lstate.Lnewstate(),
         .allocator = allocator,
+        .module_snapshot = module_snapshot,
+        .debug = debug_context,
         .scheduler = .{
             .thread_pool = undefined,
             .global = undefined,
@@ -130,6 +170,8 @@ fn createThread(allocator: std.mem.Allocator, L: *VM.lua.State) !*VM.lua.State {
             .timer = undefined,
         },
     };
+    if (runtime.debug != null)
+        runtime.L.singlestep(true);
     errdefer runtime.L.close();
 
     runtime.L.pushlightuserdata(@ptrCast(runtime));
@@ -151,6 +193,18 @@ fn createThread(allocator: std.mem.Allocator, L: *VM.lua.State) !*VM.lua.State {
     THREADS.append(&runtime.node);
 
     return ML;
+}
+
+pub fn recordLoadedModule(L: *VM.lua.State, path: []const u8) !void {
+    switch (L.rawgetfield(VM.lua.REGISTRYINDEX, "_THREAD_RUNTIME")) {
+        .LightUserdata => {
+            defer L.pop(1);
+            const runtime = L.tolightuserdata(Runtime, -1).?;
+            const snapshot = runtime.module_snapshot.?;
+            try snapshot.append(runtime.allocator, path);
+        },
+        else => unreachable,
+    }
 }
 
 pub fn lua_fromModule(L: *VM.lua.State) !i32 {

@@ -539,7 +539,6 @@ fn shutdown() void {
             }
         }
     }
-    Runtime.Debugger.SigInt();
     Runtime.Engine.stateCleanUp();
     std.process.exit(0);
 }

@@ -33,6 +33,7 @@ pub fn loadModule(L: *VM.lua.State, name: [:0]const u8, content: []const u8, cOp
     }
     try loadAndCompileModule(L, name, script, cOpts);
     loadNative(L);
+    Debugger.registerChunk(L, name);
 }
 
 const FileContext = struct {
@@ -50,7 +51,7 @@ pub fn setLuaFileContext(L: *VM.lua.State, ctx: FileContext) !void {
 pub fn handleError(state: *VM.lua.State, err: anytype) anyerror {
     Debug.dumpErrorTrace(state, err, false);
     if (comptime Debugger.PlatformSupported()) |_| {
-        if (Debugger.ACTIVE) {
+        if (Scheduler.fromState(state).debug != null) {
             @branchHint(.unpredictable);
             switch (err) {
                 error.Runtime => Debugger.luau_panic(state, -2),
