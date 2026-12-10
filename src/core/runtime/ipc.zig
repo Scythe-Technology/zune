@@ -48,6 +48,7 @@ pub const Opcode = enum(u8) {
     runtime_created = 0x34,
     runtime_exited = 0x35,
     breakpoints_resolved = 0x36,
+    module_loaded = 0x37,
 };
 
 pub const Mode = enum(u8) {

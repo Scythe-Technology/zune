@@ -68,8 +68,10 @@ fn RequireFinished(comptime track_modules: bool) fn (*RequireContext, *VM.lua.St
                 if (GL.typeOf(-1) != .Nil) {
                     free_path = true;
                     GL.rawsetfield(-2, self.path) catch |e| std.debug.panic("{}", .{e}); // SET: _MODULES[moduleName] = module
-                    if (comptime track_modules)
-                        Zune.standard.libraries.thread.recordLoadedModule(GL, self.path) catch |e| std.debug.panic("{}", .{e});
+                    if (comptime track_modules) {
+                        if (Zune.standard.libraries.thread.RECORD_WORKER_MODULES)
+                            Zune.standard.libraries.thread.recordLoadedModule(GL, self.path) catch |e| std.debug.panic("{}", .{e});
+                    }
                 } else {
                     GL.pop(1); // drop: nil
                     queue.value_ptr.* = .loaded;
@@ -504,6 +506,8 @@ fn ZuneRequire(comptime track_modules: bool) fn (L: *VM.lua.State) anyerror!i32 
             extended[file.ext.ext.len] = 0;
 
             const module_src: [:0]u8 = module_src_buf[0 .. 1 + script_path.len + file.ext.ext.len :0];
+            if (comptime track_modules)
+                Zune.Runtime.Debugger.notifyModuleLoaded(module_src[1..]);
 
             var entry: @TypeOf(REQUIRE_MAP).Entry = blk: {
                 errdefer allocator.free(script_path);
@@ -611,8 +615,10 @@ fn ZuneRequire(comptime track_modules: bool) fn (L: *VM.lua.State) anyerror!i32 
                 _ = REQUIRE_MAP.remove(script_path);
                 L.pushvalue(-1);
                 try L.rawsetfield(-4, script_path); // SET: _MODULES[moduleName] = module
-                if (comptime track_modules)
-                    try Zune.standard.libraries.thread.recordLoadedModule(L, script_path);
+                if (comptime track_modules) {
+                    if (Zune.standard.libraries.thread.RECORD_WORKER_MODULES)
+                        try Zune.standard.libraries.thread.recordLoadedModule(L, script_path);
+                }
             } else {
                 entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
                 entry.value_ptr.* = .loaded;
@@ -649,7 +655,7 @@ pub fn deinit(allocator: std.mem.Allocator) void {
 }
 
 pub fn load(L: *VM.lua.State) !void {
-    try L.Zsetglobalfn("require", if (Zune.standard.libraries.thread.RECORD_WORKER_MODULES) blk: {
+    try L.Zsetglobalfn("require", if (Zune.Runtime.Tracking.track_modules.load(.acquire)) blk: {
         @branchHint(.cold);
         break :blk Scripting.toCFn(ZuneRequire(true));
     } else Scripting.toCFn(ZuneRequire(false)));

@@ -36,6 +36,8 @@ local function noteLifecycle(frame: ipc.Frame): boolean
     elseif frame.opcode == ipc.opcode.breakpoints_resolved then
         table.insert(support.breakpoints_resolved, zune.serde.json.decode(frame.payload))
         return true
+    elseif frame.opcode == ipc.opcode.module_loaded then
+        return true
     end
     return false
 end

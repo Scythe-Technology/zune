@@ -248,6 +248,8 @@ pub fn lua_fromModule(L: *VM.lua.State) !i32 {
     extended[file.ext.ext.len] = 0;
 
     const module_src: [:0]u8 = module_src_buf[0 .. 1 + script_path.len + file.ext.ext.len :0];
+    if (Tracking.track_modules.load(.acquire))
+        Zune.Runtime.Debugger.notifyModuleLoaded(module_src[1..]);
 
     const file_content: []const u8 = switch (file.val) {
         .contents => |c| c,

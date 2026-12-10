@@ -54,6 +54,11 @@ pub const IpcConfig = struct {
     module_memory: bool = false,
 };
 
+pub fn notifyModuleLoaded(path: []const u8) void {
+    const session = RUN_IPC_SESSION orelse if (ACTIVE_CONTROLLER) |controller| controller.session else return;
+    session.send(.module_loaded, 0, path);
+}
+
 pub const Connection = struct {
     session: Ipc.Session = undefined,
     mode: Ipc.Mode = .run,
