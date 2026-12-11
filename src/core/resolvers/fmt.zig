@@ -385,17 +385,33 @@ pub fn args(L: *VM.lua.State) !i32 {
 
 pub fn print(L: *VM.lua.State) !i32 {
     const top = L.gettop();
-    const allocator = Scheduler.fromState(L).allocator();
     if (top == 0) {
         std.debug.print("\n", .{});
         return 0;
     }
+    const allocator = Scheduler.fromState(L).allocator();
     var allocating: std.Io.Writer.Allocating = .init(allocator);
     defer allocating.deinit();
 
     const writer = &allocating.writer;
 
-    try writeBuffer(L, allocator, writer, @intCast(top), Zune.State.options.format.max_depth);
+    if (Zune.State.options.format.enabled) {
+        try writeBuffer(L, allocator, writer, @intCast(top), Zune.State.options.format.max_depth);
+    } else {
+        if (!try L.checkstack(2))
+            return error.StackOverflow;
+        for (1..@as(usize, @intCast(top)) + 1) |i| {
+            if (i > 1)
+                try writer.writeByte('\t');
+            const s = L.Ztolstring(@intCast(i)) catch |err| switch (err) {
+                error.BadReturnType => return L.Zerror("'__tostring' must return a string"),
+                error.Runtime => return error.RaiseLuauError,
+                else => return err,
+            };
+            try writer.writeAll(s);
+            L.pop(1);
+        }
+    }
 
     std.debug.print("{s}\n", .{allocating.written()});
 

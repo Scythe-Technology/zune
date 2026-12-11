@@ -347,10 +347,8 @@ pub fn deinitState(L: *VM.lua.State, allocator: std.mem.Allocator) void {
 pub fn openZune(L: *VM.lua.State, flags: Flags) !void {
     try Resolvers.Require.load(L);
 
-    if (State.options.format.enabled) {
-        try L.Zpushfunction(Runtime.Scripting.toCFn(Resolvers.Fmt.print), "fmt_print");
-        try L.rawsetglobal("print");
-    }
+    try L.Zpushfunction(Runtime.Scripting.toCFn(Resolvers.Fmt.print), "fmt_print");
+    try L.rawsetglobal("print");
 
     try L.Zsetglobal("_VERSION", std.fmt.comptimePrint("zune {s}", .{VERSION_FULL_STR}));
     try L.Zsetglobal("_RUNTIME", .{
