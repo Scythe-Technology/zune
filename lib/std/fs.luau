@@ -44,6 +44,8 @@ type SafeDescriptorStat =
     }
     | {
         kind: DescriptorKind,
+        inode: number,
+        nlink: number,
         mode: number,
         block_size: number,
         changed_at: number,

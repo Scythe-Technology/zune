@@ -103,6 +103,16 @@ fn getErrorWithTimeout(timer: ?zio.ev.Timer, err: anyerror) anyerror {
     return err;
 }
 
+fn getTimeoutMs(L: *VM.lua.State, idx: i32) !?u64 {
+    const timeout = try L.Zcheckvalue(?f64, idx, "invalid timeout") orelse return null;
+    if (timeout <= 0 or std.math.isNan(timeout))
+        return L.Zerror("timeout must be greater than 0");
+    const ms: u64 = @intFromFloat(@trunc(timeout * std.time.ms_per_s));
+    if (ms == 0)
+        return L.Zerror("timeout must be greater than 0");
+    return ms;
+}
+
 fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
     const async: *Scheduler.Async = Scheduler.Async.fromCompletion(completion);
     const scheduler: *Scheduler = @alignCast(@fieldParentPtr("loop", loop));
@@ -188,8 +198,8 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
             if (L.status() != .Yield)
                 return;
 
-            const handle = e.op.getResult() catch |err|
-                return Scheduler.resumeStateError(L, null, err) catch {};
+            const handle = e.op_work.getResult() catch |err|
+                return Scheduler.resumeStateError(L, null, getErrorWithTimeout(e.op_timeout, err)) catch {};
 
             _ = create(L, .{
                 .handle = handle,
@@ -199,8 +209,16 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
             _ = Scheduler.resumeState(L, null, 1) catch {};
         },
-        inline .net_connect,
-        .net_listen,
+        .net_connect => |*e| {
+            e.op_work.getResult() catch |err|
+                return Scheduler.resumeStateError(L, null, getErrorWithTimeout(e.op_timeout, err)) catch {};
+
+            socket.state.connected = true;
+            socket.socket.address = e.addr;
+
+            _ = Scheduler.resumeState(L, null, 0) catch {};
+        },
+        inline .net_listen,
         .net_bind,
         .net_shutdown,
         => |*e, T| {
@@ -209,10 +227,6 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
             switch (T) {
                 .net_listen => socket.state.listening = true,
-                .net_connect => {
-                    socket.state.connected = true;
-                    socket.socket.address = e.addr;
-                },
                 .net_bind => {
                     socket.state.binded = true;
                     socket.socket.address = e.addr;
@@ -263,7 +277,7 @@ pub fn lua_send(self: *Socket, L: *VM.lua.State) !i32 {
         },
         else => return err,
     };
-    const timeout = try L.Zcheckvalue(?f64, 5, "invalid timeout");
+    const timeout_ms = try getTimeoutMs(L, 5);
 
     const scheduler = Scheduler.fromState(L);
 
@@ -285,8 +299,8 @@ pub fn lua_send(self: *Socket, L: *VM.lua.State) !i32 {
     send.op_work = .init(self.socket.handle, .fromSlice(buf, &send.iovec), .{});
 
     send.op.add(&send.op_work.c);
-    if (timeout) |time| {
-        send.op_timeout = .init(.fromMilliseconds(@trunc(time * std.time.ms_per_s)));
+    if (timeout_ms) |ms| {
+        send.op_timeout = .init(.fromMilliseconds(ms));
         send.op.add(&send.op_timeout.?.c);
     }
 
@@ -313,7 +327,7 @@ pub fn lua_sendVec(self: *Socket, L: *VM.lua.State) !i32 {
         return 1;
     }
 
-    const timeout = try L.Zcheckvalue(?f64, 3, "invalid timeout");
+    const timeout_ms = try getTimeoutMs(L, 3);
 
     const scheduler = Scheduler.fromState(L);
 
@@ -334,8 +348,8 @@ pub fn lua_sendVec(self: *Socket, L: *VM.lua.State) !i32 {
     send.op_work = .init(self.socket.handle, .fromSlices(slices[0..amount], &send.iovec), .{});
 
     send.op.add(&send.op_work.c);
-    if (timeout) |time| {
-        send.op_timeout = .init(.fromMilliseconds(@trunc(time * std.time.ms_per_s)));
+    if (timeout_ms) |ms| {
+        send.op_timeout = .init(.fromMilliseconds(ms));
         send.op.add(&send.op_timeout.?.c);
     }
 
@@ -368,7 +382,7 @@ pub fn lua_sendToAddress(self: *Socket, L: *VM.lua.State) !i32 {
         },
         else => return err,
     };
-    const timeout = try L.Zcheckvalue(?f64, 7, "invalid timeout");
+    const timeout_ms = try getTimeoutMs(L, 7);
 
     const scheduler = Scheduler.fromState(L);
 
@@ -391,8 +405,8 @@ pub fn lua_sendToAddress(self: *Socket, L: *VM.lua.State) !i32 {
     send_to.op_work = .init(self.socket.handle, .fromSlice(buf, &send_to.iovec), .{}, &send_to.addr.any, getSockAddrLen(send_to.addr));
 
     send_to.op.add(&send_to.op_work.c);
-    if (timeout) |time| {
-        send_to.op_timeout = .init(.fromMilliseconds(@trunc(time * std.time.ms_per_s)));
+    if (timeout_ms) |ms| {
+        send_to.op_timeout = .init(.fromMilliseconds(ms));
         send_to.op.add(&send_to.op_timeout.?.c);
     }
 
@@ -424,7 +438,7 @@ pub fn lua_sendToUnix(self: *Socket, L: *VM.lua.State) !i32 {
         },
         else => return err,
     };
-    const timeout = try L.Zcheckvalue(?f64, 6, "invalid timeout");
+    const timeout_ms = try getTimeoutMs(L, 6);
 
     const scheduler = Scheduler.fromState(L);
 
@@ -447,12 +461,7 @@ pub fn lua_sendToUnix(self: *Socket, L: *VM.lua.State) !i32 {
     send_to.op_work = .init(self.socket.handle, .fromSlice(buf, &send_to.iovec), .{}, &send_to.addr.any, getSockAddrLen(send_to.addr));
 
     send_to.op.add(&send_to.op_work.c);
-    if (timeout) |time| {
-        const ms: u64 = @trunc(time * std.time.ms_per_s);
-        if (ms == 0) {
-            scheduler.destroyAsync(async);
-            return L.Zerror("timeout must be greater than 0");
-        }
+    if (timeout_ms) |ms| {
         send_to.op_timeout = .init(.fromMilliseconds(ms));
         send_to.op.add(&send_to.op_timeout.?.c);
     }
@@ -477,7 +486,7 @@ pub fn lua_recv(self: *Socket, L: *VM.lua.State) !i32 {
         },
         else => return err,
     };
-    const timeout = try L.Zcheckvalue(?f64, 5, "invalid timeout");
+    const timeout_ms = try getTimeoutMs(L, 4);
 
     const scheduler = Scheduler.fromState(L);
 
@@ -498,8 +507,8 @@ pub fn lua_recv(self: *Socket, L: *VM.lua.State) !i32 {
     recv.op_work = .init(self.socket.handle, .fromSlice(buf, &recv.iovec), .{});
 
     recv.op.add(&recv.op_work.c);
-    if (timeout) |time| {
-        recv.op_timeout = .init(.fromMilliseconds(@trunc(time * std.time.ms_per_s)));
+    if (timeout_ms) |ms| {
+        recv.op_timeout = .init(.fromMilliseconds(ms));
         recv.op.add(&recv.op_timeout.?.c);
     }
 
@@ -525,7 +534,7 @@ pub fn lua_recvFrom(self: *Socket, L: *VM.lua.State) !i32 {
         },
         else => return err,
     };
-    const timeout = try L.Zcheckvalue(?f64, 5, "invalid timeout");
+    const timeout_ms = try getTimeoutMs(L, 5);
 
     const scheduler = Scheduler.fromState(L);
 
@@ -547,8 +556,8 @@ pub fn lua_recvFrom(self: *Socket, L: *VM.lua.State) !i32 {
     recv_from.op_work = .init(self.socket.handle, .fromSlice(buf, &recv_from.iovec), .{}, &recv_from.addr.any, &recv_from.addr_len);
 
     recv_from.op.add(&recv_from.op_work.c);
-    if (timeout) |time| {
-        recv_from.op_timeout = .init(.fromMilliseconds(@trunc(time * std.time.ms_per_s)));
+    if (timeout_ms) |ms| {
+        recv_from.op_timeout = .init(.fromMilliseconds(ms));
         recv_from.op.add(&recv_from.op_timeout.?.c);
     }
 
@@ -568,6 +577,8 @@ pub fn lua_accept(self: *Socket, L: *VM.lua.State) !i32 {
     if (!L.isyieldable())
         return L.Zyielderror();
 
+    const timeout_ms = try getTimeoutMs(L, 2);
+
     const scheduler = Scheduler.fromState(L);
 
     const async = try scheduler.createAsync();
@@ -576,6 +587,7 @@ pub fn lua_accept(self: *Socket, L: *VM.lua.State) !i32 {
         .ref = .init(L),
         .op = .{
             .net_accept = .{
+                .op = .init(.race),
                 .addr_len = @sizeOf(zio.net.Address),
             },
         },
@@ -583,7 +595,12 @@ pub fn lua_accept(self: *Socket, L: *VM.lua.State) !i32 {
 
     const accept = &async.op.net_accept;
 
-    accept.op = .init(self.socket.handle, &accept.addr.any, &accept.addr_len);
+    accept.op_work = .init(self.socket.handle, &accept.addr.any, &accept.addr_len);
+    accept.op.add(&accept.op_work.c);
+    if (timeout_ms) |ms| {
+        accept.op_timeout = .init(.fromMilliseconds(ms));
+        accept.op.add(&accept.op_timeout.?.c);
+    }
 
     self.startAsync(async, L, scheduler);
 
@@ -604,6 +621,7 @@ pub fn lua_connectAddress(self: *Socket, L: *VM.lua.State) !i32 {
     const port = try L.Zcheckvalue(u32, 3, null);
     if (port > std.math.maxInt(u16))
         return L.Zerror("port out of range");
+    const timeout_ms = try getTimeoutMs(L, 4);
 
     const address = try zio.net.IpAddress.parseIp(address_ip, @intCast(port));
 
@@ -615,6 +633,7 @@ pub fn lua_connectAddress(self: *Socket, L: *VM.lua.State) !i32 {
         .ref = .init(L),
         .op = .{
             .net_connect = .{
+                .op = .init(.race),
                 .addr = .{ .ip = address },
             },
         },
@@ -622,7 +641,12 @@ pub fn lua_connectAddress(self: *Socket, L: *VM.lua.State) !i32 {
 
     const connect = &async.op.net_connect;
 
-    connect.op = .init(self.socket.handle, &connect.addr.any, getSockAddrLen(connect.addr));
+    connect.op_work = .init(self.socket.handle, &connect.addr.any, getSockAddrLen(connect.addr));
+    connect.op.add(&connect.op_work.c);
+    if (timeout_ms) |ms| {
+        connect.op_timeout = .init(.fromMilliseconds(ms));
+        connect.op.add(&connect.op_timeout.?.c);
+    }
 
     self.startAsync(async, L, scheduler);
 
@@ -642,6 +666,7 @@ pub fn lua_connectUnix(self: *Socket, L: *VM.lua.State) !i32 {
         return L.Zyielderror();
 
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
+    const timeout_ms = try getTimeoutMs(L, 3);
 
     const address = try zio.net.UnixAddress.init(path);
 
@@ -653,6 +678,7 @@ pub fn lua_connectUnix(self: *Socket, L: *VM.lua.State) !i32 {
         .ref = .init(L),
         .op = .{
             .net_connect = .{
+                .op = .init(.race),
                 .addr = .{ .unix = address },
             },
         },
@@ -660,7 +686,12 @@ pub fn lua_connectUnix(self: *Socket, L: *VM.lua.State) !i32 {
 
     const connect = &async.op.net_connect;
 
-    connect.op = .init(self.socket.handle, &connect.addr.any, getSockAddrLen(connect.addr));
+    connect.op_work = .init(self.socket.handle, &connect.addr.any, getSockAddrLen(connect.addr));
+    connect.op.add(&connect.op_work.c);
+    if (timeout_ms) |ms| {
+        connect.op_timeout = .init(.fromMilliseconds(ms));
+        connect.op.add(&connect.op_timeout.?.c);
+    }
 
     self.startAsync(async, L, scheduler);
 

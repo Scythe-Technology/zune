@@ -275,6 +275,33 @@ test("misuse", function()
     listener:close()
 end)
 
+test("accept and connect timeouts", function()
+    local listener = net.openSocket("ipv4", "stream", "tcp")
+    listener:setReuseAddress(true)
+    listener:bindAddress("127.0.0.1", 0)
+    listener:listen(1)
+
+    expect(function()
+        listener:accept(0)
+    end).toThrow("timeout must be greater than 0")
+
+    expect(function()
+        listener:accept(0.05)
+    end).toThrow("Timeout")
+
+    local address = listener:address()
+    assert(address.port)
+
+    local peer = net.openSocket("ipv4", "stream", "tcp")
+    task.spawn(function()
+        local accepted = listener:accept(1)
+        accepted:close()
+    end)
+    peer:connectAddress("127.0.0.1", address.port, 1)
+    peer:close()
+    listener:close()
+end)
+
 test("basic stream tls", function()
     if fs.stat("/tmp/certs/test.crt").kind == "none" or fs.stat("/tmp/certs/test.key").kind == "none" then
         print("tls test certs not found, skipping test")

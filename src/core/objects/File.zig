@@ -118,6 +118,8 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
             L.Zpushvalue(.{
                 .kind = @tagName(stat.kind),
+                .inode = @as(f64, @floatFromInt(stat.inode)),
+                .nlink = @as(f64, @floatFromInt(stat.nlink)),
                 .mode = stat.mode,
                 .block_size = stat.block_size,
                 .changed_at = @as(f64, @floatFromInt(stat.ctime)),
@@ -360,6 +362,8 @@ pub fn lua_stat(self: *File, L: *VM.lua.State) !i32 {
         const stat = try self.file.stat(Zune.io());
         try L.Zpushvalue(.{
             .kind = @tagName(stat.kind),
+            .inode = @as(f64, @floatFromInt(stat.inode)),
+            .nlink = @as(f64, @floatFromInt(stat.nlink)),
             .mode = @backingInt(stat.permissions),
             .block_size = stat.block_size,
             .changed_at = @as(f64, @floatFromInt(@as(i64, @truncate(stat.ctime.nanoseconds)))),
@@ -665,10 +669,12 @@ pub fn lua_lock(self: *File, L: *VM.lua.State) !i32 {
         const lockType = L.tostring(2) orelse unreachable;
         if (std.mem.eql(u8, lockType, "shared")) {
             lockOpt = .shared;
-        } else if (!std.mem.eql(u8, lockType, "exclusive")) {
+        } else if (std.mem.eql(u8, lockType, "exclusive")) {
             lockOpt = .exclusive;
-        } else if (!std.mem.eql(u8, lockType, "none")) {
+        } else if (std.mem.eql(u8, lockType, "none")) {
             lockOpt = .none;
+        } else {
+            return L.Zerror("invalid lock mode");
         }
     }
     L.pushboolean(try self.file.tryLock(Zune.io(), lockOpt));

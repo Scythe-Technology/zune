@@ -497,6 +497,7 @@ pub const Async = struct {
         dir_set_file_owner: DirSetFileOwner,
         dir_set_file_timestamps: DirSetFileTimestamps,
         dir_sym_link: DirSymLink,
+        dir_hard_link: DirHardLink,
         dir_read_link: DirReadLink,
         dir_access: DirAccess,
         dir_real_path: DirRealPath,
@@ -621,6 +622,11 @@ pub const Async = struct {
             op: zio.ev.DirSymLink = undefined,
         };
 
+        pub const DirHardLink = struct {
+            op: zio.ev.DirHardLink = undefined,
+            dir_ref: Scripting.Reference,
+        };
+
         pub const DirReadLink = struct {
             op: zio.ev.DirReadLink = undefined,
             buffer_ref: Scripting.Reference,
@@ -703,7 +709,9 @@ pub const Async = struct {
         };
 
         pub const NetConnect = struct {
-            op: zio.ev.NetConnect = undefined,
+            op: zio.ev.Group,
+            op_work: zio.ev.NetConnect = undefined,
+            op_timeout: ?zio.ev.Timer = null,
             addr: zio.net.Address,
         };
 
@@ -712,7 +720,9 @@ pub const Async = struct {
         };
 
         pub const NetAccept = struct {
-            op: zio.ev.NetAccept = undefined,
+            op: zio.ev.Group,
+            op_work: zio.ev.NetAccept = undefined,
+            op_timeout: ?zio.ev.Timer = null,
             addr: zio.net.Address = undefined,
             addr_len: zio.os.net.socklen_t,
         };

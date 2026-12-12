@@ -390,6 +390,8 @@ end)
 local function expectStat(stat: any, kind: string)
     expect(stat).toBe(expect.any("table"))
     expect(stat).toBe(expect.similar({
+        inode = expect.any("number"),
+        nlink = expect.any("number"),
         changed_at = expect.any("number"),
         modified_at = expect.any("number"),
         accessed_at = expect.any("number"),
@@ -421,6 +423,43 @@ test("stat", function()
     check("stat")
     luau.sync(function()
         check("stat-sync")
+    end)
+end)
+
+test("hardLink and access", function()
+    local function check(name: string)
+        root:createDir(name)
+        writeFile(root, `{name}/origin.txt`, "hard link payload")
+
+        expect(root:access(`{name}/origin.txt`)).toBe(true)
+        expect(root:access(`{name}/origin.txt`, { read = true })).toBe(true)
+        expect(root:access(`{name}/missing.txt`)).toBe(false)
+
+        root:hardLink(`{name}/origin.txt`, root, `{name}/linked.txt`)
+        expect(readFile(root, `{name}/linked.txt`)).toBe("hard link payload")
+
+        local st_origin = root:statFile(`{name}/origin.txt`)
+        local st_linked = root:statFile(`{name}/linked.txt`)
+        expect(st_origin.inode).toBe(st_linked.inode)
+        expect(st_origin.nlink).toBe(2)
+
+        local f = root:openFile(`{name}/origin.txt`, { mode = "rw" })
+        expect(f:lock("shared")).toBe(true)
+        expect(f:lock("exclusive")).toBe(true)
+        expect(f:lock("none")).toBe(true)
+        expect(function()
+            f:lock("bogus" :: any)
+        end).toThrow("invalid lock mode")
+        f:unlock()
+        f:close()
+
+        root:deleteFile(`{name}/linked.txt`)
+        root:deleteFile(`{name}/origin.txt`)
+        root:deleteDir(name)
+    end
+    check("hardlink")
+    luau.sync(function()
+        check("hardlink-sync")
     end)
 end)
 
