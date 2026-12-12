@@ -42,6 +42,19 @@ pub fn lua_bundleFromFile(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub fn lua_bundleFromMemory(L: *VM.lua.State) !i32 {
+    const allocator = Scheduler.fromState(L).allocator();
+
+    const pem = try L.Zcheckvalue([]const u8, 1, null);
+
+    var bundle = try tls.config.cert.fromSlice(allocator, Zune.io(), pem);
+    errdefer bundle.deinit(allocator);
+
+    _ = try CryptoTlsCertBundle.create(L, bundle);
+
+    return 1;
+}
+
 pub fn lua_keyPairFromFile(L: *VM.lua.State) !i32 {
     const allocator = Scheduler.fromState(L).allocator();
 
@@ -58,24 +71,49 @@ pub fn lua_keyPairFromFile(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub fn lua_keyPairFromMemory(L: *VM.lua.State) !i32 {
+    const allocator = Scheduler.fromState(L).allocator();
+
+    const cert_pem = try L.Zcheckvalue([]const u8, 1, null);
+    const key_pem = try L.Zcheckvalue([]const u8, 2, null);
+
+    var key_pair = try tls.config.CertKeyPair.fromSlice(allocator, Zune.io(), cert_pem, key_pem);
+    errdefer key_pair.deinit(allocator);
+
+    _ = try CryptoTlsCertKeyPair.create(L, key_pair);
+
+    return 1;
+}
+
 threadlocal var rng: std.Random.IoSource = .{ .io = undefined };
 pub fn lua_createClient(L: *VM.lua.State) !i32 {
     const options = try L.Zcheckvalue(struct {
         host: [:0]const u8,
+        insecure_skip_verify: bool = false,
     }, 1, null);
 
-    if (L.rawgetfield(1, "ca") != .Userdata or L.userdatatag(-1) != CryptoTlsCertBundle.OBJECT_TAG)
+    const ca_type = L.rawgetfield(1, "ca");
+    var root_ca: tls.config.cert.Bundle = .empty;
+    var ref: Scripting.Reference = .empty;
+    if (ca_type == .Nil or ca_type == .None) {
+        L.pop(1);
+        if (!options.insecure_skip_verify)
+            return L.Zerror("argument #1 field 'ca' must be a CertBundle");
+    } else if (ca_type == .Userdata and L.userdatatag(-1) == CryptoTlsCertBundle.OBJECT_TAG) {
+        const ca_bundle = L.touserdatatagged(CryptoTlsCertBundle, -1, CryptoTlsCertBundle.OBJECT_TAG).?;
+        root_ca = ca_bundle.bundle;
+        ref = .init(L, -1);
+        L.pop(1);
+    } else {
+        L.pop(1);
         return L.Zerror("argument #1 field 'ca' must be a CertBundle");
-
-    const ca_bundle = L.touserdatatagged(CryptoTlsCertBundle, -1, CryptoTlsCertBundle.OBJECT_TAG).?;
+    }
+    errdefer ref.deref(L);
 
     const allocator = Scheduler.fromState(L).allocator();
 
     const host = try allocator.dupe(u8, options.host);
     errdefer allocator.free(host);
-
-    var ref: Scripting.Reference = .init(L, -1);
-    errdefer ref.deref(L);
 
     rng = .{ .io = Zune.io() };
     _ = try CryptoTls.create(L, ref, .{
@@ -83,7 +121,8 @@ pub fn lua_createClient(L: *VM.lua.State) !i32 {
             .rng = rng.interface(),
             .now = std.Io.Clock.now(.real, Zune.io()),
             .host = host,
-            .root_ca = ca_bundle.bundle,
+            .root_ca = root_ca,
+            .insecure_skip_verify = options.insecure_skip_verify,
             .cipher_suites = tls.config.cipher_suites.secure,
         }),
     });
