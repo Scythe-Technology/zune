@@ -321,6 +321,16 @@ pub fn lua_receive(L: *VM.lua.State) !i32 {
     return runtime.to_worker.receive(L);
 }
 
+pub fn lua_tryReceive(L: *VM.lua.State) !i32 {
+    switch (L.rawgetfield(VM.lua.REGISTRYINDEX, "_THREAD_RUNTIME")) {
+        .LightUserdata => {},
+        else => return L.Zerror("current context is not a thread"),
+    }
+    const runtime = L.tolightuserdata(Runtime, -1).?;
+    L.pop(1);
+    return runtime.to_worker.tryReceive(L);
+}
+
 pub fn lua_send(L: *VM.lua.State) !i32 {
     switch (L.rawgetfield(VM.lua.REGISTRYINDEX, "_THREAD_RUNTIME")) {
         .LightUserdata => {},
