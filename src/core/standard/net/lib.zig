@@ -155,6 +155,8 @@ pub fn lua_getAddressList(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub const lua_http = @import("http.zig");
+
 pub const lua_forced_ADDRF = std.posix.AF;
 pub const lua_forced_SOCK = switch (builtin.os.tag) {
     .netbsd => struct {

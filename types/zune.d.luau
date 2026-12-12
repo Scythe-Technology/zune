@@ -1068,13 +1068,18 @@ export type _zune_net_IPPROTO = {
     TP: number,
     IP: number, 
 }
+export type _zune_net_http = {
+    parseRequestHead: (buf: buffer | string, offset: number, count: number, maxUri: number, maxHeaders: number, maxHeaderSize: number) -> (number?, string?, string?, boolean?, boolean?, {[string]: string}?, number?, boolean?),
+    parseResponseHead: (buf: buffer | string, offset: number, count: number, maxHeaders: number, maxHeaderSize: number) -> (number?, any, string?, {[string]: string}?, number?, boolean?), 
+}
 export type _zune_net = {
     ADDRF: _zune_net_ADDRF,
     SOCK: _zune_net_SOCK,
     IPPROTO: _zune_net_IPPROTO,
     HAS_UNIX_SOCKETS: boolean,
     openSocket: (domain: number | NetDomain, type: number | NetType, protocol: number | NetProtocol) -> Socket,
-    getAddressList: (name: string, port: number) -> {NetworkAddress}, 
+    getAddressList: (name: string, port: number) -> {NetworkAddress},
+    http: _zune_net_http, 
 }
 --[[ hash ]]
 export type _zune_hash = {

@@ -1,6 +1,7 @@
 --!strict
 --!optimize 2
 
+local io = zune.io
 local mem = zune.mem
 local ascii = zune.ascii
 
@@ -15,6 +16,7 @@ export type State = {
     chunk_remain: number?,
     chunk_len: number,
     chunk_buf: buffer?,
+    chunk_large: BufferArray?,
 }
 
 export type Parser = {
@@ -22,7 +24,7 @@ export type Parser = {
     size: number,
     stage: any,
     headers: { [string]: string },
-    body: buffer?,
+    body: (buffer | BufferArray)?,
     max_body_size: number,
     max_header_size: number,
     max_headers: number,
@@ -53,8 +55,7 @@ function parse.token(byte: number): boolean
 end
 
 local function join(left: buffer, right: buffer): buffer
-    local left_len = buffer.len(left)
-    local right_len = buffer.len(right)
+    local left_len, right_len = buffer.len(left), buffer.len(right)
     local out = buffer.create(left_len + right_len)
     buffer.copy(out, 0, left, 0, left_len)
     buffer.copy(out, left_len, right, 0, right_len)
@@ -129,7 +130,7 @@ function parse.prepare(self: Parser)
             self.stage = "done"
             return
         end
-        self.body = buffer.create(n)
+        self.body = if n > mem.MAX_SIZE then io.createBufferArray({ limit = n }) else buffer.create(n)
         self.stage = "body"
         return
     end
@@ -143,9 +144,8 @@ function parse.prepare(self: Parser)
         error("unsupported transfer encoding", 0)
     end
     self.state.body_mode = "chunked"
-    self.state.chunk_remain = nil
-    self.state.chunk_len = 0
-    self.state.chunk_buf = nil
+    self.state.chunk_remain, self.state.chunk_len = nil, 0
+    self.state.chunk_buf, self.state.chunk_large = nil, nil
     self.stage = "body"
 end
 
@@ -182,8 +182,7 @@ local function put(self: Parser, name: string, value: string, count_all: boolean
 end
 
 function parse.headers(self: Parser, buf: buffer, count_all: boolean): boolean
-    local pos = self.pos
-    local size = self.size
+    local pos, size = self.pos, self.size
     while true do
         if pos >= size then
             return parse.needMore(self, buf, pos)
@@ -267,6 +266,30 @@ local function append(self: Parser, buf: buffer, pos: number, count: number)
     if need > self.max_body_size then
         error("body too large", 0)
     end
+    local large = self.state.chunk_large
+    if large or need > mem.MAX_SIZE then
+        local target: BufferArray
+        if large then
+            target = large
+        else
+            local created = io.createBufferArray({ limit = self.max_body_size })
+            local prev = self.state.chunk_buf
+            if prev and have > 0 then
+                local _, err = created:append(prev, 0, have)
+                if err then
+                    error(err, 0)
+                end
+            end
+            self.state.chunk_buf, self.state.chunk_large = nil, created
+            target = created
+        end
+        local _, err = target:append(buf, pos, count)
+        if err then
+            error(err, 0)
+        end
+        self.state.chunk_len = need
+        return
+    end
     local dest = self.state.chunk_buf
     if not dest or buffer.len(dest) < need then
         local cap = if not dest then math.max(need, 64) else buffer.len(dest)
@@ -275,6 +298,9 @@ local function append(self: Parser, buf: buffer, pos: number, count: number)
         end
         if cap > self.max_body_size then
             cap = self.max_body_size
+        end
+        if cap > mem.MAX_SIZE then
+            cap = mem.MAX_SIZE
         end
         local grown = buffer.create(cap)
         if dest and have > 0 then
@@ -288,8 +314,12 @@ local function append(self: Parser, buf: buffer, pos: number, count: number)
 end
 
 local function finishChunks(self: Parser)
-    local len = self.state.chunk_len
-    local raw = self.state.chunk_buf
+    local large = self.state.chunk_large
+    if large then
+        self.body = large
+        return
+    end
+    local len, raw = self.state.chunk_len, self.state.chunk_buf
     if len == 0 or not raw then
         self.body = buffer.create(0)
         return
@@ -381,11 +411,16 @@ function parse.body(self: Parser, buf: buffer): boolean
     end
     local take = math.min(total - self.state.body_got, available)
     local dest = self.body
-    if not dest then
-        dest = buffer.create(total)
-        self.body = dest
+        or (if total > mem.MAX_SIZE then io.createBufferArray({ limit = total }) else buffer.create(total))
+    self.body = dest
+    if type(dest) == "buffer" then
+        buffer.copy(dest, self.state.body_got, buf, self.pos, take)
+    else
+        local _, err = dest:append(buf, self.pos, take)
+        if err then
+            error(err, 0)
+        end
     end
-    buffer.copy(dest :: buffer, self.state.body_got, buf, self.pos, take)
     self.pos += take
     self.state.body_got += take
     if self.state.body_got < total then

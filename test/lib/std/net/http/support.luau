@@ -16,7 +16,7 @@ export type Incoming = {
     method: string,
     path: string,
     headers: { [string]: string },
-    body: buffer?,
+    body: (buffer | BufferArray)?,
 }
 
 export type Seen = {
@@ -45,11 +45,21 @@ function support.agent(): string
     return `zune/{version}`
 end
 
-function support.text(body: buffer?): string
+function support.text(body: (buffer | BufferArray)?): string
     if not body then
         return ""
     end
-    return buffer.tostring(body)
+    if type(body) == "buffer" then
+        return buffer.tostring(body)
+    end
+    local out = buffer.create(body.len)
+    if body.len > 0 then
+        local _, err = body:readPositional(0, out, 0, body.len)
+        if err then
+            error(err, 0)
+        end
+    end
+    return buffer.tostring(out)
 end
 
 function support.url(server: Server, path: string?): string
@@ -81,7 +91,7 @@ function support.record(incoming: Incoming): Seen
         content_type = headers["content-type"],
         content_length = headers["content-length"],
         user_agent = headers["user-agent"],
-        body = if incoming.body then buffer.tostring(incoming.body) else nil,
+        body = if incoming.body then support.text(incoming.body) else nil,
     }
 end
 

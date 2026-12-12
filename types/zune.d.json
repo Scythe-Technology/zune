@@ -86,6 +86,30 @@
       "follow_symlinks": "@zune/globaltype/OpenDirOptions.follow_symlinks"
     }
   },
+  "@zune/globaltype/_zune_crypto_uuid": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "v7": "@zune/globaltype/_zune_crypto_uuid.v7",
+      "v4": "@zune/globaltype/_zune_crypto_uuid.v4"
+    }
+  },
+  "@zune/globaltype/_zune_crypto_uuid.v4": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_uuid.v4/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_crypto_uuid.v7": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_uuid.v7/return/0"
+    ],
+    "params": []
+  },
   "@zune/globaltype/_zune_platform": {
     "code_sample": "",
     "documentation": "A library that provides information about the platform the runtime is running on, and some system information.",
@@ -169,39 +193,6 @@
       "@zune/globaltype/_zune_platform.getHostName/return/0"
     ],
     "params": []
-  },
-  "@zune/globaltype/GPIOChip": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "lines": "@zune/globaltype/GPIOChip.lines",
-      "name": "@zune/globaltype/GPIOChip.name",
-      "label": "@zune/globaltype/GPIOChip.label"
-    }
-  },
-  "@zune/globaltype/DynamicLibrary": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "getSymbol": "@zune/globaltype/DynamicLibrary.getSymbol"
-    }
-  },
-  "@zune/globaltype/DynamicLibrary.getSymbol": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/DynamicLibrary.getSymbol/return/0"
-    ],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/DynamicLibrary.getSymbol/param/0"
-      },
-      {
-        "name": "symbol",
-        "documentation": "@zune/globaltype/DynamicLibrary.getSymbol/param/1"
-      }
-    ]
   },
   "@zune/globaltype/_zune_mem": {
     "code_sample": "",
@@ -1658,130 +1649,6 @@
       }
     ]
   },
-  "@zune/globaltype/CreateTempDirOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "iterate": "@zune/globaltype/CreateTempDirOptions.iterate",
-      "cleanup": "@zune/globaltype/CreateTempDirOptions.cleanup"
-    }
-  },
-  "@zune/globaltype/_zune_serde_zlib": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "compress": "@zune/globaltype/_zune_serde_zlib.compress",
-      "createDecompressor": "@zune/globaltype/_zune_serde_zlib.createDecompressor",
-      "createCompressor": "@zune/globaltype/_zune_serde_zlib.createCompressor",
-      "calcSize": "@zune/globaltype/_zune_serde_zlib.calcSize",
-      "decompress": "@zune/globaltype/_zune_serde_zlib.decompress"
-    }
-  },
-  "@zune/globaltype/_zune_serde_zlib.calcSize": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_zlib.calcSize/return/0"
-    ],
-    "params": [
-      {
-        "name": "len",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.calcSize/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_zlib.compress": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_zlib.compress/return/0"
-    ],
-    "params": [
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/0"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/1"
-      },
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/2"
-      },
-      {
-        "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/3"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/4"
-      },
-      {
-        "name": "level",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/5"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_zlib.decompress": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_zlib.decompress/return/0"
-    ],
-    "params": [
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/0"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/1"
-      },
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/2"
-      },
-      {
-        "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/3"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/4"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_zlib.createCompressor": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_zlib.createCompressor/return/0"
-    ],
-    "params": [
-      {
-        "name": "output",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.createCompressor/param/0"
-      },
-      {
-        "name": "level",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.createCompressor/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_zlib.createDecompressor": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_zlib.createDecompressor/return/0"
-    ],
-    "params": [
-      {
-        "name": "input",
-        "documentation": "@zune/globaltype/_zune_serde_zlib.createDecompressor/param/0"
-      }
-    ]
-  },
   "@zune/globaltype/_zune_require": {
     "code_sample": "",
     "documentation": "A library to use zune's require resolver in luau.",
@@ -1837,94 +1704,29 @@
       }
     ]
   },
-  "@zune/globaltype/GPIORequestOptions": {
+  "@zune/globaltype/DynamicLibrary": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "offset": "@zune/globaltype/GPIORequestOptions.offset",
-      "direction": "@zune/globaltype/GPIORequestOptions.direction",
-      "chip": "@zune/globaltype/GPIORequestOptions.chip",
-      "consumer": "@zune/globaltype/GPIORequestOptions.consumer",
-      "initial": "@zune/globaltype/GPIORequestOptions.initial"
+      "getSymbol": "@zune/globaltype/DynamicLibrary.getSymbol"
     }
   },
-  "@zune/globaltype/_zune_serde_json": {
+  "@zune/globaltype/DynamicLibrary.getSymbol": {
     "code_sample": "",
     "documentation": "",
-    "keys": {
-      "encode": "@zune/globaltype/_zune_serde_json.encode",
-      "null": "@zune/globaltype/_zune_serde_json.null",
-      "decode": "@zune/globaltype/_zune_serde_json.decode",
-      "indents": "@zune/globaltype/_zune_serde_json.indents"
-    }
-  },
-  "@zune/globaltype/_zune_serde_json.encode": {
-    "code_sample": "",
-    "documentation": "Encodes a value to JSON.\n\n**Parameters**\n- `value`: The value to encode.\n- `config`: The configuration for the encoding.\n\n\n**Throws**\n- Memory Error\n",
     "returns": [
-      "@zune/globaltype/_zune_serde_json.encode/return/0"
+      "@zune/globaltype/DynamicLibrary.getSymbol/return/0"
     ],
     "params": [
       {
-        "name": "value",
-        "documentation": "@zune/globaltype/_zune_serde_json.encode/param/0"
+        "name": "self",
+        "documentation": "@zune/globaltype/DynamicLibrary.getSymbol/param/0"
       },
       {
-        "name": "config",
-        "documentation": "@zune/globaltype/_zune_serde_json.encode/param/1"
+        "name": "symbol",
+        "documentation": "@zune/globaltype/DynamicLibrary.getSymbol/param/1"
       }
     ]
-  },
-  "@zune/globaltype/_zune_serde_json.encode/param/0": {
-    "code_sample": "",
-    "documentation": "The value to encode."
-  },
-  "@zune/globaltype/_zune_serde_json.encode/param/1": {
-    "code_sample": "",
-    "documentation": "The configuration for the encoding."
-  },
-  "@zune/globaltype/_zune_serde_json.decode": {
-    "code_sample": "",
-    "documentation": "Decodes JSON.\n\n**Parameters**\n- `json`: The JSON string to decode.\n- `config`: The configuration for the decoding.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_serde_json.decode/return/0"
-    ],
-    "params": [
-      {
-        "name": "json",
-        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/0"
-      },
-      {
-        "name": "offset",
-        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/1"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/2"
-      },
-      {
-        "name": "config",
-        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/3"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_json.decode/param/0": {
-    "code_sample": "",
-    "documentation": "The JSON string to decode."
-  },
-  "@zune/globaltype/_zune_serde_json.decode/param/3": {
-    "code_sample": "",
-    "documentation": "The configuration for the decoding."
-  },
-  "@zune/globaltype/_zune_serde_json.indents": {
-    "code_sample": "",
-    "documentation": "Indentation levels for JSON.",
-    "keys": {
-      "tabs": "@zune/globaltype/_zune_serde_json.indents.tabs",
-      "four_spaces": "@zune/globaltype/_zune_serde_json.indents.four_spaces",
-      "two_spaces": "@zune/globaltype/_zune_serde_json.indents.two_spaces",
-      "none": "@zune/globaltype/_zune_serde_json.indents.none"
-    }
   },
   "@zune/globaltype/_zune_fmt": {
     "code_sample": "",
@@ -2056,121 +1858,226 @@
       }
     ]
   },
-  "@zune/globaltype/_zune_serde_zstd": {
+  "@zune/globaltype/CreateTempDirOptions": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "compress": "@zune/globaltype/_zune_serde_zstd.compress",
-      "createDecompressor": "@zune/globaltype/_zune_serde_zstd.createDecompressor",
-      "createCompressor": "@zune/globaltype/_zune_serde_zstd.createCompressor",
-      "calcSize": "@zune/globaltype/_zune_serde_zstd.calcSize",
-      "decompress": "@zune/globaltype/_zune_serde_zstd.decompress"
+      "iterate": "@zune/globaltype/CreateTempDirOptions.iterate",
+      "cleanup": "@zune/globaltype/CreateTempDirOptions.cleanup"
     }
   },
-  "@zune/globaltype/_zune_serde_zstd.calcSize": {
+  "@zune/globaltype/_zune_serde_zlib": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "compress": "@zune/globaltype/_zune_serde_zlib.compress",
+      "createDecompressor": "@zune/globaltype/_zune_serde_zlib.createDecompressor",
+      "createCompressor": "@zune/globaltype/_zune_serde_zlib.createCompressor",
+      "calcSize": "@zune/globaltype/_zune_serde_zlib.calcSize",
+      "decompress": "@zune/globaltype/_zune_serde_zlib.decompress"
+    }
+  },
+  "@zune/globaltype/_zune_serde_zlib.calcSize": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/_zune_serde_zstd.calcSize/return/0"
+      "@zune/globaltype/_zune_serde_zlib.calcSize/return/0"
     ],
     "params": [
       {
         "name": "len",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.calcSize/param/0"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.calcSize/param/0"
       }
     ]
   },
-  "@zune/globaltype/_zune_serde_zstd.compress": {
+  "@zune/globaltype/_zune_serde_zlib.compress": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/_zune_serde_zstd.compress/return/0"
+      "@zune/globaltype/_zune_serde_zlib.compress/return/0"
     ],
     "params": [
       {
         "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/0"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/0"
       },
       {
         "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/1"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/1"
       },
       {
         "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/2"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/2"
       },
       {
         "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/3"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/3"
       },
       {
         "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/4"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/4"
       },
       {
         "name": "level",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/5"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.compress/param/5"
       }
     ]
   },
-  "@zune/globaltype/_zune_serde_zstd.decompress": {
+  "@zune/globaltype/_zune_serde_zlib.decompress": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/_zune_serde_zstd.decompress/return/0"
+      "@zune/globaltype/_zune_serde_zlib.decompress/return/0"
     ],
     "params": [
       {
         "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/0"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/0"
       },
       {
         "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/1"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/1"
       },
       {
         "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/2"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/2"
       },
       {
         "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/3"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/3"
       },
       {
         "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/4"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.decompress/param/4"
       }
     ]
   },
-  "@zune/globaltype/_zune_serde_zstd.createCompressor": {
+  "@zune/globaltype/_zune_serde_zlib.createCompressor": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/_zune_serde_zstd.createCompressor/return/0"
+      "@zune/globaltype/_zune_serde_zlib.createCompressor/return/0"
     ],
     "params": [
       {
         "name": "output",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.createCompressor/param/0"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.createCompressor/param/0"
       },
       {
         "name": "level",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.createCompressor/param/1"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.createCompressor/param/1"
       }
     ]
   },
-  "@zune/globaltype/_zune_serde_zstd.createDecompressor": {
+  "@zune/globaltype/_zune_serde_zlib.createDecompressor": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/_zune_serde_zstd.createDecompressor/return/0"
+      "@zune/globaltype/_zune_serde_zlib.createDecompressor/return/0"
     ],
     "params": [
       {
         "name": "input",
-        "documentation": "@zune/globaltype/_zune_serde_zstd.createDecompressor/param/0"
+        "documentation": "@zune/globaltype/_zune_serde_zlib.createDecompressor/param/0"
       }
     ]
+  },
+  "@zune/globaltype/DirectoryEntry": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "name": "@zune/globaltype/DirectoryEntry.name",
+      "kind": "@zune/globaltype/DirectoryEntry.kind"
+    }
+  },
+  "@zune/globaltype/GPIORequestOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "offset": "@zune/globaltype/GPIORequestOptions.offset",
+      "direction": "@zune/globaltype/GPIORequestOptions.direction",
+      "chip": "@zune/globaltype/GPIORequestOptions.chip",
+      "consumer": "@zune/globaltype/GPIORequestOptions.consumer",
+      "initial": "@zune/globaltype/GPIORequestOptions.initial"
+    }
+  },
+  "@zune/globaltype/_zune_serde_json": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "encode": "@zune/globaltype/_zune_serde_json.encode",
+      "null": "@zune/globaltype/_zune_serde_json.null",
+      "decode": "@zune/globaltype/_zune_serde_json.decode",
+      "indents": "@zune/globaltype/_zune_serde_json.indents"
+    }
+  },
+  "@zune/globaltype/_zune_serde_json.encode": {
+    "code_sample": "",
+    "documentation": "Encodes a value to JSON.\n\n**Parameters**\n- `value`: The value to encode.\n- `config`: The configuration for the encoding.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_serde_json.encode/return/0"
+    ],
+    "params": [
+      {
+        "name": "value",
+        "documentation": "@zune/globaltype/_zune_serde_json.encode/param/0"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde_json.encode/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_json.encode/param/0": {
+    "code_sample": "",
+    "documentation": "The value to encode."
+  },
+  "@zune/globaltype/_zune_serde_json.encode/param/1": {
+    "code_sample": "",
+    "documentation": "The configuration for the encoding."
+  },
+  "@zune/globaltype/_zune_serde_json.decode": {
+    "code_sample": "",
+    "documentation": "Decodes JSON.\n\n**Parameters**\n- `json`: The JSON string to decode.\n- `config`: The configuration for the decoding.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_serde_json.decode/return/0"
+    ],
+    "params": [
+      {
+        "name": "json",
+        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/2"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde_json.decode/param/3"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_json.decode/param/0": {
+    "code_sample": "",
+    "documentation": "The JSON string to decode."
+  },
+  "@zune/globaltype/_zune_serde_json.decode/param/3": {
+    "code_sample": "",
+    "documentation": "The configuration for the decoding."
+  },
+  "@zune/globaltype/_zune_serde_json.indents": {
+    "code_sample": "",
+    "documentation": "Indentation levels for JSON.",
+    "keys": {
+      "tabs": "@zune/globaltype/_zune_serde_json.indents.tabs",
+      "four_spaces": "@zune/globaltype/_zune_serde_json.indents.four_spaces",
+      "two_spaces": "@zune/globaltype/_zune_serde_json.indents.two_spaces",
+      "none": "@zune/globaltype/_zune_serde_json.indents.none"
+    }
   },
   "@zune/globaltype/_zune_crypto_aead": {
     "code_sample": "",
@@ -3732,33 +3639,121 @@
       }
     ]
   },
-  "@zune/globaltype/DirectoryEntry": {
+  "@zune/globaltype/_zune_serde_zstd": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "name": "@zune/globaltype/DirectoryEntry.name",
-      "kind": "@zune/globaltype/DirectoryEntry.kind"
+      "compress": "@zune/globaltype/_zune_serde_zstd.compress",
+      "createDecompressor": "@zune/globaltype/_zune_serde_zstd.createDecompressor",
+      "createCompressor": "@zune/globaltype/_zune_serde_zstd.createCompressor",
+      "calcSize": "@zune/globaltype/_zune_serde_zstd.calcSize",
+      "decompress": "@zune/globaltype/_zune_serde_zstd.decompress"
     }
   },
-  "@zune/globaltype/_zune_c_types": {
+  "@zune/globaltype/_zune_serde_zstd.calcSize": {
     "code_sample": "",
     "documentation": "",
-    "keys": {
-      "int32": "@zune/globaltype/_zune_c_types.int32",
-      "uint32": "@zune/globaltype/_zune_c_types.uint32",
-      "int64": "@zune/globaltype/_zune_c_types.int64",
-      "pointer": "@zune/globaltype/_zune_c_types.pointer",
-      "uint8": "@zune/globaltype/_zune_c_types.uint8",
-      "float": "@zune/globaltype/_zune_c_types.float",
-      "double": "@zune/globaltype/_zune_c_types.double",
-      "vector2_32": "@zune/globaltype/_zune_c_types.vector2_32",
-      "vector3_32": "@zune/globaltype/_zune_c_types.vector3_32",
-      "uint64": "@zune/globaltype/_zune_c_types.uint64",
-      "void": "@zune/globaltype/_zune_c_types.void",
-      "int16": "@zune/globaltype/_zune_c_types.int16",
-      "int8": "@zune/globaltype/_zune_c_types.int8",
-      "uint16": "@zune/globaltype/_zune_c_types.uint16"
-    }
+    "returns": [
+      "@zune/globaltype/_zune_serde_zstd.calcSize/return/0"
+    ],
+    "params": [
+      {
+        "name": "len",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.calcSize/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_zstd.compress": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_zstd.compress/return/0"
+    ],
+    "params": [
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/0"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/4"
+      },
+      {
+        "name": "level",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.compress/param/5"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_zstd.decompress": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_zstd.decompress/return/0"
+    ],
+    "params": [
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/0"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.decompress/param/4"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_zstd.createCompressor": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_zstd.createCompressor/return/0"
+    ],
+    "params": [
+      {
+        "name": "output",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.createCompressor/param/0"
+      },
+      {
+        "name": "level",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.createCompressor/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_zstd.createDecompressor": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_zstd.createDecompressor/return/0"
+    ],
+    "params": [
+      {
+        "name": "input",
+        "documentation": "@zune/globaltype/_zune_serde_zstd.createDecompressor/param/0"
+      }
+    ]
   },
   "@zune/globaltype/_zune_serde_toml": {
     "code_sample": "",
@@ -3828,11 +3823,32 @@
       }
     ]
   },
-  "@zune/globaltype/SerdeYamlEncodeConfig": {
+  "@zune/globaltype/_zune_c_types": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "base_indent": "@zune/globaltype/SerdeYamlEncodeConfig.base_indent"
+      "int32": "@zune/globaltype/_zune_c_types.int32",
+      "uint32": "@zune/globaltype/_zune_c_types.uint32",
+      "int64": "@zune/globaltype/_zune_c_types.int64",
+      "pointer": "@zune/globaltype/_zune_c_types.pointer",
+      "uint8": "@zune/globaltype/_zune_c_types.uint8",
+      "float": "@zune/globaltype/_zune_c_types.float",
+      "double": "@zune/globaltype/_zune_c_types.double",
+      "vector2_32": "@zune/globaltype/_zune_c_types.vector2_32",
+      "vector3_32": "@zune/globaltype/_zune_c_types.vector3_32",
+      "uint64": "@zune/globaltype/_zune_c_types.uint64",
+      "void": "@zune/globaltype/_zune_c_types.void",
+      "int16": "@zune/globaltype/_zune_c_types.int16",
+      "int8": "@zune/globaltype/_zune_c_types.int8",
+      "uint16": "@zune/globaltype/_zune_c_types.uint16"
+    }
+  },
+  "@zune/globaltype/ProcessResult": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "ok": "@zune/globaltype/ProcessResult.ok",
+      "code": "@zune/globaltype/ProcessResult.code"
     }
   },
   "@zune/globaltype/_zune_c": {
@@ -4137,6 +4153,49 @@
     "code_sample": "",
     "documentation": "The path to the library."
   },
+  "@zune/globaltype/SerdeYamlEncodeConfig": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "base_indent": "@zune/globaltype/SerdeYamlEncodeConfig.base_indent"
+    }
+  },
+  "@zune/globaltype/ProcessOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "cwd": "@zune/globaltype/ProcessOptions.cwd",
+      "stderr": "@zune/globaltype/ProcessOptions.stderr",
+      "env": "@zune/globaltype/ProcessOptions.env",
+      "stdout": "@zune/globaltype/ProcessOptions.stdout",
+      "stdin": "@zune/globaltype/ProcessOptions.stdin",
+      "shell": "@zune/globaltype/ProcessOptions.shell"
+    }
+  },
+  "@zune/globaltype/ProcessOptions.cwd": {
+    "code_sample": "",
+    "documentation": "The current working directory of the process."
+  },
+  "@zune/globaltype/ProcessOptions.env": {
+    "code_sample": "",
+    "documentation": "The environment variables to set for the process."
+  },
+  "@zune/globaltype/ProcessOptions.shell": {
+    "code_sample": "",
+    "documentation": "The shell to use, `true` would use the common shell for your os."
+  },
+  "@zune/globaltype/ProcessOptions.stdin": {
+    "code_sample": "",
+    "documentation": "The stdin configuration for the process."
+  },
+  "@zune/globaltype/ProcessOptions.stdout": {
+    "code_sample": "",
+    "documentation": "The stdout configuration for the process."
+  },
+  "@zune/globaltype/ProcessOptions.stderr": {
+    "code_sample": "",
+    "documentation": "The stderr configuration for the process."
+  },
   "@zune/globaltype/_zune_hash": {
     "code_sample": "",
     "documentation": "A library to perform non-cryptographic hash functions in luau.",
@@ -4266,41 +4325,44 @@
       }
     ]
   },
-  "@zune/globaltype/ProcessOptions": {
+  "@zune/globaltype/_zune_debug": {
+    "code_sample": "",
+    "documentation": "A library to use zune's verbose debugging features.",
+    "keys": {
+      "source": "@zune/globaltype/_zune_debug.source",
+      "dumpStacktrace": "@zune/globaltype/_zune_debug.dumpStacktrace"
+    },
+    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/debug"
+  },
+  "@zune/globaltype/_zune_debug.dumpStacktrace": {
     "code_sample": "",
     "documentation": "",
-    "keys": {
-      "cwd": "@zune/globaltype/ProcessOptions.cwd",
-      "stderr": "@zune/globaltype/ProcessOptions.stderr",
-      "env": "@zune/globaltype/ProcessOptions.env",
-      "stdout": "@zune/globaltype/ProcessOptions.stdout",
-      "stdin": "@zune/globaltype/ProcessOptions.stdin",
-      "shell": "@zune/globaltype/ProcessOptions.shell"
-    }
+    "returns": [
+      "@zune/globaltype/_zune_debug.dumpStacktrace/return/0"
+    ],
+    "params": [
+      {
+        "name": "level",
+        "documentation": "@zune/globaltype/_zune_debug.dumpStacktrace/param/0"
+      },
+      {
+        "name": "limit",
+        "documentation": "@zune/globaltype/_zune_debug.dumpStacktrace/param/1"
+      }
+    ]
   },
-  "@zune/globaltype/ProcessOptions.cwd": {
+  "@zune/globaltype/_zune_debug.source": {
     "code_sample": "",
-    "documentation": "The current working directory of the process."
-  },
-  "@zune/globaltype/ProcessOptions.env": {
-    "code_sample": "",
-    "documentation": "The environment variables to set for the process."
-  },
-  "@zune/globaltype/ProcessOptions.shell": {
-    "code_sample": "",
-    "documentation": "The shell to use, `true` would use the common shell for your os."
-  },
-  "@zune/globaltype/ProcessOptions.stdin": {
-    "code_sample": "",
-    "documentation": "The stdin configuration for the process."
-  },
-  "@zune/globaltype/ProcessOptions.stdout": {
-    "code_sample": "",
-    "documentation": "The stdout configuration for the process."
-  },
-  "@zune/globaltype/ProcessOptions.stderr": {
-    "code_sample": "",
-    "documentation": "The stderr configuration for the process."
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_debug.source/return/0"
+    ],
+    "params": [
+      {
+        "name": "level",
+        "documentation": "@zune/globaltype/_zune_debug.source/param/0"
+      }
+    ]
   },
   "@zune/globaltype/_zune_net_SOCK": {
     "code_sample": "",
@@ -4317,12 +4379,12 @@
       "NONBLOCK": "@zune/globaltype/_zune_net_SOCK.NONBLOCK"
     }
   },
-  "@zune/globaltype/ProcessResult": {
+  "@zune/globaltype/ThreadLoadOptions": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "ok": "@zune/globaltype/ProcessResult.ok",
-      "code": "@zune/globaltype/ProcessResult.code"
+      "native_code_gen": "@zune/globaltype/ThreadLoadOptions.native_code_gen",
+      "chunk_name": "@zune/globaltype/ThreadLoadOptions.chunk_name"
     }
   },
   "@zune/globaltype/_zune_testing": {
@@ -4428,14 +4490,6 @@
       "follow_symlinks": "@zune/globaltype/FileResolveOptions.follow_symlinks"
     }
   },
-  "@zune/globaltype/ThreadLoadOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "native_code_gen": "@zune/globaltype/ThreadLoadOptions.native_code_gen",
-      "chunk_name": "@zune/globaltype/ThreadLoadOptions.chunk_name"
-    }
-  },
   "@zune/globaltype/RegexMatch": {
     "code_sample": "",
     "documentation": "",
@@ -4443,6 +4497,26 @@
       "index": "@zune/globaltype/RegexMatch.index",
       "string": "@zune/globaltype/RegexMatch.string"
     }
+  },
+  "@zune/globaltype/_zune_random_Pcg32": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "new": "@zune/globaltype/_zune_random_Pcg32.new"
+    }
+  },
+  "@zune/globaltype/_zune_random_Pcg32.new": {
+    "code_sample": "",
+    "documentation": "\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_random_Pcg32.new/return/0"
+    ],
+    "params": [
+      {
+        "name": "seed",
+        "documentation": "@zune/globaltype/_zune_random_Pcg32.new/param/0"
+      }
+    ]
   },
   "@zune/globaltype/CreateSymLinkOptions": {
     "code_sample": "",
@@ -4527,58 +4601,6 @@
       }
     ]
   },
-  "@zune/globaltype/_zune_debug": {
-    "code_sample": "",
-    "documentation": "A library to use zune's verbose debugging features.",
-    "keys": {
-      "source": "@zune/globaltype/_zune_debug.source",
-      "dumpStacktrace": "@zune/globaltype/_zune_debug.dumpStacktrace"
-    },
-    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/debug"
-  },
-  "@zune/globaltype/_zune_debug.dumpStacktrace": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_debug.dumpStacktrace/return/0"
-    ],
-    "params": [
-      {
-        "name": "level",
-        "documentation": "@zune/globaltype/_zune_debug.dumpStacktrace/param/0"
-      },
-      {
-        "name": "limit",
-        "documentation": "@zune/globaltype/_zune_debug.dumpStacktrace/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_debug.source": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_debug.source/return/0"
-    ],
-    "params": [
-      {
-        "name": "level",
-        "documentation": "@zune/globaltype/_zune_debug.source/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/DescriptorStat": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "accessed_at": "@zune/globaltype/DescriptorStat.accessed_at",
-      "changed_at": "@zune/globaltype/DescriptorStat.changed_at",
-      "kind": "@zune/globaltype/DescriptorStat.kind",
-      "modified_at": "@zune/globaltype/DescriptorStat.modified_at",
-      "mode": "@zune/globaltype/DescriptorStat.mode",
-      "block_size": "@zune/globaltype/DescriptorStat.block_size",
-      "size": "@zune/globaltype/DescriptorStat.size"
-    }
-  },
   "@zune/globaltype/_zune_net_IPPROTO": {
     "code_sample": "",
     "documentation": "Table of IP protocols.",
@@ -4616,6 +4638,19 @@
       "EGP": "@zune/globaltype/_zune_net_IPPROTO.EGP",
       "TP": "@zune/globaltype/_zune_net_IPPROTO.TP",
       "IP": "@zune/globaltype/_zune_net_IPPROTO.IP"
+    }
+  },
+  "@zune/globaltype/DescriptorStat": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "accessed_at": "@zune/globaltype/DescriptorStat.accessed_at",
+      "changed_at": "@zune/globaltype/DescriptorStat.changed_at",
+      "kind": "@zune/globaltype/DescriptorStat.kind",
+      "modified_at": "@zune/globaltype/DescriptorStat.modified_at",
+      "mode": "@zune/globaltype/DescriptorStat.mode",
+      "block_size": "@zune/globaltype/DescriptorStat.block_size",
+      "size": "@zune/globaltype/DescriptorStat.size"
     }
   },
   "@zune/globaltype/_zune_luau_fflag": {
@@ -4717,6 +4752,261 @@
       "ROUTE": "@zune/globaltype/_zune_net_ADDRF.ROUTE",
       "VSOCK": "@zune/globaltype/_zune_net_ADDRF.VSOCK"
     }
+  },
+  "@zune/globaltype/_zune_net": {
+    "code_sample": "",
+    "documentation": "A library to do networking in luau. Provides functions to create sockets, start an HTTP server, make HTTP requests, and handle WebSockets.",
+    "keys": {
+      "IPPROTO": "@zune/globaltype/_zune_net.IPPROTO",
+      "HAS_UNIX_SOCKETS": "@zune/globaltype/_zune_net.HAS_UNIX_SOCKETS",
+      "getAddressList": "@zune/globaltype/_zune_net.getAddressList",
+      "ADDRF": "@zune/globaltype/_zune_net.ADDRF",
+      "openSocket": "@zune/globaltype/_zune_net.openSocket",
+      "SOCK": "@zune/globaltype/_zune_net.SOCK",
+      "http": "@zune/globaltype/_zune_net.http"
+    },
+    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/net"
+  },
+  "@zune/globaltype/_zune_net.ADDRF": {
+    "code_sample": "",
+    "documentation": "The table of address families.",
+    "keys": {
+      "RDS": "@zune/globaltype/_zune_net.ADDRF.RDS",
+      "ROSE": "@zune/globaltype/_zune_net.ADDRF.ROSE",
+      "BRIDGE": "@zune/globaltype/_zune_net.ADDRF.BRIDGE",
+      "PHONET": "@zune/globaltype/_zune_net.ADDRF.PHONET",
+      "SNA": "@zune/globaltype/_zune_net.ADDRF.SNA",
+      "FILE": "@zune/globaltype/_zune_net.ADDRF.FILE",
+      "MPLS": "@zune/globaltype/_zune_net.ADDRF.MPLS",
+      "IUCV": "@zune/globaltype/_zune_net.ADDRF.IUCV",
+      "WANPIPE": "@zune/globaltype/_zune_net.ADDRF.WANPIPE",
+      "UNSPEC": "@zune/globaltype/_zune_net.ADDRF.UNSPEC",
+      "CAIF": "@zune/globaltype/_zune_net.ADDRF.CAIF",
+      "NETROM": "@zune/globaltype/_zune_net.ADDRF.NETROM",
+      "UNIX": "@zune/globaltype/_zune_net.ADDRF.UNIX",
+      "INET": "@zune/globaltype/_zune_net.ADDRF.INET",
+      "ATMSVC": "@zune/globaltype/_zune_net.ADDRF.ATMSVC",
+      "MAX": "@zune/globaltype/_zune_net.ADDRF.MAX",
+      "NETLINK": "@zune/globaltype/_zune_net.ADDRF.NETLINK",
+      "X25": "@zune/globaltype/_zune_net.ADDRF.X25",
+      "SECURITY": "@zune/globaltype/_zune_net.ADDRF.SECURITY",
+      "INET6": "@zune/globaltype/_zune_net.ADDRF.INET6",
+      "TIPC": "@zune/globaltype/_zune_net.ADDRF.TIPC",
+      "KEY": "@zune/globaltype/_zune_net.ADDRF.KEY",
+      "IRDA": "@zune/globaltype/_zune_net.ADDRF.IRDA",
+      "ECONET": "@zune/globaltype/_zune_net.ADDRF.ECONET",
+      "IPX": "@zune/globaltype/_zune_net.ADDRF.IPX",
+      "ASH": "@zune/globaltype/_zune_net.ADDRF.ASH",
+      "IB": "@zune/globaltype/_zune_net.ADDRF.IB",
+      "PACKET": "@zune/globaltype/_zune_net.ADDRF.PACKET",
+      "KCM": "@zune/globaltype/_zune_net.ADDRF.KCM",
+      "DECnet": "@zune/globaltype/_zune_net.ADDRF.DECnet",
+      "RXRPC": "@zune/globaltype/_zune_net.ADDRF.RXRPC",
+      "NETBEUI": "@zune/globaltype/_zune_net.ADDRF.NETBEUI",
+      "ALG": "@zune/globaltype/_zune_net.ADDRF.ALG",
+      "IEEE802154": "@zune/globaltype/_zune_net.ADDRF.IEEE802154",
+      "ISDN": "@zune/globaltype/_zune_net.ADDRF.ISDN",
+      "APPLETALK": "@zune/globaltype/_zune_net.ADDRF.APPLETALK",
+      "XDP": "@zune/globaltype/_zune_net.ADDRF.XDP",
+      "LOCAL": "@zune/globaltype/_zune_net.ADDRF.LOCAL",
+      "LLC": "@zune/globaltype/_zune_net.ADDRF.LLC",
+      "CAN": "@zune/globaltype/_zune_net.ADDRF.CAN",
+      "BLUETOOTH": "@zune/globaltype/_zune_net.ADDRF.BLUETOOTH",
+      "QIPCRTR": "@zune/globaltype/_zune_net.ADDRF.QIPCRTR",
+      "PPPOX": "@zune/globaltype/_zune_net.ADDRF.PPPOX",
+      "ATMPVC": "@zune/globaltype/_zune_net.ADDRF.ATMPVC",
+      "AX25": "@zune/globaltype/_zune_net.ADDRF.AX25",
+      "NFC": "@zune/globaltype/_zune_net.ADDRF.NFC",
+      "SMC": "@zune/globaltype/_zune_net.ADDRF.SMC",
+      "ROUTE": "@zune/globaltype/_zune_net.ADDRF.ROUTE",
+      "VSOCK": "@zune/globaltype/_zune_net.ADDRF.VSOCK"
+    }
+  },
+  "@zune/globaltype/_zune_net.SOCK": {
+    "code_sample": "",
+    "documentation": "Table of socket flags.",
+    "keys": {
+      "DCCP": "@zune/globaltype/_zune_net.SOCK.DCCP",
+      "RAW": "@zune/globaltype/_zune_net.SOCK.RAW",
+      "RDM": "@zune/globaltype/_zune_net.SOCK.RDM",
+      "DGRAM": "@zune/globaltype/_zune_net.SOCK.DGRAM",
+      "PACKET": "@zune/globaltype/_zune_net.SOCK.PACKET",
+      "STREAM": "@zune/globaltype/_zune_net.SOCK.STREAM",
+      "SEQPACKET": "@zune/globaltype/_zune_net.SOCK.SEQPACKET",
+      "CLOEXEC": "@zune/globaltype/_zune_net.SOCK.CLOEXEC",
+      "NONBLOCK": "@zune/globaltype/_zune_net.SOCK.NONBLOCK"
+    }
+  },
+  "@zune/globaltype/_zune_net.IPPROTO": {
+    "code_sample": "",
+    "documentation": "Table of IP protocols.",
+    "keys": {
+      "COMP": "@zune/globaltype/_zune_net.IPPROTO.COMP",
+      "ICMP": "@zune/globaltype/_zune_net.IPPROTO.ICMP",
+      "ESP": "@zune/globaltype/_zune_net.IPPROTO.ESP",
+      "MPLS": "@zune/globaltype/_zune_net.IPPROTO.MPLS",
+      "TCP": "@zune/globaltype/_zune_net.IPPROTO.TCP",
+      "ICMPV6": "@zune/globaltype/_zune_net.IPPROTO.ICMPV6",
+      "MTP": "@zune/globaltype/_zune_net.IPPROTO.MTP",
+      "GRE": "@zune/globaltype/_zune_net.IPPROTO.GRE",
+      "SCTP": "@zune/globaltype/_zune_net.IPPROTO.SCTP",
+      "MAX": "@zune/globaltype/_zune_net.IPPROTO.MAX",
+      "NONE": "@zune/globaltype/_zune_net.IPPROTO.NONE",
+      "RSVP": "@zune/globaltype/_zune_net.IPPROTO.RSVP",
+      "IDP": "@zune/globaltype/_zune_net.IPPROTO.IDP",
+      "UDPLITE": "@zune/globaltype/_zune_net.IPPROTO.UDPLITE",
+      "HOPOPTS": "@zune/globaltype/_zune_net.IPPROTO.HOPOPTS",
+      "MH": "@zune/globaltype/_zune_net.IPPROTO.MH",
+      "BEETPH": "@zune/globaltype/_zune_net.IPPROTO.BEETPH",
+      "AH": "@zune/globaltype/_zune_net.IPPROTO.AH",
+      "IPIP": "@zune/globaltype/_zune_net.IPPROTO.IPIP",
+      "IPV6": "@zune/globaltype/_zune_net.IPPROTO.IPV6",
+      "PIM": "@zune/globaltype/_zune_net.IPPROTO.PIM",
+      "DSTOPTS": "@zune/globaltype/_zune_net.IPPROTO.DSTOPTS",
+      "UDP": "@zune/globaltype/_zune_net.IPPROTO.UDP",
+      "DCCP": "@zune/globaltype/_zune_net.IPPROTO.DCCP",
+      "RAW": "@zune/globaltype/_zune_net.IPPROTO.RAW",
+      "PUP": "@zune/globaltype/_zune_net.IPPROTO.PUP",
+      "IGMP": "@zune/globaltype/_zune_net.IPPROTO.IGMP",
+      "ENCAP": "@zune/globaltype/_zune_net.IPPROTO.ENCAP",
+      "FRAGMENT": "@zune/globaltype/_zune_net.IPPROTO.FRAGMENT",
+      "ROUTING": "@zune/globaltype/_zune_net.IPPROTO.ROUTING",
+      "EGP": "@zune/globaltype/_zune_net.IPPROTO.EGP",
+      "TP": "@zune/globaltype/_zune_net.IPPROTO.TP",
+      "IP": "@zune/globaltype/_zune_net.IPPROTO.IP"
+    }
+  },
+  "@zune/globaltype/_zune_net.openSocket": {
+    "code_sample": "",
+    "documentation": "Creates a new socket from OS.\n\n**Parameters**\n- `protocol`: The protocol to use.\n\n\n**Throws**\n- IO Error\n- Network Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_net.openSocket/return/0"
+    ],
+    "params": [
+      {
+        "name": "domain",
+        "documentation": "@zune/globaltype/_zune_net.openSocket/param/0"
+      },
+      {
+        "name": "type",
+        "documentation": "@zune/globaltype/_zune_net.openSocket/param/1"
+      },
+      {
+        "name": "protocol",
+        "documentation": "@zune/globaltype/_zune_net.openSocket/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_net.openSocket/param/2": {
+    "code_sample": "",
+    "documentation": "The protocol to use."
+  },
+  "@zune/globaltype/_zune_net.getAddressList": {
+    "code_sample": "",
+    "documentation": "Gets a list of addresses for the provided name and port.\n\n**Parameters**\n- `name`: The name to resolve.\n- `port`: The port to resolve.\n\n\n**Throws**\n- IO Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_net.getAddressList/return/0"
+    ],
+    "params": [
+      {
+        "name": "name",
+        "documentation": "@zune/globaltype/_zune_net.getAddressList/param/0"
+      },
+      {
+        "name": "port",
+        "documentation": "@zune/globaltype/_zune_net.getAddressList/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_net.getAddressList/param/0": {
+    "code_sample": "",
+    "documentation": "The name to resolve."
+  },
+  "@zune/globaltype/_zune_net.getAddressList/param/1": {
+    "code_sample": "",
+    "documentation": "The port to resolve."
+  },
+  "@zune/globaltype/_zune_net.http": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "parseResponseHead": "@zune/globaltype/_zune_net.http.parseResponseHead",
+      "parseRequestHead": "@zune/globaltype/_zune_net.http.parseRequestHead"
+    }
+  },
+  "@zune/globaltype/_zune_net.http.parseRequestHead": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/0",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/1",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/2",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/3",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/4",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/5",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/6",
+      "@zune/globaltype/_zune_net.http.parseRequestHead/return/7"
+    ],
+    "params": [
+      {
+        "name": "buf",
+        "documentation": "@zune/globaltype/_zune_net.http.parseRequestHead/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_net.http.parseRequestHead/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_net.http.parseRequestHead/param/2"
+      },
+      {
+        "name": "maxUri",
+        "documentation": "@zune/globaltype/_zune_net.http.parseRequestHead/param/3"
+      },
+      {
+        "name": "maxHeaders",
+        "documentation": "@zune/globaltype/_zune_net.http.parseRequestHead/param/4"
+      },
+      {
+        "name": "maxHeaderSize",
+        "documentation": "@zune/globaltype/_zune_net.http.parseRequestHead/param/5"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_net.http.parseResponseHead": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_net.http.parseResponseHead/return/0",
+      "@zune/globaltype/_zune_net.http.parseResponseHead/return/1",
+      "@zune/globaltype/_zune_net.http.parseResponseHead/return/2",
+      "@zune/globaltype/_zune_net.http.parseResponseHead/return/3",
+      "@zune/globaltype/_zune_net.http.parseResponseHead/return/4",
+      "@zune/globaltype/_zune_net.http.parseResponseHead/return/5"
+    ],
+    "params": [
+      {
+        "name": "buf",
+        "documentation": "@zune/globaltype/_zune_net.http.parseResponseHead/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_net.http.parseResponseHead/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_net.http.parseResponseHead/param/2"
+      },
+      {
+        "name": "maxHeaders",
+        "documentation": "@zune/globaltype/_zune_net.http.parseResponseHead/param/3"
+      },
+      {
+        "name": "maxHeaderSize",
+        "documentation": "@zune/globaltype/_zune_net.http.parseResponseHead/param/4"
+      }
+    ]
   },
   "@zune/globaltype/_zune_fs_path": {
     "code_sample": "",
@@ -4989,178 +5279,6 @@
       "mode": "@zune/globaltype/OpenFileOptions.mode"
     }
   },
-  "@zune/globaltype/_zune_net": {
-    "code_sample": "",
-    "documentation": "A library to do networking in luau. Provides functions to create sockets, start an HTTP server, make HTTP requests, and handle WebSockets.",
-    "keys": {
-      "IPPROTO": "@zune/globaltype/_zune_net.IPPROTO",
-      "HAS_UNIX_SOCKETS": "@zune/globaltype/_zune_net.HAS_UNIX_SOCKETS",
-      "getAddressList": "@zune/globaltype/_zune_net.getAddressList",
-      "ADDRF": "@zune/globaltype/_zune_net.ADDRF",
-      "openSocket": "@zune/globaltype/_zune_net.openSocket",
-      "SOCK": "@zune/globaltype/_zune_net.SOCK"
-    },
-    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/net"
-  },
-  "@zune/globaltype/_zune_net.ADDRF": {
-    "code_sample": "",
-    "documentation": "The table of address families.",
-    "keys": {
-      "RDS": "@zune/globaltype/_zune_net.ADDRF.RDS",
-      "ROSE": "@zune/globaltype/_zune_net.ADDRF.ROSE",
-      "BRIDGE": "@zune/globaltype/_zune_net.ADDRF.BRIDGE",
-      "PHONET": "@zune/globaltype/_zune_net.ADDRF.PHONET",
-      "SNA": "@zune/globaltype/_zune_net.ADDRF.SNA",
-      "FILE": "@zune/globaltype/_zune_net.ADDRF.FILE",
-      "MPLS": "@zune/globaltype/_zune_net.ADDRF.MPLS",
-      "IUCV": "@zune/globaltype/_zune_net.ADDRF.IUCV",
-      "WANPIPE": "@zune/globaltype/_zune_net.ADDRF.WANPIPE",
-      "UNSPEC": "@zune/globaltype/_zune_net.ADDRF.UNSPEC",
-      "CAIF": "@zune/globaltype/_zune_net.ADDRF.CAIF",
-      "NETROM": "@zune/globaltype/_zune_net.ADDRF.NETROM",
-      "UNIX": "@zune/globaltype/_zune_net.ADDRF.UNIX",
-      "INET": "@zune/globaltype/_zune_net.ADDRF.INET",
-      "ATMSVC": "@zune/globaltype/_zune_net.ADDRF.ATMSVC",
-      "MAX": "@zune/globaltype/_zune_net.ADDRF.MAX",
-      "NETLINK": "@zune/globaltype/_zune_net.ADDRF.NETLINK",
-      "X25": "@zune/globaltype/_zune_net.ADDRF.X25",
-      "SECURITY": "@zune/globaltype/_zune_net.ADDRF.SECURITY",
-      "INET6": "@zune/globaltype/_zune_net.ADDRF.INET6",
-      "TIPC": "@zune/globaltype/_zune_net.ADDRF.TIPC",
-      "KEY": "@zune/globaltype/_zune_net.ADDRF.KEY",
-      "IRDA": "@zune/globaltype/_zune_net.ADDRF.IRDA",
-      "ECONET": "@zune/globaltype/_zune_net.ADDRF.ECONET",
-      "IPX": "@zune/globaltype/_zune_net.ADDRF.IPX",
-      "ASH": "@zune/globaltype/_zune_net.ADDRF.ASH",
-      "IB": "@zune/globaltype/_zune_net.ADDRF.IB",
-      "PACKET": "@zune/globaltype/_zune_net.ADDRF.PACKET",
-      "KCM": "@zune/globaltype/_zune_net.ADDRF.KCM",
-      "DECnet": "@zune/globaltype/_zune_net.ADDRF.DECnet",
-      "RXRPC": "@zune/globaltype/_zune_net.ADDRF.RXRPC",
-      "NETBEUI": "@zune/globaltype/_zune_net.ADDRF.NETBEUI",
-      "ALG": "@zune/globaltype/_zune_net.ADDRF.ALG",
-      "IEEE802154": "@zune/globaltype/_zune_net.ADDRF.IEEE802154",
-      "ISDN": "@zune/globaltype/_zune_net.ADDRF.ISDN",
-      "APPLETALK": "@zune/globaltype/_zune_net.ADDRF.APPLETALK",
-      "XDP": "@zune/globaltype/_zune_net.ADDRF.XDP",
-      "LOCAL": "@zune/globaltype/_zune_net.ADDRF.LOCAL",
-      "LLC": "@zune/globaltype/_zune_net.ADDRF.LLC",
-      "CAN": "@zune/globaltype/_zune_net.ADDRF.CAN",
-      "BLUETOOTH": "@zune/globaltype/_zune_net.ADDRF.BLUETOOTH",
-      "QIPCRTR": "@zune/globaltype/_zune_net.ADDRF.QIPCRTR",
-      "PPPOX": "@zune/globaltype/_zune_net.ADDRF.PPPOX",
-      "ATMPVC": "@zune/globaltype/_zune_net.ADDRF.ATMPVC",
-      "AX25": "@zune/globaltype/_zune_net.ADDRF.AX25",
-      "NFC": "@zune/globaltype/_zune_net.ADDRF.NFC",
-      "SMC": "@zune/globaltype/_zune_net.ADDRF.SMC",
-      "ROUTE": "@zune/globaltype/_zune_net.ADDRF.ROUTE",
-      "VSOCK": "@zune/globaltype/_zune_net.ADDRF.VSOCK"
-    }
-  },
-  "@zune/globaltype/_zune_net.SOCK": {
-    "code_sample": "",
-    "documentation": "Table of socket flags.",
-    "keys": {
-      "DCCP": "@zune/globaltype/_zune_net.SOCK.DCCP",
-      "RAW": "@zune/globaltype/_zune_net.SOCK.RAW",
-      "RDM": "@zune/globaltype/_zune_net.SOCK.RDM",
-      "DGRAM": "@zune/globaltype/_zune_net.SOCK.DGRAM",
-      "PACKET": "@zune/globaltype/_zune_net.SOCK.PACKET",
-      "STREAM": "@zune/globaltype/_zune_net.SOCK.STREAM",
-      "SEQPACKET": "@zune/globaltype/_zune_net.SOCK.SEQPACKET",
-      "CLOEXEC": "@zune/globaltype/_zune_net.SOCK.CLOEXEC",
-      "NONBLOCK": "@zune/globaltype/_zune_net.SOCK.NONBLOCK"
-    }
-  },
-  "@zune/globaltype/_zune_net.IPPROTO": {
-    "code_sample": "",
-    "documentation": "Table of IP protocols.",
-    "keys": {
-      "COMP": "@zune/globaltype/_zune_net.IPPROTO.COMP",
-      "ICMP": "@zune/globaltype/_zune_net.IPPROTO.ICMP",
-      "ESP": "@zune/globaltype/_zune_net.IPPROTO.ESP",
-      "MPLS": "@zune/globaltype/_zune_net.IPPROTO.MPLS",
-      "TCP": "@zune/globaltype/_zune_net.IPPROTO.TCP",
-      "ICMPV6": "@zune/globaltype/_zune_net.IPPROTO.ICMPV6",
-      "MTP": "@zune/globaltype/_zune_net.IPPROTO.MTP",
-      "GRE": "@zune/globaltype/_zune_net.IPPROTO.GRE",
-      "SCTP": "@zune/globaltype/_zune_net.IPPROTO.SCTP",
-      "MAX": "@zune/globaltype/_zune_net.IPPROTO.MAX",
-      "NONE": "@zune/globaltype/_zune_net.IPPROTO.NONE",
-      "RSVP": "@zune/globaltype/_zune_net.IPPROTO.RSVP",
-      "IDP": "@zune/globaltype/_zune_net.IPPROTO.IDP",
-      "UDPLITE": "@zune/globaltype/_zune_net.IPPROTO.UDPLITE",
-      "HOPOPTS": "@zune/globaltype/_zune_net.IPPROTO.HOPOPTS",
-      "MH": "@zune/globaltype/_zune_net.IPPROTO.MH",
-      "BEETPH": "@zune/globaltype/_zune_net.IPPROTO.BEETPH",
-      "AH": "@zune/globaltype/_zune_net.IPPROTO.AH",
-      "IPIP": "@zune/globaltype/_zune_net.IPPROTO.IPIP",
-      "IPV6": "@zune/globaltype/_zune_net.IPPROTO.IPV6",
-      "PIM": "@zune/globaltype/_zune_net.IPPROTO.PIM",
-      "DSTOPTS": "@zune/globaltype/_zune_net.IPPROTO.DSTOPTS",
-      "UDP": "@zune/globaltype/_zune_net.IPPROTO.UDP",
-      "DCCP": "@zune/globaltype/_zune_net.IPPROTO.DCCP",
-      "RAW": "@zune/globaltype/_zune_net.IPPROTO.RAW",
-      "PUP": "@zune/globaltype/_zune_net.IPPROTO.PUP",
-      "IGMP": "@zune/globaltype/_zune_net.IPPROTO.IGMP",
-      "ENCAP": "@zune/globaltype/_zune_net.IPPROTO.ENCAP",
-      "FRAGMENT": "@zune/globaltype/_zune_net.IPPROTO.FRAGMENT",
-      "ROUTING": "@zune/globaltype/_zune_net.IPPROTO.ROUTING",
-      "EGP": "@zune/globaltype/_zune_net.IPPROTO.EGP",
-      "TP": "@zune/globaltype/_zune_net.IPPROTO.TP",
-      "IP": "@zune/globaltype/_zune_net.IPPROTO.IP"
-    }
-  },
-  "@zune/globaltype/_zune_net.openSocket": {
-    "code_sample": "",
-    "documentation": "Creates a new socket from OS.\n\n**Parameters**\n- `protocol`: The protocol to use.\n\n\n**Throws**\n- IO Error\n- Network Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_net.openSocket/return/0"
-    ],
-    "params": [
-      {
-        "name": "domain",
-        "documentation": "@zune/globaltype/_zune_net.openSocket/param/0"
-      },
-      {
-        "name": "type",
-        "documentation": "@zune/globaltype/_zune_net.openSocket/param/1"
-      },
-      {
-        "name": "protocol",
-        "documentation": "@zune/globaltype/_zune_net.openSocket/param/2"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_net.openSocket/param/2": {
-    "code_sample": "",
-    "documentation": "The protocol to use."
-  },
-  "@zune/globaltype/_zune_net.getAddressList": {
-    "code_sample": "",
-    "documentation": "Gets a list of addresses for the provided name and port.\n\n**Parameters**\n- `name`: The name to resolve.\n- `port`: The port to resolve.\n\n\n**Throws**\n- IO Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_net.getAddressList/return/0"
-    ],
-    "params": [
-      {
-        "name": "name",
-        "documentation": "@zune/globaltype/_zune_net.getAddressList/param/0"
-      },
-      {
-        "name": "port",
-        "documentation": "@zune/globaltype/_zune_net.getAddressList/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_net.getAddressList/param/0": {
-    "code_sample": "",
-    "documentation": "The name to resolve."
-  },
-  "@zune/globaltype/_zune_net.getAddressList/param/1": {
-    "code_sample": "",
-    "documentation": "The port to resolve."
-  },
   "@zune/globaltype/ZuneConfiguration": {
     "code_sample": "",
     "documentation": "",
@@ -5244,6 +5362,88 @@
     "code_sample": "",
     "documentation": "",
     "keys": []
+  },
+  "@zune/globaltype/_zune_net_http": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "parseResponseHead": "@zune/globaltype/_zune_net_http.parseResponseHead",
+      "parseRequestHead": "@zune/globaltype/_zune_net_http.parseRequestHead"
+    }
+  },
+  "@zune/globaltype/_zune_net_http.parseRequestHead": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/0",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/1",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/2",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/3",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/4",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/5",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/6",
+      "@zune/globaltype/_zune_net_http.parseRequestHead/return/7"
+    ],
+    "params": [
+      {
+        "name": "buf",
+        "documentation": "@zune/globaltype/_zune_net_http.parseRequestHead/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_net_http.parseRequestHead/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_net_http.parseRequestHead/param/2"
+      },
+      {
+        "name": "maxUri",
+        "documentation": "@zune/globaltype/_zune_net_http.parseRequestHead/param/3"
+      },
+      {
+        "name": "maxHeaders",
+        "documentation": "@zune/globaltype/_zune_net_http.parseRequestHead/param/4"
+      },
+      {
+        "name": "maxHeaderSize",
+        "documentation": "@zune/globaltype/_zune_net_http.parseRequestHead/param/5"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_net_http.parseResponseHead": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_net_http.parseResponseHead/return/0",
+      "@zune/globaltype/_zune_net_http.parseResponseHead/return/1",
+      "@zune/globaltype/_zune_net_http.parseResponseHead/return/2",
+      "@zune/globaltype/_zune_net_http.parseResponseHead/return/3",
+      "@zune/globaltype/_zune_net_http.parseResponseHead/return/4",
+      "@zune/globaltype/_zune_net_http.parseResponseHead/return/5"
+    ],
+    "params": [
+      {
+        "name": "buf",
+        "documentation": "@zune/globaltype/_zune_net_http.parseResponseHead/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_net_http.parseResponseHead/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_net_http.parseResponseHead/param/2"
+      },
+      {
+        "name": "maxHeaders",
+        "documentation": "@zune/globaltype/_zune_net_http.parseResponseHead/param/3"
+      },
+      {
+        "name": "maxHeaderSize",
+        "documentation": "@zune/globaltype/_zune_net_http.parseResponseHead/param/4"
+      }
+    ]
   },
   "@zune/globaltype/BufferArrayOptions": {
     "code_sample": "",
@@ -9370,25 +9570,63 @@
       "dynamic": "@zune/globaltype/LuauFFlagBoolean.dynamic"
     }
   },
-  "@zune/globaltype/_zune_random_Pcg32": {
+  "@zune/globaltype/_zune_crypto_password": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "new": "@zune/globaltype/_zune_random_Pcg32.new"
+      "hash": "@zune/globaltype/_zune_crypto_password.hash",
+      "verify": "@zune/globaltype/_zune_crypto_password.verify"
     }
   },
-  "@zune/globaltype/_zune_random_Pcg32.new": {
+  "@zune/globaltype/_zune_crypto_password.hash": {
     "code_sample": "",
-    "documentation": "\n\n**Throws**\n- Memory Error\n",
+    "documentation": "\n\n**Parameters**\n- `password`: The password to hash.\n- `opts`: The options for the password hashing.\n\n\n**Throws**\n- Crypto Error\n- Memory Error\n",
     "returns": [
-      "@zune/globaltype/_zune_random_Pcg32.new/return/0"
+      "@zune/globaltype/_zune_crypto_password.hash/return/0"
     ],
     "params": [
       {
-        "name": "seed",
-        "documentation": "@zune/globaltype/_zune_random_Pcg32.new/param/0"
+        "name": "password",
+        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/0"
+      },
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/1"
       }
     ]
+  },
+  "@zune/globaltype/_zune_crypto_password.hash/param/0": {
+    "code_sample": "",
+    "documentation": "The password to hash."
+  },
+  "@zune/globaltype/_zune_crypto_password.hash/param/1": {
+    "code_sample": "",
+    "documentation": "The options for the password hashing."
+  },
+  "@zune/globaltype/_zune_crypto_password.verify": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `password`: The password to verify.\n- `hash`: The hash to verify against.\n\n\n**Throws**\n- Crypto Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_password.verify/return/0"
+    ],
+    "params": [
+      {
+        "name": "password",
+        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/0"
+      },
+      {
+        "name": "hash",
+        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_password.verify/param/0": {
+    "code_sample": "",
+    "documentation": "The password to verify."
+  },
+  "@zune/globaltype/_zune_crypto_password.verify/param/1": {
+    "code_sample": "",
+    "documentation": "The hash to verify against."
   },
   "@zune/globaltype/_zune_time_instant": {
     "code_sample": "",
@@ -9756,64 +9994,6 @@
       "none": "@zune/globaltype/_zune_serde_json5.indents.none"
     }
   },
-  "@zune/globaltype/_zune_crypto_password": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "hash": "@zune/globaltype/_zune_crypto_password.hash",
-      "verify": "@zune/globaltype/_zune_crypto_password.verify"
-    }
-  },
-  "@zune/globaltype/_zune_crypto_password.hash": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `password`: The password to hash.\n- `opts`: The options for the password hashing.\n\n\n**Throws**\n- Crypto Error\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_password.hash/return/0"
-    ],
-    "params": [
-      {
-        "name": "password",
-        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/0"
-      },
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_password.hash/param/0": {
-    "code_sample": "",
-    "documentation": "The password to hash."
-  },
-  "@zune/globaltype/_zune_crypto_password.hash/param/1": {
-    "code_sample": "",
-    "documentation": "The options for the password hashing."
-  },
-  "@zune/globaltype/_zune_crypto_password.verify": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `password`: The password to verify.\n- `hash`: The hash to verify against.\n\n\n**Throws**\n- Crypto Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_password.verify/return/0"
-    ],
-    "params": [
-      {
-        "name": "password",
-        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/0"
-      },
-      {
-        "name": "hash",
-        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_password.verify/param/0": {
-    "code_sample": "",
-    "documentation": "The password to verify."
-  },
-  "@zune/globaltype/_zune_crypto_password.verify/param/1": {
-    "code_sample": "",
-    "documentation": "The hash to verify against."
-  },
   "@zune/globaltype/_zune_random_LuauPcg32": {
     "code_sample": "",
     "documentation": "",
@@ -9833,6 +10013,16 @@
         "documentation": "@zune/globaltype/_zune_random_LuauPcg32.new/param/0"
       }
     ]
+  },
+  "@zune/globaltype/DirAccessOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "execute": "@zune/globaltype/DirAccessOptions.execute",
+      "follow_symlinks": "@zune/globaltype/DirAccessOptions.follow_symlinks",
+      "write": "@zune/globaltype/DirAccessOptions.write",
+      "read": "@zune/globaltype/DirAccessOptions.read"
+    }
   },
   "@zune/globaltype/_zune_serde_gzip": {
     "code_sample": "",
@@ -10131,16 +10321,6 @@
       }
     ]
   },
-  "@zune/globaltype/DirAccessOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "execute": "@zune/globaltype/DirAccessOptions.execute",
-      "follow_symlinks": "@zune/globaltype/DirAccessOptions.follow_symlinks",
-      "write": "@zune/globaltype/DirAccessOptions.write",
-      "read": "@zune/globaltype/DirAccessOptions.read"
-    }
-  },
   "@zune/globaltype/CopyFileOptions": {
     "code_sample": "",
     "documentation": "",
@@ -10149,102 +10329,6 @@
       "make_path": "@zune/globaltype/CopyFileOptions.make_path",
       "replace": "@zune/globaltype/CopyFileOptions.replace"
     }
-  },
-  "@zune/globaltype/_zune_serde_base64": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "encode": "@zune/globaltype/_zune_serde_base64.encode",
-      "calcSize": "@zune/globaltype/_zune_serde_base64.calcSize",
-      "decode": "@zune/globaltype/_zune_serde_base64.decode"
-    }
-  },
-  "@zune/globaltype/_zune_serde_base64.calcSize": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_base64.calcSize/return/0"
-    ],
-    "params": [
-      {
-        "name": "len",
-        "documentation": "@zune/globaltype/_zune_serde_base64.calcSize/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_base64.encode": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_base64.encode/return/0"
-    ],
-    "params": [
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/0"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/1"
-      },
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/2"
-      },
-      {
-        "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/3"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/4"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_base64.decode": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_base64.decode/return/0"
-    ],
-    "params": [
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/0"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/1"
-      },
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/2"
-      },
-      {
-        "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/3"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/4"
-      }
-    ]
-  },
-  "@zune/globaltype/CreateTlsClientOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "host": "@zune/globaltype/CreateTlsClientOptions.host",
-      "ca": "@zune/globaltype/CreateTlsClientOptions.ca"
-    }
-  },
-  "@zune/globaltype/CreateTlsClientOptions.host": {
-    "code_sample": "",
-    "documentation": "The host."
-  },
-  "@zune/globaltype/CreateTlsClientOptions.ca": {
-    "code_sample": "",
-    "documentation": "The CA bundle to use for verification."
   },
   "@zune/globaltype/_zune_ascii": {
     "code_sample": "",
@@ -10583,17 +10667,101 @@
       }
     ]
   },
-  "@zune/globaltype/CreateFileOptions": {
+  "@zune/globaltype/_zune_serde_base64": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "resolve_beneath": "@zune/globaltype/CreateFileOptions.resolve_beneath",
-      "read": "@zune/globaltype/CreateFileOptions.read",
-      "truncate": "@zune/globaltype/CreateFileOptions.truncate",
-      "permissions": "@zune/globaltype/CreateFileOptions.permissions",
-      "nonblocking": "@zune/globaltype/CreateFileOptions.nonblocking",
-      "exclusive": "@zune/globaltype/CreateFileOptions.exclusive"
+      "encode": "@zune/globaltype/_zune_serde_base64.encode",
+      "calcSize": "@zune/globaltype/_zune_serde_base64.calcSize",
+      "decode": "@zune/globaltype/_zune_serde_base64.decode"
     }
+  },
+  "@zune/globaltype/_zune_serde_base64.calcSize": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_base64.calcSize/return/0"
+    ],
+    "params": [
+      {
+        "name": "len",
+        "documentation": "@zune/globaltype/_zune_serde_base64.calcSize/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_base64.encode": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_base64.encode/return/0"
+    ],
+    "params": [
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/0"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/4"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_base64.decode": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_base64.decode/return/0"
+    ],
+    "params": [
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/0"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/4"
+      }
+    ]
+  },
+  "@zune/globaltype/CreateTlsClientOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "host": "@zune/globaltype/CreateTlsClientOptions.host",
+      "ca": "@zune/globaltype/CreateTlsClientOptions.ca"
+    }
+  },
+  "@zune/globaltype/CreateTlsClientOptions.host": {
+    "code_sample": "",
+    "documentation": "The host."
+  },
+  "@zune/globaltype/CreateTlsClientOptions.ca": {
+    "code_sample": "",
+    "documentation": "The CA bundle to use for verification."
   },
   "@zune/globaltype/GPIOLineInfo": {
     "code_sample": "",
@@ -10606,6 +10774,39 @@
       "consumer": "@zune/globaltype/GPIOLineInfo.consumer",
       "active_low": "@zune/globaltype/GPIOLineInfo.active_low"
     }
+  },
+  "@zune/globaltype/CreateFileOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "resolve_beneath": "@zune/globaltype/CreateFileOptions.resolve_beneath",
+      "read": "@zune/globaltype/CreateFileOptions.read",
+      "truncate": "@zune/globaltype/CreateFileOptions.truncate",
+      "permissions": "@zune/globaltype/CreateFileOptions.permissions",
+      "nonblocking": "@zune/globaltype/CreateFileOptions.nonblocking",
+      "exclusive": "@zune/globaltype/CreateFileOptions.exclusive"
+    }
+  },
+  "@zune/globaltype/LuauLoadOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "env": "@zune/globaltype/LuauLoadOptions.env",
+      "native_code_gen": "@zune/globaltype/LuauLoadOptions.native_code_gen",
+      "chunk_name": "@zune/globaltype/LuauLoadOptions.chunk_name"
+    }
+  },
+  "@zune/globaltype/LuauLoadOptions.env": {
+    "code_sample": "",
+    "documentation": "The environment to use for the loaded function."
+  },
+  "@zune/globaltype/LuauLoadOptions.chunk_name": {
+    "code_sample": "",
+    "documentation": "The name of the chunk, used for debugging."
+  },
+  "@zune/globaltype/LuauLoadOptions.native_code_gen": {
+    "code_sample": "",
+    "documentation": "Whether to enable native code generation."
   },
   "@zune/globaltype/TestingResults": {
     "code_sample": "",
@@ -11001,27 +11202,6 @@
     ],
     "params": []
   },
-  "@zune/globaltype/LuauLoadOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "env": "@zune/globaltype/LuauLoadOptions.env",
-      "native_code_gen": "@zune/globaltype/LuauLoadOptions.native_code_gen",
-      "chunk_name": "@zune/globaltype/LuauLoadOptions.chunk_name"
-    }
-  },
-  "@zune/globaltype/LuauLoadOptions.env": {
-    "code_sample": "",
-    "documentation": "The environment to use for the loaded function."
-  },
-  "@zune/globaltype/LuauLoadOptions.chunk_name": {
-    "code_sample": "",
-    "documentation": "The name of the chunk, used for debugging."
-  },
-  "@zune/globaltype/LuauLoadOptions.native_code_gen": {
-    "code_sample": "",
-    "documentation": "Whether to enable native code generation."
-  },
   "@zune/globaltype/SerdeJsonDecodeConfig": {
     "code_sample": "",
     "documentation": "",
@@ -11032,6 +11212,15 @@
   "@zune/globaltype/SerdeJsonDecodeConfig.preserve_null": {
     "code_sample": "",
     "documentation": "Whether to preserve null values"
+  },
+  "@zune/globaltype/GPIOChip": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "lines": "@zune/globaltype/GPIOChip.lines",
+      "name": "@zune/globaltype/GPIOChip.name",
+      "label": "@zune/globaltype/GPIOChip.label"
+    }
   },
   "@zune/globaltype/_zune_serde_luau": {
     "code_sample": "",
@@ -11281,30 +11470,6 @@
         "documentation": "@zune/globaltype/_zune_gpio.request/param/0"
       }
     ]
-  },
-  "@zune/globaltype/_zune_crypto_uuid": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "v7": "@zune/globaltype/_zune_crypto_uuid.v7",
-      "v4": "@zune/globaltype/_zune_crypto_uuid.v4"
-    }
-  },
-  "@zune/globaltype/_zune_crypto_uuid.v4": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_uuid.v4/return/0"
-    ],
-    "params": []
-  },
-  "@zune/globaltype/_zune_crypto_uuid.v7": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_uuid.v7/return/0"
-    ],
-    "params": []
   },
   "@zune/globaltype/CreateTlsServerOptions": {
     "code_sample": "",
