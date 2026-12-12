@@ -187,7 +187,33 @@ fn waitAsync(self: *Child, L: *VM.lua.State, scheduler: *Scheduler) !i32 {
     return L.yield(0) catch unreachable;
 }
 
+const Signal = enum {
+    TERM,
+    KILL,
+    INT,
+    HUP,
+    QUIT,
+    USR1,
+    USR2,
+};
+
+const SignalMap = std.StaticStringMap(Signal).initComptime(.{
+    .{ "TERM", .TERM },
+    .{ "KILL", .KILL },
+    .{ "INT", .INT },
+    .{ "HUP", .HUP },
+    .{ "QUIT", .QUIT },
+    .{ "USR1", .USR1 },
+    .{ "USR2", .USR2 },
+});
+
 pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
+    const signal_name = try L.Zcheckvalue(?[:0]const u8, 2, null);
+    const signal: Signal = if (signal_name) |name|
+        SignalMap.get(name) orelse return L.Zerrorf("unknown signal: {s}", .{name})
+    else
+        .TERM;
+
     if (self.status != .none) {
         try self.pushStatus(L);
         return 1;
@@ -195,14 +221,29 @@ pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
 
     const handle = self.child.id orelse unreachable;
 
-    switch (comptime builtin.os.tag) {
-        .windows => switch (std.os.windows.ntdll.NtTerminateProcess(handle, @fromBackingInt(1))) {
-            .SUCCESS => self.status = .{ .exited = .{ .code = 0, .signal = 1 } },
-            .ACCESS_DENIED => return error.AlreadyTerminated,
-            else => return error.Unexpected,
+    const sig_num: u32 = switch (comptime builtin.os.tag) {
+        .windows => blk: {
+            switch (std.os.windows.ntdll.NtTerminateProcess(handle, @fromBackingInt(1))) {
+                .SUCCESS => self.status = .{ .exited = .{ .code = 0, .signal = 1 } },
+                .ACCESS_DENIED => return error.AlreadyTerminated,
+                else => return error.Unexpected,
+            }
+            break :blk 1;
         },
-        else => try std.posix.kill(handle, std.posix.SIG.TERM),
-    }
+        else => blk: {
+            const posix_sig: std.posix.SIG = switch (signal) {
+                .TERM => std.posix.SIG.TERM,
+                .KILL => std.posix.SIG.KILL,
+                .INT => std.posix.SIG.INT,
+                .HUP => std.posix.SIG.HUP,
+                .QUIT => std.posix.SIG.QUIT,
+                .USR1 => std.posix.SIG.USR1,
+                .USR2 => std.posix.SIG.USR2,
+            };
+            try std.posix.kill(handle, posix_sig);
+            break :blk @intCast(@backingInt(posix_sig));
+        },
+    };
 
     if (!L.isyieldable()) {
         // [SYNC]
@@ -212,7 +253,7 @@ pub fn lua_kill(self: *Child, L: *VM.lua.State) !i32 {
             try self.pushStatus(L)
         else
             try L.Zpushvalue(.{
-                .code = @as(u32, if (comptime builtin.os.tag == .windows) 1 else @backingInt(std.posix.SIG.TERM)),
+                .code = sig_num,
                 .ok = false,
                 .kind = "signal",
             });
