@@ -16,8 +16,8 @@ pub const lua_MAX_SIZE = Scripting.MAX_LUAU_SIZE; // 1 GB
 
 pub const LIB_NAME = "mem";
 
-inline fn isOutOfBounds(offset: u32, len: usize, access: usize) bool {
-    return access + offset > len;
+inline fn isOutOfBounds(offset: usize, len: usize, access: usize) bool {
+    return offset > len or access > len - offset;
 }
 
 pub fn lua_len(L: *VM.lua.State) !i32 {
@@ -28,10 +28,10 @@ pub fn lua_len(L: *VM.lua.State) !i32 {
 
 pub fn lua_copy(L: *VM.lua.State) !i32 {
     const dest = try Scripting.getWritable(L, 1);
-    const dest_offset = try L.Zcheckvalue(u32, 2, null);
+    const dest_offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const src = try Scripting.getReadable(L, 3);
-    const src_offset = try L.Zcheckvalue(u32, 4, null);
-    const len = try L.Zcheckvalue(?u32, 5, null);
+    const src_offset: usize = @truncate(try L.Zcheckvalue(u53, 4, null));
+    const len: ?usize = if (try L.Zcheckvalue(?u53, 5, null)) |n| @truncate(n) else null;
 
     if (isOutOfBounds(src_offset, src.len, len orelse 0) or
         isOutOfBounds(dest_offset, dest.len, len orelse 0))
@@ -48,8 +48,8 @@ pub fn lua_copy(L: *VM.lua.State) !i32 {
 
 pub fn lua_slice(L: *VM.lua.State) !i32 {
     const a = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(u32, 2, null);
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
 
     if (isOutOfBounds(offset, a.len, count orelse 0))
         return L.Zerror("access out of bounds");
@@ -70,8 +70,8 @@ pub fn lua_slice(L: *VM.lua.State) !i32 {
 
 pub fn lua_sliceCopy(L: *VM.lua.State) !i32 {
     const a = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(u32, 2, null);
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
 
     if (isOutOfBounds(offset, a.len, count orelse 0))
         return L.Zerror("access out of bounds");
@@ -83,10 +83,10 @@ pub fn lua_sliceCopy(L: *VM.lua.State) !i32 {
 
 pub fn lua_eqlSlice(L: *VM.lua.State) !i32 {
     const a = try Scripting.getReadable(L, 1);
-    const a_offset = try L.Zcheckvalue(u32, 2, null);
+    const a_offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const b = try Scripting.getReadable(L, 3);
-    const b_offset = try L.Zcheckvalue(u32, 4, null);
-    const count = try L.Zcheckvalue(?u32, 5, null);
+    const b_offset: usize = @truncate(try L.Zcheckvalue(u53, 4, null));
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 5, null)) |n| @truncate(n) else null;
 
     const a_out_of_bounds = isOutOfBounds(a_offset, a.len, count orelse 0);
     const b_out_of_bounds = isOutOfBounds(b_offset, b.len, count orelse 0);
@@ -154,7 +154,7 @@ pub fn lua_find(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const needle = try Scripting.getReadable(L, 2);
     if (std.mem.indexOf(u8, slice, needle)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -162,14 +162,14 @@ pub fn lua_find(L: *VM.lua.State) !i32 {
 
 pub fn lua_findPos(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(u32, 2, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const needle = try Scripting.getReadable(L, 3);
-    const count = try L.Zcheckvalue(?u32, 4, null);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 4, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (std.mem.indexOf(u8, buf, needle)) |pos|
-        L.pushunsigned(@as(u32, @truncate(pos)) + offset)
+        L.pushnumber(@floatFromInt(pos + offset))
     else
         L.pushnil();
     return 1;
@@ -179,7 +179,7 @@ pub fn lua_findLast(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const needle = try Scripting.getReadable(L, 2);
     if (std.mem.lastIndexOf(u8, slice, needle)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -189,7 +189,7 @@ pub fn lua_findScalar(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const scalar: u8 = @truncate(try L.Zcheckvalue(u32, 2, null));
     if (std.mem.indexOfScalar(u8, slice, scalar)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -197,14 +197,14 @@ pub fn lua_findScalar(L: *VM.lua.State) !i32 {
 
 pub fn lua_findScalarPos(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(u32, 2, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const scalar: u8 = @truncate(try L.Zcheckvalue(u32, 3, null));
-    const count = try L.Zcheckvalue(?u32, 4, null);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 4, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (std.mem.indexOfScalar(u8, buf, scalar)) |pos|
-        L.pushunsigned(@as(u32, @truncate(pos)) + offset)
+        L.pushnumber(@floatFromInt(pos + offset))
     else
         L.pushnil();
     return 1;
@@ -214,7 +214,7 @@ pub fn lua_findScalarLast(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const scalar: u8 = @truncate(try L.Zcheckvalue(u32, 2, null));
     if (std.mem.lastIndexOfScalar(u8, slice, scalar)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -224,7 +224,7 @@ pub fn lua_findAny(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const values = try Scripting.getReadable(L, 2);
     if (std.mem.indexOfAny(u8, slice, values)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -232,14 +232,14 @@ pub fn lua_findAny(L: *VM.lua.State) !i32 {
 
 pub fn lua_findAnyPos(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(u32, 2, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const values = try Scripting.getReadable(L, 3);
-    const count = try L.Zcheckvalue(?u32, 4, null);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 4, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (std.mem.indexOfAny(u8, buf, values)) |pos|
-        L.pushunsigned(@as(u32, @truncate(pos)) + offset)
+        L.pushnumber(@floatFromInt(pos + offset))
     else
         L.pushnil();
     return 1;
@@ -249,7 +249,7 @@ pub fn lua_findAnyLast(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const values = try Scripting.getReadable(L, 2);
     if (std.mem.lastIndexOfAny(u8, slice, values)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -259,7 +259,7 @@ pub fn lua_findNone(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const values = try Scripting.getReadable(L, 2);
     if (std.mem.indexOfNone(u8, slice, values)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -267,14 +267,14 @@ pub fn lua_findNone(L: *VM.lua.State) !i32 {
 
 pub fn lua_findNonePos(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(u32, 2, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const values = try Scripting.getReadable(L, 3);
-    const count = try L.Zcheckvalue(?u32, 4, null);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 4, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (std.mem.indexOfNone(u8, buf, values)) |pos|
-        L.pushunsigned(@as(u32, @truncate(pos)) + offset)
+        L.pushnumber(@floatFromInt(pos + offset))
     else
         L.pushnil();
     return 1;
@@ -284,7 +284,7 @@ pub fn lua_findNoneLast(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
     const values = try Scripting.getReadable(L, 2);
     if (std.mem.lastIndexOfNone(u8, slice, values)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -294,7 +294,7 @@ pub fn lua_findDiff(L: *VM.lua.State) !i32 {
     const a = try Scripting.getReadable(L, 1);
     const b = try Scripting.getReadable(L, 2);
     if (std.mem.indexOfDiff(u8, a, b)) |pos|
-        L.pushunsigned(@truncate(pos))
+        L.pushnumber(@floatFromInt(pos))
     else
         L.pushnil();
     return 1;
@@ -302,10 +302,10 @@ pub fn lua_findDiff(L: *VM.lua.State) !i32 {
 
 pub fn lua_findDiffPos(L: *VM.lua.State) !i32 {
     const a = try Scripting.getReadable(L, 1);
-    const a_offset = try L.Zcheckvalue(u32, 2, null);
+    const a_offset: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
     const b = try Scripting.getReadable(L, 3);
-    const b_offset = try L.Zcheckvalue(u32, 4, null);
-    const count = try L.Zcheckvalue(?u32, 5, null);
+    const b_offset: usize = @truncate(try L.Zcheckvalue(u53, 4, null));
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 5, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(a_offset, a.len, count orelse 0))
         return L.Zerror("access out of bounds");
     if (isOutOfBounds(b_offset, b.len, count orelse 0))
@@ -313,7 +313,7 @@ pub fn lua_findDiffPos(L: *VM.lua.State) !i32 {
     const search_a = if (count) |n| a[a_offset .. a_offset + n] else a[a_offset..];
     const search_b = if (count) |n| b[b_offset .. b_offset + n] else b[b_offset..];
     if (std.mem.indexOfDiff(u8, search_a, search_b)) |pos|
-        L.pushunsigned(@as(u32, @truncate(pos)) + a_offset)
+        L.pushnumber(@floatFromInt(pos + a_offset))
     else
         L.pushnil();
     return 1;
@@ -321,42 +321,42 @@ pub fn lua_findDiffPos(L: *VM.lua.State) !i32 {
 
 pub fn lua_findMax(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (buf.len == 0)
         return L.Zerror("cannot find max of empty slice");
-    L.pushunsigned(@as(u32, @truncate(std.mem.indexOfMax(u8, buf))) + offset);
+    L.pushnumber(@floatFromInt(std.mem.indexOfMax(u8, buf) + offset));
     return 1;
 }
 
 pub fn lua_findMin(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (buf.len == 0)
         return L.Zerror("cannot find min of empty slice");
-    L.pushunsigned(@as(u32, @truncate(std.mem.indexOfMin(u8, buf))) + offset);
+    L.pushnumber(@floatFromInt(std.mem.indexOfMin(u8, buf) + offset));
     return 1;
 }
 
 pub fn lua_findMinMax(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
     if (buf.len == 0)
         return L.Zerror("cannot find min/max of empty slice");
     const min, const max = std.mem.indexOfMinMax(u8, buf);
-    L.pushunsigned(@as(u32, @truncate(min)) + offset);
-    L.pushunsigned(@as(u32, @truncate(max)) + offset);
+    L.pushnumber(@floatFromInt(min + offset));
+    L.pushnumber(@floatFromInt(max + offset));
     return 2;
 }
 
@@ -436,8 +436,8 @@ pub fn lua_replaceScalar(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
     const scalar: u8 = @truncate(try L.Zcheckvalue(u32, 2, null));
     const replacement: u8 = @truncate(try L.Zcheckvalue(u32, 3, null));
-    const offset = try L.Zcheckvalue(?u32, 4, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 5, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 4, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 5, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
@@ -447,8 +447,8 @@ pub fn lua_replaceScalar(L: *VM.lua.State) !i32 {
 
 pub fn lua_max(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
@@ -460,8 +460,8 @@ pub fn lua_max(L: *VM.lua.State) !i32 {
 
 pub fn lua_min(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
@@ -473,8 +473,8 @@ pub fn lua_min(L: *VM.lua.State) !i32 {
 
 pub fn lua_reverse(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 3, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 3, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
@@ -484,9 +484,9 @@ pub fn lua_reverse(L: *VM.lua.State) !i32 {
 
 pub fn lua_rotate(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
-    const amount = try L.Zcheckvalue(u32, 2, null);
-    const offset = try L.Zcheckvalue(?u32, 3, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 4, null);
+    const amount: usize = @truncate(try L.Zcheckvalue(u53, 2, null));
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 3, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 4, null)) |n| @truncate(n) else null;
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
     const buf = if (count) |n| slice[offset .. offset + n] else slice[offset..];
@@ -497,8 +497,8 @@ pub fn lua_rotate(L: *VM.lua.State) !i32 {
 pub fn lua_set(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
     const value: u8 = @truncate(try L.Zcheckvalue(u32, 2, null));
-    const offset = try L.Zcheckvalue(?u32, 3, null) orelse 0;
-    const count = try L.Zcheckvalue(?u32, 4, null);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 3, null) orelse 0);
+    const count: ?usize = if (try L.Zcheckvalue(?u53, 4, null)) |n| @truncate(n) else null;
 
     if (isOutOfBounds(offset, slice.len, count orelse 0))
         return L.Zerror("access out of bounds");
@@ -516,7 +516,7 @@ comptime {
 
 pub fn lua_readvectorf32x2(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const F32_SIZE = @sizeOf(f32);
 
@@ -537,7 +537,7 @@ pub fn lua_readvectorf32x2(L: *VM.lua.State) !i32 {
 
 pub fn lua_readvectorf32x3(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getReadable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const F32_SIZE = @sizeOf(f32);
 
@@ -559,7 +559,7 @@ pub fn lua_readvectorf32x3(L: *VM.lua.State) !i32 {
 
 pub fn lua_writevectorf32x2(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const F32_SIZE = @sizeOf(f32);
 
@@ -574,12 +574,12 @@ pub fn lua_writevectorf32x2(L: *VM.lua.State) !i32 {
     @memcpy(slice[offset..][0..F32_SIZE], x[0..]);
     @memcpy(slice[offset + F32_SIZE ..][0..F32_SIZE], y[0..]);
 
-    return 1;
+    return 0;
 }
 
 pub fn lua_writevectorf32x3(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const F32_SIZE = @sizeOf(f32);
 
@@ -596,21 +596,19 @@ pub fn lua_writevectorf32x3(L: *VM.lua.State) !i32 {
     @memcpy(slice[offset + F32_SIZE ..][0..F32_SIZE], y[0..]);
     @memcpy(slice[offset + 2 * F32_SIZE ..][0..F32_SIZE], z[0..]);
 
-    return 1;
+    return 0;
 }
 
 pub fn lua_readu64(L: *VM.lua.State) !i32 {
-    const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const slice = try Scripting.getReadable(L, 1);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const U64_SIZE = @sizeOf(u64);
 
     if (isOutOfBounds(offset, slice.len, U64_SIZE))
         return L.Zerror("access out of bounds");
 
-    var bytes: [U64_SIZE]u8 = undefined;
-    @memcpy(bytes[0..], slice[offset..][0..U64_SIZE]);
-    const value = std.mem.readInt(u64, &bytes, .little);
+    const value = std.mem.readInt(u64, slice[offset..][0..U64_SIZE], .little);
 
     L.Zpushvalue(value) catch |err| switch (err) {
         error.IntegerOverflow => return L.Zerror("integer overflow"),
@@ -621,7 +619,7 @@ pub fn lua_readu64(L: *VM.lua.State) !i32 {
 
 pub fn lua_writeu64(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const U64_SIZE = @sizeOf(u64);
 
@@ -630,24 +628,21 @@ pub fn lua_writeu64(L: *VM.lua.State) !i32 {
 
     const value = try L.Zcheckvalue(u53, 3, null);
 
-    const bytes: [U64_SIZE]u8 = @bitCast(@as(u64, @intCast(value)));
-    @memcpy(slice[offset..][0..U64_SIZE], bytes[0..]);
+    std.mem.writeInt(u64, slice[offset..][0..U64_SIZE], @intCast(value), .little);
 
-    return 1;
+    return 0;
 }
 
 pub fn lua_readi64(L: *VM.lua.State) !i32 {
-    const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const slice = try Scripting.getReadable(L, 1);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const I64_SIZE = @sizeOf(i64);
 
     if (isOutOfBounds(offset, slice.len, I64_SIZE))
         return L.Zerror("access out of bounds");
 
-    var bytes: [I64_SIZE]u8 = undefined;
-    @memcpy(bytes[0..], slice[offset..][0..I64_SIZE]);
-    const value = std.mem.readInt(i64, &bytes, .little);
+    const value = std.mem.readInt(i64, slice[offset..][0..I64_SIZE], .little);
 
     L.Zpushvalue(value) catch |err| switch (err) {
         error.IntegerOverflow => return L.Zerror("integer overflow"),
@@ -658,7 +653,7 @@ pub fn lua_readi64(L: *VM.lua.State) !i32 {
 
 pub fn lua_writei64(L: *VM.lua.State) !i32 {
     const slice = try Scripting.getWritable(L, 1);
-    const offset = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const I64_SIZE = @sizeOf(i64);
 
@@ -667,8 +662,65 @@ pub fn lua_writei64(L: *VM.lua.State) !i32 {
 
     const value = try L.Zcheckvalue(i54, 3, null);
 
-    const bytes: [I64_SIZE]u8 = @bitCast(@as(i64, @intCast(value)));
-    @memcpy(slice[offset..][0..I64_SIZE], bytes[0..]);
+    std.mem.writeInt(i64, slice[offset..][0..I64_SIZE], @intCast(value), .little);
 
+    return 0;
+}
+
+pub fn lua_readf16(L: *VM.lua.State) !i32 {
+    const slice = try Scripting.getReadable(L, 1);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+
+    if (isOutOfBounds(offset, slice.len, @sizeOf(u16)))
+        return L.Zerror("access out of bounds");
+
+    const raw = std.mem.readInt(u16, slice[offset..][0..2], .little);
+    const val: f16 = @bitCast(raw);
+    L.pushnumber(@floatCast(val));
     return 1;
+}
+
+pub fn lua_writef16(L: *VM.lua.State) !i32 {
+    const slice = try Scripting.getWritable(L, 1);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+
+    if (isOutOfBounds(offset, slice.len, @sizeOf(u16)))
+        return L.Zerror("access out of bounds");
+
+    const value = try L.Zcheckvalue(f64, 3, null);
+    const half: f16 = @floatCast(value);
+    std.mem.writeInt(u16, slice[offset..][0..2], @bitCast(half), .little);
+    return 0;
+}
+
+pub fn lua_readbf16(L: *VM.lua.State) !i32 {
+    const slice = try Scripting.getReadable(L, 1);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+
+    if (isOutOfBounds(offset, slice.len, @sizeOf(u16)))
+        return L.Zerror("access out of bounds");
+
+    const raw = std.mem.readInt(u16, slice[offset..][0..2], .little);
+    const val: f32 = @bitCast(@as(u32, raw) << 16);
+    L.pushnumber(@floatCast(val));
+    return 1;
+}
+
+pub fn lua_writebf16(L: *VM.lua.State) !i32 {
+    const slice = try Scripting.getWritable(L, 1);
+    const offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
+
+    if (isOutOfBounds(offset, slice.len, @sizeOf(u16)))
+        return L.Zerror("access out of bounds");
+
+    const value: f32 = @floatCast(try L.Zcheckvalue(f64, 3, null));
+    const bits: u32 = @bitCast(value);
+    const raw: u16 = if (std.math.isNan(value))
+        @truncate((bits >> 16) | 0x0040)
+    else blk: {
+        const round: u32 = 0x7FFF + ((bits >> 16) & 1);
+        break :blk @truncate((bits +% round) >> 16);
+    };
+    std.mem.writeInt(u16, slice[offset..][0..2], raw, .little);
+    return 0;
 }
