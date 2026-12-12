@@ -442,7 +442,7 @@ local function tryConnect(gate: Gate, domain: "ipv4" | "ipv6", addr: string, por
     end
     local sock = net.openSocket(domain, "stream", "tcp")
     gate.socket = sock
-    local connected, err = pcall(sock.connectAddress, sock, addr, port)
+    local connected, err = pcall(sock.connectAddress, sock, addr, port, nil)
     if connected then
         sock:setNoDelay(true)
         return sock

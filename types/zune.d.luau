@@ -165,6 +165,7 @@ declare extern type CPointer with
         & ((self: CPointer, tag: number) -> CPointer)
     drop: (self: CPointer) -> CPointer
     offset: (self: CPointer, offset: number) -> CPointer
+    address: (self: CPointer) -> buffer
     read: (self: CPointer, srcOffset: number, dest: buffer | CPointer, destOffset: number, count: number) -> buffer
     write: (self: CPointer, destOffset: number, src: buffer | CPointer, srcOffset: number, count: number) -> ()
     readi8: (self: CPointer, offset: number?) -> number
@@ -242,6 +243,8 @@ export type DirectoryEntry = {
 export type DescriptorStat = {
     kind: DescriptorKind,
     mode: number,
+    inode: number,
+    nlink: number,
     block_size: number,
     changed_at: number,
     modified_at: number,
@@ -319,8 +322,9 @@ declare extern type Dir extends Descriptor with
     setFileTimestamps: (self: Dir, path: string | buffer, accessedTime: number, modifiedTime: number, opts: FileResolveOptions?) -> ()
     statFile: (self: Dir, path: string | buffer, opts: FileResolveOptions?) -> DescriptorStat
     symLink: (self: Dir, target: string | buffer, sym_link: string | buffer, opts: CreateSymLinkOptions?) -> ()
+    hardLink: (self: Dir, oldPath: string | buffer, newDir: Dir, newPath: string | buffer, opts: FileResolveOptions?) -> ()
     readLink: (self: Dir, path: string | buffer, dest: buffer, destOffset: number?, count: number?) -> number
-    access: (self: Dir, path: string | buffer, opts: DirAccessOptions) -> boolean
+    access: (self: Dir, path: string | buffer, opts: DirAccessOptions?) -> boolean
     realPathFile: (self: Dir, path: string | buffer, dest: buffer, destOffset: number?, count: number?) -> number
     createDir: (self: Dir, path: string | buffer, mode: number?) -> ()
     createFile: (self: Dir, path: string | buffer, opts: CreateFileOptions?) -> File
@@ -412,13 +416,30 @@ export type CryptoPasswordOptions = {
     memory_cost: number?,
     threads: number?, 
 }
+export type CryptoKeyPair = {
+    public_key: buffer,
+    secret_key: buffer, 
+}
+export type CryptoKemEncapsulated = {
+    shared_secret: buffer,
+    ciphertext: buffer, 
+}
 type EncryptedData = {
     cipher: buffer,
     tag: buffer, 
 }
 export type CreateTlsClientOptions = {
     host: string,
-    ca: TlsCertBundle, 
+    ca: TlsCertBundle?,
+    insecure_skip_verify: boolean?, 
+}
+export type CreateTlsServerOptions = {
+    auth: TlsCertKeyPair, 
+}
+export type KemAlgorithm = {
+    generateKeyPair: (seed: Input?) -> CryptoKeyPair,
+    encapsulate: (publicKey: Input, seed: Input?) -> CryptoKemEncapsulated,
+    decapsulate: (ciphertext: Input, secretKey: Input) -> buffer, 
 }
 export type _zune_crypto_password = {
     hash: (password: string | buffer, opts: CryptoPasswordOptions?) -> string,
@@ -552,20 +573,57 @@ export type _zune_crypto_tls = {
     MAX_RECORD_SIZE: number,
     bundleFromSystem: () -> TlsCertBundle,
     bundleFromFile: (file: string) -> TlsCertBundle,
+    bundleFromMemory: (pem: string | buffer) -> TlsCertBundle,
     keyPairFromFile: (certFile: string, keyFile: string) -> TlsCertKeyPair,
+    keyPairFromMemory: (certPem: string | buffer, keyPem: string | buffer) -> TlsCertKeyPair,
     createClient: (opts: CreateTlsClientOptions) -> CryptoTls,
     createServer: (opts: CreateTlsServerOptions) -> CryptoTls, 
 }
-export type CreateTlsServerOptions = {
-    auth: TlsCertKeyPair, 
+export type _zune_crypto_ed25519 = {
+    generateKeyPair: (seed: Input?) -> CryptoKeyPair,
+    sign: (message: Input, secretKey: Input) -> buffer,
+    verify: (signature: Input, message: Input, publicKey: Input) -> boolean, 
+}
+export type _zune_crypto_x25519 = {
+    generateKeyPair: (seed: Input?) -> CryptoKeyPair,
+    recoverPublicKey: (secretKey: Input) -> buffer,
+    scalarmult: (secretKey: Input, publicKey: Input) -> buffer, 
+}
+export type _zune_crypto_hkdf = {
+    extract: (algorithm: "sha256" | "sha512", salt: Input, ikm: Input) -> buffer,
+    expand: (algorithm: "sha256" | "sha512", prk: Input, info: Input, length: number) -> buffer, 
+}
+export type _zune_crypto_kem = {
+    MlKem512: KemAlgorithm,
+    MlKem768: KemAlgorithm,
+    MlKem1024: KemAlgorithm,
+    MlKem768X25519: KemAlgorithm,
+    MlKem768P256: KemAlgorithm,
+    MlKem1024P384: KemAlgorithm, 
+}
+export type _zune_crypto_mldsa = {
+    MlDsa44: MldsaAlgorithm,
+    MlDsa65: MldsaAlgorithm,
+    MlDsa87: MldsaAlgorithm, 
+}
+export type MldsaAlgorithm = {
+    generateKeyPair: (seed: Input?) -> CryptoKeyPair,
+    sign: (message: Input, secretKey: Input, context: Input?) -> buffer,
+    verify: (signature: Input, message: Input, publicKey: Input, context: Input?) -> boolean, 
 }
 export type _zune_crypto = {
     createHash: (algorithm: CryptoHashAlgorithms, secret: string | buffer?) -> CryptoHash,
+    timingSafeEql: (a: Input, b: Input) -> boolean,
     password: _zune_crypto_password,
     uuid: _zune_crypto_uuid,
     random: _zune_crypto_random,
     aead: _zune_crypto_aead,
-    tls: _zune_crypto_tls, 
+    tls: _zune_crypto_tls,
+    ed25519: _zune_crypto_ed25519,
+    x25519: _zune_crypto_x25519,
+    hkdf: _zune_crypto_hkdf,
+    kem: _zune_crypto_kem,
+    mldsa: _zune_crypto_mldsa, 
 }
 --[[ thread ]]
 declare extern type Thread with
@@ -573,6 +631,7 @@ declare extern type Thread with
     join: (self: Thread) -> ()
     status: (self: Thread) -> "ready" | "running" | "dead"
     receive: (self: Thread) -> ...any
+    tryReceive: (self: Thread) -> (boolean, ...any)
     send: (self: Thread, ...any) -> () 
 end
 declare extern type ThreadMutex with
@@ -581,7 +640,8 @@ declare extern type ThreadMutex with
 end
 declare extern type ThreadLane with
     send: (self: ThreadLane, ...any) -> ()
-    receive: (self: ThreadLane) -> ...any 
+    receive: (self: ThreadLane) -> ...any
+    tryReceive: (self: ThreadLane) -> (boolean, ...any) 
 end
 declare extern type ThreadValue with
     set: (self: ThreadValue, value: any) -> ()
@@ -596,6 +656,7 @@ export type _zune_thread = {
     fromModule: (module: string) -> Thread,
     fromBytecode: (bytecode: string | buffer, opts: ThreadLoadOptions?) -> Thread,
     receive: () -> ...any,
+    tryReceive: () -> (boolean, ...any),
     send: (...any) -> (),
     getCpuCount: () -> number,
     isThread: boolean,
@@ -614,6 +675,15 @@ export type TimeDictionary = {
     second: number,
     millisecond: number, 
 }
+declare extern type DateTime with
+    timestamp: number
+    timestamp_millis: number
+    toLocalTime: (self: DateTime) -> TimeDictionary
+    toUniversalTime: (self: DateTime) -> TimeDictionary
+    toIsoDate: (self: DateTime) -> string
+    formatLocalTime: (self: DateTime, format: string) -> string
+    formatUniversalTime: (self: DateTime, format: string) -> string 
+end
 export type _zune_time_date = {
     now: () -> DateTime,
     parse: (date: string) -> DateTime,
@@ -624,20 +694,21 @@ export type _zune_time_date = {
     fromUniversalTime: (year: number, month: number, day: number, hour: number, minute: number, second: number, millisecond: number) -> DateTime, 
 }
 export type _zune_time_instant = {
-    now: () -> buffer, 
+    now: () -> buffer,
+    diff: (after: buffer, before: buffer) -> number,
+    elapsed: (since: buffer) -> number, 
 }
-declare extern type DateTime with
-    timestamp: number
-    timestamp_millis: number
-    toLocalTime: (self: DateTime) -> TimeDictionary
-    toUniversalTime: (self: DateTime) -> TimeDictionary
-    toIsoDate: (self: DateTime) -> string
-    formatLocalTime: (self: DateTime, format: string) -> string
-    formatUniversalTime: (self: DateTime, format: string) -> string 
-end
+export type _zune_time_process = {
+    now: () -> number, 
+}
+export type _zune_time_thread = {
+    now: () -> number, 
+}
 export type _zune_time = {
     date: _zune_time_date,
     instant: _zune_time_instant,
+    process: _zune_time_process,
+    thread: _zune_time_thread,
     timestamp: () -> number,
     timestampMillis: () -> number, 
 }
@@ -654,7 +725,8 @@ export type ProcessOptions = {
 }
 export type ProcessResult = {
     ok: boolean,
-    code: number, 
+    code: number,
+    kind: "exited" | "signal" | "error", 
 }
 export type ProcessRunResult = ProcessResult & {
     stdout: buffer?,
@@ -669,7 +741,7 @@ declare extern type ProcessChild with
     stdout: File?
     stderr: File?
     wait: (self: ProcessChild) -> ProcessResult
-    kill: (self: ProcessChild) -> ProcessResult 
+    kill: (self: ProcessChild, signal: ("TERM" | "KILL" | "INT" | "HUP" | "QUIT" | "USR1" | "USR2")?) -> ProcessResult 
 end
 export type _zune_process = {
     getExePath: () -> string,
@@ -930,9 +1002,9 @@ declare extern type Socket with
     sendToUnix: (self: Socket, unix: string, src: string | buffer, srcOffset: number?, count: number?, timeout: number?) -> (number, string?)
     recv: (self: Socket, dest: buffer, destOffset: number?, count: number?, timeout: number?) -> (number, string?)
     recvFrom: (self: Socket, dest: buffer, destOffset: number?, count: number?, timeout: number?) -> (number, NetworkAddress?, string?)
-    accept: (self: Socket) -> Socket
-    connectAddress: (self: Socket, address: string, port: number) -> ()
-    connectUnix: (self: Socket, path: string) -> ()
+    accept: (self: Socket, timeout: number?) -> Socket
+    connectAddress: (self: Socket, address: string, port: number, timeout: number?) -> ()
+    connectUnix: (self: Socket, path: string, timeout: number?) -> ()
     listen: (self: Socket, backlog: number?) -> ()
     bindAddress: (self: Socket, address: string, port: number) -> ()
     bindUnix: (self: Socket, path: string) -> ()
@@ -1119,7 +1191,7 @@ export type BufferArrayOptions = {
 }
 export type _zune_io = {
     cwd: () -> Dir,
-    createPipe: () -> File,
+    createPipe: () -> (File, File),
     createBufferArray: (opts: BufferArrayOptions?) -> BufferArray,
     terminal: _zune_io_terminal,
     stdout: File,
@@ -1289,7 +1361,11 @@ export type _zune_mem = {
     readu64: (src: MemReadableSlice, offset: number?) -> number,
     writeu64: (dest: MemWritableSlice, offset: number?, value: number) -> (),
     readi64: (src: MemReadableSlice, offset: number?) -> number,
-    writei64: (dest: MemWritableSlice, offset: number?, value: number) -> (), 
+    writei64: (dest: MemWritableSlice, offset: number?, value: number) -> (),
+    readf16: (src: MemReadableSlice, offset: number?) -> number,
+    writef16: (dest: MemWritableSlice, offset: number?, value: number) -> (),
+    readbf16: (src: MemReadableSlice, offset: number?) -> number,
+    writebf16: (dest: MemWritableSlice, offset: number?, value: number) -> (), 
 }
 --[[ task ]]
 export type _zune_task = {
