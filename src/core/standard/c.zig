@@ -44,6 +44,7 @@ pub threadlocal var JIT_POOL: wire.mem.Pool = undefined;
 
 pub const Types = struct {
     pub const @"void": CType.TypedData = .{ .type = .void, .kind = .void };
+    pub const @"bool": CType.TypedData = .{ .type = .uint8, .kind = .bool };
 
     pub const int8: CType.TypedData = .{ .type = .int8, .kind = .i8 };
     pub const int16: CType.TypedData = .{ .type = .int16, .kind = .i16 };
@@ -54,6 +55,13 @@ pub const Types = struct {
     pub const uint16: CType.TypedData = .{ .type = .uint16, .kind = .u16 };
     pub const uint32: CType.TypedData = .{ .type = .uint32, .kind = .u32 };
     pub const uint64: CType.TypedData = .{ .type = .uint64, .kind = .u64 };
+
+    pub const @"usize": CType.TypedData = if (@sizeOf(usize) == 8) uint64 else uint32;
+    pub const @"isize": CType.TypedData = if (@sizeOf(isize) == 8) int64 else int32;
+    pub const @"c_int": CType.TypedData = if (@sizeOf(c_int) == 8) int64 else int32;
+    pub const @"c_uint": CType.TypedData = if (@sizeOf(c_uint) == 8) uint64 else uint32;
+    pub const @"c_long": CType.TypedData = if (@sizeOf(c_long) == 8) int64 else int32;
+    pub const @"c_ulong": CType.TypedData = if (@sizeOf(c_ulong) == 8) uint64 else uint32;
 
     pub const float: CType.TypedData = .{ .type = .float32, .kind = .f32 };
     pub const double: CType.TypedData = .{ .type = .float64, .kind = .f64 };
@@ -410,6 +418,7 @@ const c_interface = struct {
         }.inner;
     }
 
+    pub const checkbool = ArgumentLoad(u8);
     pub const checki8 = ArgumentLoad(i8);
     pub const checku8 = ArgumentLoad(u8);
     pub const checki16 = ArgumentLoad(i16);
@@ -457,6 +466,10 @@ const c_interface = struct {
             .Proto, .UpVal, .Deadkey, .All => unreachable,
             inline else => |e| L.LerrorL("invalid argument type (got {s})", .{comptime VM.lapi.typename(e)}) catch |err| std.debug.panic("{}", .{err}),
         }
+    }
+
+    pub fn pushbool(L: *VM.lua.State, value: u8) callconv(.c) void {
+        L.pushboolean(value != 0);
     }
 
     pub const pushi8 = ArgumentPush(i8);
@@ -695,6 +708,9 @@ fn closureInner(call_info: *const LuaClosure.CallInfo, extern_args: ?[]const *an
     for (call_info.type.args, 0..) |arg_type, i| {
         switch (arg_type.kind) {
             .void => unreachable,
+            .bool => {
+                L.pushboolean(@as(*const u8, @ptrCast(args[i])).* != 0);
+            },
             .pointer => {
                 const ptr = try CPointer.newStaticPtr(L, @as(*[*]u8, @ptrCast(@alignCast(args[i]))).*);
                 ptr.data = arg_type.kind.pointer;
@@ -727,6 +743,9 @@ fn closureInner(call_info: *const LuaClosure.CallInfo, extern_args: ?[]const *an
         defer L.pop(1);
         switch (call_info.type.returns.kind) {
             .void => unreachable,
+            .bool => {
+                @as(*u8, @ptrCast(ret)).* = if (L.toboolean(-1)) 1 else 0;
+            },
             .pointer => switch (L.typeOf(-1)) {
                 .Userdata => {
                     const ptr = CPointer.value(L, -1) orelse try L.LerrorL("invalid pointer", .{});
