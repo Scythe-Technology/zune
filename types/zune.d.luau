@@ -134,6 +134,7 @@ declare extern type CStructureType extends CType with
     new: (self: CStructureType, fields: {[string]: buffer | number | CPointer | vector}) -> buffer 
 end
 declare extern type CArrayType extends CType with
+    offset: (self: CArrayType, index: number) -> number
     new: (self: CArrayType, values: {[number]: buffer | number | CPointer | vector}) -> buffer 
 end
 declare extern type CPointerType extends CType with
@@ -143,6 +144,7 @@ end
 export type AnyCType = CType | CStructureType | CArrayType | CPointerType | CVectorType
 export type _zune_c_types = {
     void: CType,
+    bool: CType,
     int8: CType,
     uint8: CType,
     int16: CType,
@@ -151,6 +153,12 @@ export type _zune_c_types = {
     uint32: CType,
     int64: CType,
     uint64: CType,
+    usize: CType,
+    isize: CType,
+    c_int: CType,
+    c_uint: CType,
+    c_long: CType,
+    c_ulong: CType,
     float: CType,
     double: CType,
     pointer: CPointerType,
@@ -293,12 +301,35 @@ export type CreateTempDirOptions = {
     cleanup: boolean?,
     iterate: boolean?, 
 }
+export type FileMemoryMapOptions = {
+    len: number?,
+    offset: number?,
+    read: boolean?,
+    write: boolean?,
+    populate: boolean?, 
+}
+declare extern type DirIterator with
+    next: (self: DirIterator) -> DirectoryEntry?
+    close: (self: DirIterator) -> () 
+end
 declare extern type Descriptor with
     setPermissions: (self: Descriptor, mode: number) -> ()
     setOwner: (self: Descriptor, owner: number, group: number) -> ()
     realPath: (self: Descriptor, dest: buffer, destOffset: number?, count: number?) -> number
     stat: (self: Descriptor) -> DescriptorStat
     close: (self: Descriptor) -> () 
+end
+declare extern type FileMemoryMap with
+    len: number
+    offset: number
+    open: boolean
+    readPositional: (self: File, offset: number, dest: buffer, destOffset: number?, count: number?) -> (number, string?)
+    writePositional: (self: File, offset: number, src: buffer | string, srcOffset: number?, count: number?) -> (number, string?)
+    sync: (self: FileMemoryMap) -> ()
+    refresh: (self: FileMemoryMap) -> ()
+    setLength: (self: FileMemoryMap, len: number) -> ()
+    ptr: (self: FileMemoryMap) -> CPointer
+    close: (self: FileMemoryMap) -> () 
 end
 declare extern type File extends Descriptor with
     size: (self: File) -> number
@@ -311,7 +342,8 @@ declare extern type File extends Descriptor with
     lock: (self: File, lockMode: ("shared" | "exclusive" | "none")?) -> boolean
     unlock: (self: File) -> ()
     isTty: (self: File) -> boolean
-    sync: (self: File) -> () 
+    sync: (self: File) -> ()
+    mmap: (self: File, opts: FileMemoryMapOptions?) -> FileMemoryMap
 end
 declare extern type Dir extends Descriptor with
     openDir: (self: Dir, path: string | buffer, opts: OpenDirOptions?) -> Dir
@@ -334,7 +366,7 @@ declare extern type Dir extends Descriptor with
     deleteFile: (self: Dir, path: string | buffer) -> ()
     deleteDir: (self: Dir, path: string | buffer) -> ()
     deleteTree: (self: Dir, path: string | buffer) -> ()
-    entries: (self: Dir) -> {DirectoryEntry} 
+    iterate: (self: Dir) -> DirIterator 
 end
 export type _zune_fs_path = {
     max_path_bytes: number,
@@ -380,6 +412,7 @@ declare extern type CryptoTls with
     handshake: (self: CryptoTls, recv: string | buffer, recvOffset: number?, recvCount: number?, send: buffer, sendOffset: number?, sendCount: number?) -> (boolean, number, number)
     encrypt: (self: CryptoTls, cleartext: string | buffer, cleartextOffset: number?, cleartextCount: number?, ciphertext: buffer, ciphertextOffset: number?, ciphertextCount: number?) -> (number, number)
     decrypt: (self: CryptoTls, ciphertext: string | buffer, ciphertextOffset: number?, ciphertextCount: number?, cleartext: buffer, cleartextOffset: number?, cleartextCount: number?) -> (number, number, boolean)
+    alpn: (self: CryptoTls) -> string?
     close: (self: CryptoTls, ciphertext: string | buffer, ciphertextOffset: number?, ciphertextCount: number?) -> () 
 end
 declare extern type TlsCertBundle with
@@ -431,10 +464,12 @@ type EncryptedData = {
 export type CreateTlsClientOptions = {
     host: string,
     ca: TlsCertBundle?,
-    insecure_skip_verify: boolean?, 
+    insecure_skip_verify: boolean?,
+    alpn: {string}?, 
 }
 export type CreateTlsServerOptions = {
-    auth: TlsCertKeyPair, 
+    auth: TlsCertKeyPair,
+    alpn: {string}?, 
 }
 export type KemAlgorithm = {
     generateKeyPair: (seed: Input?) -> CryptoKeyPair,
@@ -732,6 +767,10 @@ export type ProcessRunResult = ProcessResult & {
     stdout: buffer?,
     stderr: buffer?, 
 }
+export type ProcessMemoryUsage = {
+    rss: number,
+    peak_rss: number, 
+}
 export type _zune_process_env = {
     [string]: string
 }
@@ -750,6 +789,7 @@ export type _zune_process = {
     env: _zune_process_env,
     loadEnv: () -> {[string]: string},
     pid: () -> number,
+    memoryUsage: () -> ProcessMemoryUsage,
     create: (exec: string, args: {string}?, opts: ProcessOptions?) -> ProcessChild,
     run: (exec: string, args: {string}?, opts: ProcessOptions?) -> ProcessRunResult,
     exit: (code: number) -> never,
@@ -1018,7 +1058,9 @@ declare extern type Socket with
     getReceiveBufferSize: (self: Socket) -> number
     shutdown: (self: Socket, how: "send" | "receive" | "both") -> ()
     close: (self: Socket) -> ()
-    address: (self: Socket) -> NetworkAddress 
+    address: (self: Socket) -> NetworkAddress
+    localAddress: (self: Socket) -> NetworkAddress
+    peerAddress: (self: Socket) -> NetworkAddress 
 end
 export type NetworkAddress = {
     address: string,
@@ -1310,8 +1352,8 @@ export type _zune_require = {
     getCached: (resolvedPath: string) -> any?, 
 }
 --[[ mem ]]
-export type MemWritableSlice = buffer | CPointer
-export type MemReadableSlice = string | buffer | CPointer
+export type MemWritableSlice = buffer | CPointer | FileMemoryMap
+export type MemReadableSlice = string | buffer | CPointer | FileMemoryMap
 export type _zune_mem = {
     MAX_SIZE: number,
     len: (src: MemReadableSlice) -> number?,

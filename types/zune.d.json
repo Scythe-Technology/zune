@@ -186,14 +186,6 @@
       }
     ]
   },
-  "@zune/globaltype/CreateTempDirOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "iterate": "@zune/globaltype/CreateTempDirOptions.iterate",
-      "cleanup": "@zune/globaltype/CreateTempDirOptions.cleanup"
-    }
-  },
   "@zune/globaltype/_zune_serde_zlib": {
     "code_sample": "",
     "documentation": "",
@@ -440,6 +432,14 @@
       "@zune/globaltype/_zune_time_process.now/return/0"
     ],
     "params": []
+  },
+  "@zune/globaltype/CryptoKemEncapsulated": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "ciphertext": "@zune/globaltype/CryptoKemEncapsulated.ciphertext",
+      "shared_secret": "@zune/globaltype/CryptoKemEncapsulated.shared_secret"
+    }
   },
   "@zune/globaltype/_zune_testing": {
     "code_sample": "",
@@ -2180,64 +2180,6 @@
         "documentation": "@zune/globaltype/_zune_net_http.parseResponseHead/param/4"
       }
     ]
-  },
-  "@zune/globaltype/_zune_crypto_password": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "hash": "@zune/globaltype/_zune_crypto_password.hash",
-      "verify": "@zune/globaltype/_zune_crypto_password.verify"
-    }
-  },
-  "@zune/globaltype/_zune_crypto_password.hash": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `password`: The password to hash.\n- `opts`: The options for the password hashing.\n\n\n**Throws**\n- Crypto Error\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_password.hash/return/0"
-    ],
-    "params": [
-      {
-        "name": "password",
-        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/0"
-      },
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_password.hash/param/0": {
-    "code_sample": "",
-    "documentation": "The password to hash."
-  },
-  "@zune/globaltype/_zune_crypto_password.hash/param/1": {
-    "code_sample": "",
-    "documentation": "The options for the password hashing."
-  },
-  "@zune/globaltype/_zune_crypto_password.verify": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `password`: The password to verify.\n- `hash`: The hash to verify against.\n\n\n**Throws**\n- Crypto Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_password.verify/return/0"
-    ],
-    "params": [
-      {
-        "name": "password",
-        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/0"
-      },
-      {
-        "name": "hash",
-        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_password.verify/param/0": {
-    "code_sample": "",
-    "documentation": "The password to verify."
-  },
-  "@zune/globaltype/_zune_crypto_password.verify/param/1": {
-    "code_sample": "",
-    "documentation": "The hash to verify against."
   },
   "@zune/globaltype/DirAccessOptions": {
     "code_sample": "",
@@ -5204,59 +5146,14 @@
     "code_sample": "",
     "documentation": "Whether to preserve null values"
   },
-  "@zune/globaltype/_zune_serde_yaml": {
+  "@zune/globaltype/GPIOChip": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "encode": "@zune/globaltype/_zune_serde_yaml.encode",
-      "decode": "@zune/globaltype/_zune_serde_yaml.decode"
+      "lines": "@zune/globaltype/GPIOChip.lines",
+      "name": "@zune/globaltype/GPIOChip.name",
+      "label": "@zune/globaltype/GPIOChip.label"
     }
-  },
-  "@zune/globaltype/_zune_serde_yaml.encode": {
-    "code_sample": "",
-    "documentation": "Encodes a value to YAML.\n\n**Parameters**\n- `object`: The value to encode.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_serde_yaml.encode/return/0"
-    ],
-    "params": [
-      {
-        "name": "object",
-        "documentation": "@zune/globaltype/_zune_serde_yaml.encode/param/0"
-      },
-      {
-        "name": "config",
-        "documentation": "@zune/globaltype/_zune_serde_yaml.encode/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_yaml.encode/param/0": {
-    "code_sample": "",
-    "documentation": "The value to encode."
-  },
-  "@zune/globaltype/_zune_serde_yaml.decode": {
-    "code_sample": "",
-    "documentation": "Decodes YAML.\n\n**Parameters**\n- `yaml`: The YAML string to decode.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_serde_yaml.decode/return/0"
-    ],
-    "params": [
-      {
-        "name": "yaml",
-        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/0"
-      },
-      {
-        "name": "offset",
-        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/1"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/2"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_yaml.decode/param/0": {
-    "code_sample": "",
-    "documentation": "The YAML string to decode."
   },
   "@zune/globaltype/_zune_serde_toml": {
     "code_sample": "",
@@ -9231,20 +9128,27 @@
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "int32": "@zune/globaltype/_zune_c_types.int32",
-      "uint32": "@zune/globaltype/_zune_c_types.uint32",
-      "int64": "@zune/globaltype/_zune_c_types.int64",
+      "c_ulong": "@zune/globaltype/_zune_c_types.c_ulong",
+      "isize": "@zune/globaltype/_zune_c_types.isize",
       "pointer": "@zune/globaltype/_zune_c_types.pointer",
       "uint8": "@zune/globaltype/_zune_c_types.uint8",
-      "float": "@zune/globaltype/_zune_c_types.float",
-      "double": "@zune/globaltype/_zune_c_types.double",
-      "vector2_32": "@zune/globaltype/_zune_c_types.vector2_32",
       "vector3_32": "@zune/globaltype/_zune_c_types.vector3_32",
-      "uint64": "@zune/globaltype/_zune_c_types.uint64",
-      "void": "@zune/globaltype/_zune_c_types.void",
+      "float": "@zune/globaltype/_zune_c_types.float",
+      "bool": "@zune/globaltype/_zune_c_types.bool",
+      "uint32": "@zune/globaltype/_zune_c_types.uint32",
+      "vector2_32": "@zune/globaltype/_zune_c_types.vector2_32",
+      "c_uint": "@zune/globaltype/_zune_c_types.c_uint",
       "int16": "@zune/globaltype/_zune_c_types.int16",
-      "int8": "@zune/globaltype/_zune_c_types.int8",
-      "uint16": "@zune/globaltype/_zune_c_types.uint16"
+      "usize": "@zune/globaltype/_zune_c_types.usize",
+      "int32": "@zune/globaltype/_zune_c_types.int32",
+      "double": "@zune/globaltype/_zune_c_types.double",
+      "c_int": "@zune/globaltype/_zune_c_types.c_int",
+      "c_long": "@zune/globaltype/_zune_c_types.c_long",
+      "int64": "@zune/globaltype/_zune_c_types.int64",
+      "void": "@zune/globaltype/_zune_c_types.void",
+      "uint64": "@zune/globaltype/_zune_c_types.uint64",
+      "uint16": "@zune/globaltype/_zune_c_types.uint16",
+      "int8": "@zune/globaltype/_zune_c_types.int8"
     }
   },
   "@zune/globaltype/SerdeYamlEncodeConfig": {
@@ -10210,47 +10114,6 @@
       "IP": "@zune/globaltype/_zune_net_IPPROTO.IP"
     }
   },
-  "@zune/globaltype/_zune_regex": {
-    "code_sample": "",
-    "documentation": "A library to do regular expressions in Luau.\n\nPowered by [PCRE2](https://pcre2project.github.io/pcre2/).",
-    "keys": {
-      "create": "@zune/globaltype/_zune_regex.create"
-    },
-    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/regex"
-  },
-  "@zune/globaltype/_zune_regex.create": {
-    "code_sample": "",
-    "documentation": "Compiles a regular expression pattern.\n\n**Parameters**\n- `pattern`: The pattern to compile.\n- `flags`: The flags to use.\n\n\n**Throws**\n- Regex Error\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_regex.create/return/0"
-    ],
-    "params": [
-      {
-        "name": "pattern",
-        "documentation": "@zune/globaltype/_zune_regex.create/param/0"
-      },
-      {
-        "name": "flags",
-        "documentation": "@zune/globaltype/_zune_regex.create/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_regex.create/param/0": {
-    "code_sample": "",
-    "documentation": "The pattern to compile."
-  },
-  "@zune/globaltype/_zune_regex.create/param/1": {
-    "code_sample": "",
-    "documentation": "The flags to use."
-  },
-  "@zune/globaltype/NetworkAddress": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "port": "@zune/globaltype/NetworkAddress.port",
-      "address": "@zune/globaltype/NetworkAddress.address"
-    }
-  },
   "@zune/globaltype/_zune_net_ADDRF": {
     "code_sample": "",
     "documentation": "The table of address families.",
@@ -10389,6 +10252,47 @@
       "@zune/globaltype/_zune_platform.getHostName/return/0"
     ],
     "params": []
+  },
+  "@zune/globaltype/_zune_regex": {
+    "code_sample": "",
+    "documentation": "A library to do regular expressions in Luau.\n\nPowered by [PCRE2](https://pcre2project.github.io/pcre2/).",
+    "keys": {
+      "create": "@zune/globaltype/_zune_regex.create"
+    },
+    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/regex"
+  },
+  "@zune/globaltype/_zune_regex.create": {
+    "code_sample": "",
+    "documentation": "Compiles a regular expression pattern.\n\n**Parameters**\n- `pattern`: The pattern to compile.\n- `flags`: The flags to use.\n\n\n**Throws**\n- Regex Error\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_regex.create/return/0"
+    ],
+    "params": [
+      {
+        "name": "pattern",
+        "documentation": "@zune/globaltype/_zune_regex.create/param/0"
+      },
+      {
+        "name": "flags",
+        "documentation": "@zune/globaltype/_zune_regex.create/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_regex.create/param/0": {
+    "code_sample": "",
+    "documentation": "The pattern to compile."
+  },
+  "@zune/globaltype/_zune_regex.create/param/1": {
+    "code_sample": "",
+    "documentation": "The flags to use."
+  },
+  "@zune/globaltype/NetworkAddress": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "port": "@zune/globaltype/NetworkAddress.port",
+      "address": "@zune/globaltype/NetworkAddress.address"
+    }
   },
   "@zune/globaltype/_zune_luau": {
     "code_sample": "",
@@ -10614,22 +10518,6 @@
       }
     ]
   },
-  "@zune/globaltype/_zune_platform_cpu": {
-    "code_sample": "",
-    "documentation": "The CPU architecture.",
-    "keys": {
-      "endian": "@zune/globaltype/_zune_platform_cpu.endian",
-      "arch": "@zune/globaltype/_zune_platform_cpu.arch"
-    }
-  },
-  "@zune/globaltype/_zune_platform_cpu.arch": {
-    "code_sample": "",
-    "documentation": "The architecture the runtime was built for.\nThis property can have more possible values (Usually from a custom zune build for another architecture).\nCurrently this is based on the official releases of zune."
-  },
-  "@zune/globaltype/_zune_platform_cpu.endian": {
-    "code_sample": "",
-    "documentation": "The endianness of the architecture the runtime was built for."
-  },
   "@zune/globaltype/_zune_random_Sfc64": {
     "code_sample": "",
     "documentation": "",
@@ -10670,10 +10558,61 @@
       }
     ]
   },
-  "@zune/globaltype/_zune_process_env": {
+  "@zune/globaltype/_zune_platform_cpu": {
     "code_sample": "",
-    "documentation": "The process enviroment table.\n\n(Loaded from top to bottom)\n- Includes `.env` file in the current working directory.\n- Includes `.env.production` file in the current working directory. When `LUAU_ENV` is set to `PRODUCTION`.\n- Includes `.env.development` file in the current working directory. When `LUAU_ENV` is set to `DEVELOPMENT`.\n- Includes `.env.test` file in the current working directory. When `LUAU_ENV` is set to `TEST`.\n- Includes `.env.local` file in the current working directory.",
-    "keys": []
+    "documentation": "The CPU architecture.",
+    "keys": {
+      "endian": "@zune/globaltype/_zune_platform_cpu.endian",
+      "arch": "@zune/globaltype/_zune_platform_cpu.arch"
+    }
+  },
+  "@zune/globaltype/_zune_platform_cpu.arch": {
+    "code_sample": "",
+    "documentation": "The architecture the runtime was built for.\nThis property can have more possible values (Usually from a custom zune build for another architecture).\nCurrently this is based on the official releases of zune."
+  },
+  "@zune/globaltype/_zune_platform_cpu.endian": {
+    "code_sample": "",
+    "documentation": "The endianness of the architecture the runtime was built for."
+  },
+  "@zune/globaltype/_zune_random_Pcg32": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "new": "@zune/globaltype/_zune_random_Pcg32.new"
+    }
+  },
+  "@zune/globaltype/_zune_random_Pcg32.new": {
+    "code_sample": "",
+    "documentation": "\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_random_Pcg32.new/return/0"
+    ],
+    "params": [
+      {
+        "name": "seed",
+        "documentation": "@zune/globaltype/_zune_random_Pcg32.new/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_random_Isaac64": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "new": "@zune/globaltype/_zune_random_Isaac64.new"
+    }
+  },
+  "@zune/globaltype/_zune_random_Isaac64.new": {
+    "code_sample": "",
+    "documentation": "\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_random_Isaac64.new/return/0"
+    ],
+    "params": [
+      {
+        "name": "seed",
+        "documentation": "@zune/globaltype/_zune_random_Isaac64.new/param/0"
+      }
+    ]
   },
   "@zune/globaltype/LuauCoverageData": {
     "code_sample": "",
@@ -10741,25 +10680,334 @@
     "code_sample": "",
     "documentation": "The number of bytes to write."
   },
-  "@zune/globaltype/_zune_random_Pcg32": {
+  "@zune/globaltype/_zune_random_LuauPcg32": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "new": "@zune/globaltype/_zune_random_Pcg32.new"
+      "new": "@zune/globaltype/_zune_random_LuauPcg32.new"
     }
   },
-  "@zune/globaltype/_zune_random_Pcg32.new": {
+  "@zune/globaltype/_zune_random_LuauPcg32.new": {
     "code_sample": "",
     "documentation": "\n\n**Throws**\n- Memory Error\n",
     "returns": [
-      "@zune/globaltype/_zune_random_Pcg32.new/return/0"
+      "@zune/globaltype/_zune_random_LuauPcg32.new/return/0"
     ],
     "params": [
       {
         "name": "seed",
-        "documentation": "@zune/globaltype/_zune_random_Pcg32.new/param/0"
+        "documentation": "@zune/globaltype/_zune_random_LuauPcg32.new/param/0"
       }
     ]
+  },
+  "@zune/globaltype/_zune_c": {
+    "code_sample": "",
+    "documentation": "A library to interact with external c functions and libraries, foreign function interface.",
+    "keys": {
+      "dlopen": "@zune/globaltype/_zune_c.dlopen",
+      "closure": "@zune/globaltype/_zune_c.closure",
+      "fn": "@zune/globaltype/_zune_c.fn",
+      "free": "@zune/globaltype/_zune_c.free",
+      "ptr": "@zune/globaltype/_zune_c.ptr",
+      "tagName": "@zune/globaltype/_zune_c.tagName",
+      "create": "@zune/globaltype/_zune_c.create",
+      "getLuaState": "@zune/globaltype/_zune_c.getLuaState",
+      "dupe": "@zune/globaltype/_zune_c.dupe",
+      "ptrFromAddress": "@zune/globaltype/_zune_c.ptrFromAddress",
+      "prefix": "@zune/globaltype/_zune_c.prefix",
+      "suffix": "@zune/globaltype/_zune_c.suffix",
+      "alloc": "@zune/globaltype/_zune_c.alloc",
+      "struct": "@zune/globaltype/_zune_c.struct",
+      "null": "@zune/globaltype/_zune_c.null",
+      "types": "@zune/globaltype/_zune_c.types"
+    },
+    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/c"
+  },
+  "@zune/globaltype/_zune_c.prefix": {
+    "code_sample": "",
+    "documentation": "The recommended prefix for the library file.\n\nPlatforms:\n- Windows: none\n- Linux: `lib`\n- macOS: `lib`"
+  },
+  "@zune/globaltype/_zune_c.suffix": {
+    "code_sample": "",
+    "documentation": "The recommended suffix for the library file.\n\nPlatforms:\n- Windows: `dll`\n- Linux: `so`\n- macOS: `dylib`"
+  },
+  "@zune/globaltype/_zune_c.types": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "c_ulong": "@zune/globaltype/_zune_c.types.c_ulong",
+      "isize": "@zune/globaltype/_zune_c.types.isize",
+      "pointer": "@zune/globaltype/_zune_c.types.pointer",
+      "uint8": "@zune/globaltype/_zune_c.types.uint8",
+      "vector3_32": "@zune/globaltype/_zune_c.types.vector3_32",
+      "float": "@zune/globaltype/_zune_c.types.float",
+      "bool": "@zune/globaltype/_zune_c.types.bool",
+      "uint32": "@zune/globaltype/_zune_c.types.uint32",
+      "vector2_32": "@zune/globaltype/_zune_c.types.vector2_32",
+      "c_uint": "@zune/globaltype/_zune_c.types.c_uint",
+      "int16": "@zune/globaltype/_zune_c.types.int16",
+      "usize": "@zune/globaltype/_zune_c.types.usize",
+      "int32": "@zune/globaltype/_zune_c.types.int32",
+      "double": "@zune/globaltype/_zune_c.types.double",
+      "c_int": "@zune/globaltype/_zune_c.types.c_int",
+      "c_long": "@zune/globaltype/_zune_c.types.c_long",
+      "int64": "@zune/globaltype/_zune_c.types.int64",
+      "void": "@zune/globaltype/_zune_c.types.void",
+      "uint64": "@zune/globaltype/_zune_c.types.uint64",
+      "uint16": "@zune/globaltype/_zune_c.types.uint16",
+      "int8": "@zune/globaltype/_zune_c.types.int8"
+    }
+  },
+  "@zune/globaltype/_zune_c.null": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_c.null/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_c.ptr": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `src`: The pointer to reference.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.ptr/return/0"
+    ],
+    "params": [
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_c.ptr/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.ptr/param/0": {
+    "code_sample": "",
+    "documentation": "The pointer to reference."
+  },
+  "@zune/globaltype/_zune_c.ptrFromAddress": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `src`: The address of the pointer.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.ptrFromAddress/return/0"
+    ],
+    "params": [
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_c.ptrFromAddress/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.ptrFromAddress/param/0": {
+    "code_sample": "",
+    "documentation": "The address of the pointer."
+  },
+  "@zune/globaltype/_zune_c.getLuaState": {
+    "code_sample": "",
+    "documentation": "Returns the lua state.\n\n**Parameters**\n- `mainthread`: Whether to get the main thread or the current thread.\n  - default: `false`\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.getLuaState/return/0"
+    ],
+    "params": [
+      {
+        "name": "mainthread",
+        "documentation": "@zune/globaltype/_zune_c.getLuaState/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.getLuaState/param/0": {
+    "code_sample": "",
+    "documentation": "Whether to get the main thread or the current thread."
+  },
+  "@zune/globaltype/_zune_c.alloc": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `size`: The size to allocate.\n- `alignment`: The alignment to allocate.\n  - default: `1`\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.alloc/return/0"
+    ],
+    "params": [
+      {
+        "name": "size",
+        "documentation": "@zune/globaltype/_zune_c.alloc/param/0"
+      },
+      {
+        "name": "alignment",
+        "documentation": "@zune/globaltype/_zune_c.alloc/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.alloc/param/0": {
+    "code_sample": "",
+    "documentation": "The size to allocate."
+  },
+  "@zune/globaltype/_zune_c.alloc/param/1": {
+    "code_sample": "",
+    "documentation": "The alignment to allocate."
+  },
+  "@zune/globaltype/_zune_c.create": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `type`: The data type to allocate.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.create/return/0"
+    ],
+    "params": [
+      {
+        "name": "type",
+        "documentation": "@zune/globaltype/_zune_c.create/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.create/param/0": {
+    "code_sample": "",
+    "documentation": "The data type to allocate."
+  },
+  "@zune/globaltype/_zune_c.free": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `src`: The pointer to free. If the pointer is static, it must have a known size.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [],
+    "params": [
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_c.free/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.free/param/0": {
+    "code_sample": "",
+    "documentation": "The pointer to free. If the pointer is static, it must have a known size."
+  },
+  "@zune/globaltype/_zune_c.dupe": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `src`: The pointer to duplicate. If the source is a static pointer, it must have a known size.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.dupe/return/0"
+    ],
+    "params": [
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_c.dupe/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.dupe/param/0": {
+    "code_sample": "",
+    "documentation": "The pointer to duplicate. If the source is a static pointer, it must have a known size."
+  },
+  "@zune/globaltype/_zune_c.tagName": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `tag`: The tag id to get the name of.\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.tagName/return/0"
+    ],
+    "params": [
+      {
+        "name": "tag",
+        "documentation": "@zune/globaltype/_zune_c.tagName/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.tagName/param/0": {
+    "code_sample": "",
+    "documentation": "The tag id to get the name of."
+  },
+  "@zune/globaltype/_zune_c.struct": {
+    "code_sample": "",
+    "documentation": "Creates a structure data type.\n- The order of the fields is the number index of the field table.\n  - There cannot be multiple fields in the same field table.\n  - Multiple fields with the same field name is not allowed.\n```lua\nc.struct {\n    { age = c.types.uint8 },\n    { height = c.types.float },\n}\n```\n\n\n**Parameters**\n- `fields`: The fields of the structure.\n- `alignment`: The alignment of the structure.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.struct/return/0"
+    ],
+    "params": [
+      {
+        "name": "fields",
+        "documentation": "@zune/globaltype/_zune_c.struct/param/0"
+      },
+      {
+        "name": "alignment",
+        "documentation": "@zune/globaltype/_zune_c.struct/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.struct/param/0": {
+    "code_sample": "",
+    "documentation": "The fields of the structure."
+  },
+  "@zune/globaltype/_zune_c.struct/param/1": {
+    "code_sample": "",
+    "documentation": "The alignment of the structure."
+  },
+  "@zune/globaltype/_zune_c.fn": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `srcPtr`: The pointer to the function.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.fn/return/0"
+    ],
+    "params": [
+      {
+        "name": "returns",
+        "documentation": "@zune/globaltype/_zune_c.fn/param/0"
+      },
+      {
+        "name": "args",
+        "documentation": "@zune/globaltype/_zune_c.fn/param/1"
+      },
+      {
+        "name": "srcPtr",
+        "documentation": "@zune/globaltype/_zune_c.fn/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.fn/param/2": {
+    "code_sample": "",
+    "documentation": "The pointer to the function."
+  },
+  "@zune/globaltype/_zune_c.closure": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `handler`: The lua function to call.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.closure/return/0"
+    ],
+    "params": [
+      {
+        "name": "returns",
+        "documentation": "@zune/globaltype/_zune_c.closure/param/0"
+      },
+      {
+        "name": "args",
+        "documentation": "@zune/globaltype/_zune_c.closure/param/1"
+      },
+      {
+        "name": "handler",
+        "documentation": "@zune/globaltype/_zune_c.closure/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.closure/param/2": {
+    "code_sample": "",
+    "documentation": "The lua function to call.",
+    "returns": [
+      "@zune/globaltype/_zune_c.closure/param/2/return/0"
+    ],
+    "params": [
+      {
+        "name": "...",
+        "documentation": "@zune/globaltype/_zune_c.closure/param/2/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.dlopen": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `path`: The path to the library.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_c.dlopen/return/0"
+    ],
+    "params": [
+      {
+        "name": "path",
+        "documentation": "@zune/globaltype/_zune_c.dlopen/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_c.dlopen/param/0": {
+    "code_sample": "",
+    "documentation": "The path to the library."
   },
   "@zune/globaltype/ParseResult": {
     "code_sample": "",
@@ -10799,14 +11047,6 @@
       "chip": "@zune/globaltype/GPIORequestOptions.chip",
       "consumer": "@zune/globaltype/GPIORequestOptions.consumer",
       "initial": "@zune/globaltype/GPIORequestOptions.initial"
-    }
-  },
-  "@zune/globaltype/RegexMatch": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "index": "@zune/globaltype/RegexMatch.index",
-      "string": "@zune/globaltype/RegexMatch.string"
     }
   },
   "@zune/globaltype/CryptoPasswordOptions": {
@@ -11003,25 +11243,59 @@
       }
     ]
   },
-  "@zune/globaltype/_zune_random_Isaac64": {
+  "@zune/globaltype/_zune_serde_yaml": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "new": "@zune/globaltype/_zune_random_Isaac64.new"
+      "encode": "@zune/globaltype/_zune_serde_yaml.encode",
+      "decode": "@zune/globaltype/_zune_serde_yaml.decode"
     }
   },
-  "@zune/globaltype/_zune_random_Isaac64.new": {
+  "@zune/globaltype/_zune_serde_yaml.encode": {
     "code_sample": "",
-    "documentation": "\n\n**Throws**\n- Memory Error\n",
+    "documentation": "Encodes a value to YAML.\n\n**Parameters**\n- `object`: The value to encode.\n\n\n**Throws**\n- Memory Error\n",
     "returns": [
-      "@zune/globaltype/_zune_random_Isaac64.new/return/0"
+      "@zune/globaltype/_zune_serde_yaml.encode/return/0"
     ],
     "params": [
       {
-        "name": "seed",
-        "documentation": "@zune/globaltype/_zune_random_Isaac64.new/param/0"
+        "name": "object",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.encode/param/0"
+      },
+      {
+        "name": "config",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.encode/param/1"
       }
     ]
+  },
+  "@zune/globaltype/_zune_serde_yaml.encode/param/0": {
+    "code_sample": "",
+    "documentation": "The value to encode."
+  },
+  "@zune/globaltype/_zune_serde_yaml.decode": {
+    "code_sample": "",
+    "documentation": "Decodes YAML.\n\n**Parameters**\n- `yaml`: The YAML string to decode.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_serde_yaml.decode/return/0"
+    ],
+    "params": [
+      {
+        "name": "yaml",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/1"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_yaml.decode/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_yaml.decode/param/0": {
+    "code_sample": "",
+    "documentation": "The YAML string to decode."
   },
   "@zune/globaltype/_zune_thread": {
     "code_sample": "",
@@ -11185,26 +11459,6 @@
       "name": "@zune/globaltype/LuauFFlagBoolean.name",
       "dynamic": "@zune/globaltype/LuauFFlagBoolean.dynamic"
     }
-  },
-  "@zune/globaltype/_zune_random_LuauPcg32": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "new": "@zune/globaltype/_zune_random_LuauPcg32.new"
-    }
-  },
-  "@zune/globaltype/_zune_random_LuauPcg32.new": {
-    "code_sample": "",
-    "documentation": "\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_random_LuauPcg32.new/return/0"
-    ],
-    "params": [
-      {
-        "name": "seed",
-        "documentation": "@zune/globaltype/_zune_random_LuauPcg32.new/param/0"
-      }
-    ]
   },
   "@zune/globaltype/_zune_time_instant": {
     "code_sample": "",
@@ -11604,404 +11858,16 @@
       "none": "@zune/globaltype/_zune_serde_json5.indents.none"
     }
   },
-  "@zune/globaltype/_zune_c": {
-    "code_sample": "",
-    "documentation": "A library to interact with external c functions and libraries, foreign function interface.",
-    "keys": {
-      "dlopen": "@zune/globaltype/_zune_c.dlopen",
-      "closure": "@zune/globaltype/_zune_c.closure",
-      "fn": "@zune/globaltype/_zune_c.fn",
-      "free": "@zune/globaltype/_zune_c.free",
-      "ptr": "@zune/globaltype/_zune_c.ptr",
-      "tagName": "@zune/globaltype/_zune_c.tagName",
-      "create": "@zune/globaltype/_zune_c.create",
-      "getLuaState": "@zune/globaltype/_zune_c.getLuaState",
-      "dupe": "@zune/globaltype/_zune_c.dupe",
-      "ptrFromAddress": "@zune/globaltype/_zune_c.ptrFromAddress",
-      "prefix": "@zune/globaltype/_zune_c.prefix",
-      "suffix": "@zune/globaltype/_zune_c.suffix",
-      "alloc": "@zune/globaltype/_zune_c.alloc",
-      "struct": "@zune/globaltype/_zune_c.struct",
-      "null": "@zune/globaltype/_zune_c.null",
-      "types": "@zune/globaltype/_zune_c.types"
-    },
-    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/c"
-  },
-  "@zune/globaltype/_zune_c.prefix": {
-    "code_sample": "",
-    "documentation": "The recommended prefix for the library file.\n\nPlatforms:\n- Windows: none\n- Linux: `lib`\n- macOS: `lib`"
-  },
-  "@zune/globaltype/_zune_c.suffix": {
-    "code_sample": "",
-    "documentation": "The recommended suffix for the library file.\n\nPlatforms:\n- Windows: `dll`\n- Linux: `so`\n- macOS: `dylib`"
-  },
-  "@zune/globaltype/_zune_c.types": {
+  "@zune/globaltype/FileMemoryMapOptions": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "int32": "@zune/globaltype/_zune_c.types.int32",
-      "uint32": "@zune/globaltype/_zune_c.types.uint32",
-      "int64": "@zune/globaltype/_zune_c.types.int64",
-      "pointer": "@zune/globaltype/_zune_c.types.pointer",
-      "uint8": "@zune/globaltype/_zune_c.types.uint8",
-      "float": "@zune/globaltype/_zune_c.types.float",
-      "double": "@zune/globaltype/_zune_c.types.double",
-      "vector2_32": "@zune/globaltype/_zune_c.types.vector2_32",
-      "vector3_32": "@zune/globaltype/_zune_c.types.vector3_32",
-      "uint64": "@zune/globaltype/_zune_c.types.uint64",
-      "void": "@zune/globaltype/_zune_c.types.void",
-      "int16": "@zune/globaltype/_zune_c.types.int16",
-      "int8": "@zune/globaltype/_zune_c.types.int8",
-      "uint16": "@zune/globaltype/_zune_c.types.uint16"
+      "offset": "@zune/globaltype/FileMemoryMapOptions.offset",
+      "read": "@zune/globaltype/FileMemoryMapOptions.read",
+      "write": "@zune/globaltype/FileMemoryMapOptions.write",
+      "len": "@zune/globaltype/FileMemoryMapOptions.len",
+      "populate": "@zune/globaltype/FileMemoryMapOptions.populate"
     }
-  },
-  "@zune/globaltype/_zune_c.null": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_c.null/return/0"
-    ],
-    "params": []
-  },
-  "@zune/globaltype/_zune_c.ptr": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `src`: The pointer to reference.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.ptr/return/0"
-    ],
-    "params": [
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_c.ptr/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.ptr/param/0": {
-    "code_sample": "",
-    "documentation": "The pointer to reference."
-  },
-  "@zune/globaltype/_zune_c.ptrFromAddress": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `src`: The address of the pointer.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.ptrFromAddress/return/0"
-    ],
-    "params": [
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_c.ptrFromAddress/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.ptrFromAddress/param/0": {
-    "code_sample": "",
-    "documentation": "The address of the pointer."
-  },
-  "@zune/globaltype/_zune_c.getLuaState": {
-    "code_sample": "",
-    "documentation": "Returns the lua state.\n\n**Parameters**\n- `mainthread`: Whether to get the main thread or the current thread.\n  - default: `false`\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.getLuaState/return/0"
-    ],
-    "params": [
-      {
-        "name": "mainthread",
-        "documentation": "@zune/globaltype/_zune_c.getLuaState/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.getLuaState/param/0": {
-    "code_sample": "",
-    "documentation": "Whether to get the main thread or the current thread."
-  },
-  "@zune/globaltype/_zune_c.alloc": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `size`: The size to allocate.\n- `alignment`: The alignment to allocate.\n  - default: `1`\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.alloc/return/0"
-    ],
-    "params": [
-      {
-        "name": "size",
-        "documentation": "@zune/globaltype/_zune_c.alloc/param/0"
-      },
-      {
-        "name": "alignment",
-        "documentation": "@zune/globaltype/_zune_c.alloc/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.alloc/param/0": {
-    "code_sample": "",
-    "documentation": "The size to allocate."
-  },
-  "@zune/globaltype/_zune_c.alloc/param/1": {
-    "code_sample": "",
-    "documentation": "The alignment to allocate."
-  },
-  "@zune/globaltype/_zune_c.create": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `type`: The data type to allocate.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.create/return/0"
-    ],
-    "params": [
-      {
-        "name": "type",
-        "documentation": "@zune/globaltype/_zune_c.create/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.create/param/0": {
-    "code_sample": "",
-    "documentation": "The data type to allocate."
-  },
-  "@zune/globaltype/_zune_c.free": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `src`: The pointer to free. If the pointer is static, it must have a known size.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_c.free/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.free/param/0": {
-    "code_sample": "",
-    "documentation": "The pointer to free. If the pointer is static, it must have a known size."
-  },
-  "@zune/globaltype/_zune_c.dupe": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `src`: The pointer to duplicate. If the source is a static pointer, it must have a known size.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.dupe/return/0"
-    ],
-    "params": [
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_c.dupe/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.dupe/param/0": {
-    "code_sample": "",
-    "documentation": "The pointer to duplicate. If the source is a static pointer, it must have a known size."
-  },
-  "@zune/globaltype/_zune_c.tagName": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `tag`: The tag id to get the name of.\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.tagName/return/0"
-    ],
-    "params": [
-      {
-        "name": "tag",
-        "documentation": "@zune/globaltype/_zune_c.tagName/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.tagName/param/0": {
-    "code_sample": "",
-    "documentation": "The tag id to get the name of."
-  },
-  "@zune/globaltype/_zune_c.struct": {
-    "code_sample": "",
-    "documentation": "Creates a structure data type.\n- The order of the fields is the number index of the field table.\n  - There cannot be multiple fields in the same field table.\n  - Multiple fields with the same field name is not allowed.\n```lua\nc.struct {\n    { age = c.types.uint8 },\n    { height = c.types.float },\n}\n```\n\n\n**Parameters**\n- `fields`: The fields of the structure.\n- `alignment`: The alignment of the structure.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.struct/return/0"
-    ],
-    "params": [
-      {
-        "name": "fields",
-        "documentation": "@zune/globaltype/_zune_c.struct/param/0"
-      },
-      {
-        "name": "alignment",
-        "documentation": "@zune/globaltype/_zune_c.struct/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.struct/param/0": {
-    "code_sample": "",
-    "documentation": "The fields of the structure."
-  },
-  "@zune/globaltype/_zune_c.struct/param/1": {
-    "code_sample": "",
-    "documentation": "The alignment of the structure."
-  },
-  "@zune/globaltype/_zune_c.fn": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `srcPtr`: The pointer to the function.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.fn/return/0"
-    ],
-    "params": [
-      {
-        "name": "returns",
-        "documentation": "@zune/globaltype/_zune_c.fn/param/0"
-      },
-      {
-        "name": "args",
-        "documentation": "@zune/globaltype/_zune_c.fn/param/1"
-      },
-      {
-        "name": "srcPtr",
-        "documentation": "@zune/globaltype/_zune_c.fn/param/2"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.fn/param/2": {
-    "code_sample": "",
-    "documentation": "The pointer to the function."
-  },
-  "@zune/globaltype/_zune_c.closure": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `handler`: The lua function to call.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.closure/return/0"
-    ],
-    "params": [
-      {
-        "name": "returns",
-        "documentation": "@zune/globaltype/_zune_c.closure/param/0"
-      },
-      {
-        "name": "args",
-        "documentation": "@zune/globaltype/_zune_c.closure/param/1"
-      },
-      {
-        "name": "handler",
-        "documentation": "@zune/globaltype/_zune_c.closure/param/2"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.closure/param/2": {
-    "code_sample": "",
-    "documentation": "The lua function to call.",
-    "returns": [
-      "@zune/globaltype/_zune_c.closure/param/2/return/0"
-    ],
-    "params": [
-      {
-        "name": "...",
-        "documentation": "@zune/globaltype/_zune_c.closure/param/2/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.dlopen": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `path`: The path to the library.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_c.dlopen/return/0"
-    ],
-    "params": [
-      {
-        "name": "path",
-        "documentation": "@zune/globaltype/_zune_c.dlopen/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_c.dlopen/param/0": {
-    "code_sample": "",
-    "documentation": "The path to the library."
-  },
-  "@zune/globaltype/ThreadLoadOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "native_code_gen": "@zune/globaltype/ThreadLoadOptions.native_code_gen",
-      "chunk_name": "@zune/globaltype/ThreadLoadOptions.chunk_name"
-    }
-  },
-  "@zune/globaltype/CopyFileOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "permissions": "@zune/globaltype/CopyFileOptions.permissions",
-      "make_path": "@zune/globaltype/CopyFileOptions.make_path",
-      "replace": "@zune/globaltype/CopyFileOptions.replace"
-    }
-  },
-  "@zune/globaltype/_zune_serde_base64": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "encode": "@zune/globaltype/_zune_serde_base64.encode",
-      "calcSize": "@zune/globaltype/_zune_serde_base64.calcSize",
-      "decode": "@zune/globaltype/_zune_serde_base64.decode"
-    }
-  },
-  "@zune/globaltype/_zune_serde_base64.calcSize": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_base64.calcSize/return/0"
-    ],
-    "params": [
-      {
-        "name": "len",
-        "documentation": "@zune/globaltype/_zune_serde_base64.calcSize/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_base64.encode": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_base64.encode/return/0"
-    ],
-    "params": [
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/0"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/1"
-      },
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/2"
-      },
-      {
-        "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/3"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/4"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_serde_base64.decode": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_serde_base64.decode/return/0"
-    ],
-    "params": [
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/0"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/1"
-      },
-      {
-        "name": "src",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/2"
-      },
-      {
-        "name": "srcOffset",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/3"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/4"
-      }
-    ]
   },
   "@zune/globaltype/_zune_ascii": {
     "code_sample": "",
@@ -12340,194 +12206,6 @@
       }
     ]
   },
-  "@zune/globaltype/_zune_process": {
-    "code_sample": "",
-    "documentation": "A library that interacts with the system process.",
-    "keys": {
-      "exit": "@zune/globaltype/_zune_process.exit",
-      "getExePath": "@zune/globaltype/_zune_process.getExePath",
-      "create": "@zune/globaltype/_zune_process.create",
-      "run": "@zune/globaltype/_zune_process.run",
-      "onSignal": "@zune/globaltype/_zune_process.onSignal",
-      "args": "@zune/globaltype/_zune_process.args",
-      "openExeFile": "@zune/globaltype/_zune_process.openExeFile",
-      "loadEnv": "@zune/globaltype/_zune_process.loadEnv",
-      "pid": "@zune/globaltype/_zune_process.pid",
-      "env": "@zune/globaltype/_zune_process.env"
-    },
-    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/process"
-  },
-  "@zune/globaltype/_zune_process.getExePath": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_process.getExePath/return/0"
-    ],
-    "params": []
-  },
-  "@zune/globaltype/_zune_process.openExeFile": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/_zune_process.openExeFile/return/0"
-    ],
-    "params": [
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_process.openExeFile/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_process.args": {
-    "code_sample": "",
-    "documentation": "The arguments passed to the process."
-  },
-  "@zune/globaltype/_zune_process.env": {
-    "code_sample": "",
-    "documentation": "The process enviroment table.\n\n(Loaded from top to bottom)\n- Includes `.env` file in the current working directory.\n- Includes `.env.production` file in the current working directory. When `LUAU_ENV` is set to `PRODUCTION`.\n- Includes `.env.development` file in the current working directory. When `LUAU_ENV` is set to `DEVELOPMENT`.\n- Includes `.env.test` file in the current working directory. When `LUAU_ENV` is set to `TEST`.\n- Includes `.env.local` file in the current working directory.",
-    "keys": []
-  },
-  "@zune/globaltype/_zune_process.loadEnv": {
-    "code_sample": "",
-    "documentation": "Same behavior as `process.env`, does not update `process.env`.\n\n**Throws**\n- IO Error\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_process.loadEnv/return/0"
-    ],
-    "params": []
-  },
-  "@zune/globaltype/_zune_process.loadEnv/return/0": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": []
-  },
-  "@zune/globaltype/_zune_process.pid": {
-    "code_sample": "",
-    "documentation": "Get the current process ID.",
-    "returns": [
-      "@zune/globaltype/_zune_process.pid/return/0"
-    ],
-    "params": []
-  },
-  "@zune/globaltype/_zune_process.create": {
-    "code_sample": "",
-    "documentation": "Creates a new process.\n\n**Parameters**\n- `exec`: The executable to run.\n- `args`: The arguments to pass to the executable.\n- `opts`: The options for the process.\n\n\n**Throws**\n- Process Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_process.create/return/0"
-    ],
-    "params": [
-      {
-        "name": "exec",
-        "documentation": "@zune/globaltype/_zune_process.create/param/0"
-      },
-      {
-        "name": "args",
-        "documentation": "@zune/globaltype/_zune_process.create/param/1"
-      },
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_process.create/param/2"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_process.create/param/0": {
-    "code_sample": "",
-    "documentation": "The executable to run."
-  },
-  "@zune/globaltype/_zune_process.create/param/1": {
-    "code_sample": "",
-    "documentation": "The arguments to pass to the executable."
-  },
-  "@zune/globaltype/_zune_process.create/param/2": {
-    "code_sample": "",
-    "documentation": "The options for the process."
-  },
-  "@zune/globaltype/_zune_process.run": {
-    "code_sample": "",
-    "documentation": "Runs a new process, and yields for the result.\n\n**Parameters**\n- `exec`: The executable to run.\n- `args`: The arguments to pass to the executable.\n- `opts`: The options for the process.\n\n\n**Throws**\n- Process Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_process.run/return/0"
-    ],
-    "params": [
-      {
-        "name": "exec",
-        "documentation": "@zune/globaltype/_zune_process.run/param/0"
-      },
-      {
-        "name": "args",
-        "documentation": "@zune/globaltype/_zune_process.run/param/1"
-      },
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_process.run/param/2"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_process.run/param/0": {
-    "code_sample": "",
-    "documentation": "The executable to run."
-  },
-  "@zune/globaltype/_zune_process.run/param/1": {
-    "code_sample": "",
-    "documentation": "The arguments to pass to the executable."
-  },
-  "@zune/globaltype/_zune_process.run/param/2": {
-    "code_sample": "",
-    "documentation": "The options for the process."
-  },
-  "@zune/globaltype/_zune_process.exit": {
-    "code_sample": "",
-    "documentation": "Exits the process with the given code.\n\n**Parameters**\n- `code`: The exit code.\n",
-    "returns": [
-      "@zune/globaltype/_zune_process.exit/return/0"
-    ],
-    "params": [
-      {
-        "name": "code",
-        "documentation": "@zune/globaltype/_zune_process.exit/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_process.exit/param/0": {
-    "code_sample": "",
-    "documentation": "The exit code."
-  },
-  "@zune/globaltype/_zune_process.onSignal": {
-    "code_sample": "",
-    "documentation": "Registers a signal handler.\n\nSupported signals:\n- `INT` - Interrupt signal (SIGINT).\n- `TERM` - Termination signal (SIGTERM).\n\n**Parameters**\n- `signal`: The signal to handle.\n- `callback`: The callback to call when the signal is received.\n\n\n**Throws**\n- Process Error\n- Thread Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "signal",
-        "documentation": "@zune/globaltype/_zune_process.onSignal/param/0"
-      },
-      {
-        "name": "callback",
-        "documentation": "@zune/globaltype/_zune_process.onSignal/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_process.onSignal/param/0": {
-    "code_sample": "",
-    "documentation": "The signal to handle."
-  },
-  "@zune/globaltype/_zune_process.onSignal/param/1": {
-    "code_sample": "",
-    "documentation": "The callback to call when the signal is received.",
-    "returns": [],
-    "params": []
-  },
-  "@zune/globaltype/CreateFileOptions": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "resolve_beneath": "@zune/globaltype/CreateFileOptions.resolve_beneath",
-      "read": "@zune/globaltype/CreateFileOptions.read",
-      "truncate": "@zune/globaltype/CreateFileOptions.truncate",
-      "permissions": "@zune/globaltype/CreateFileOptions.permissions",
-      "nonblocking": "@zune/globaltype/CreateFileOptions.nonblocking",
-      "exclusive": "@zune/globaltype/CreateFileOptions.exclusive"
-    }
-  },
   "@zune/globaltype/_zune_crypto_mldsa": {
     "code_sample": "",
     "documentation": "",
@@ -12740,6 +12418,321 @@
         "documentation": "@zune/globaltype/_zune_crypto_mldsa.MlDsa87.verify/param/3"
       }
     ]
+  },
+  "@zune/globaltype/CreateTempDirOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "iterate": "@zune/globaltype/CreateTempDirOptions.iterate",
+      "cleanup": "@zune/globaltype/CreateTempDirOptions.cleanup"
+    }
+  },
+  "@zune/globaltype/_zune_process_env": {
+    "code_sample": "",
+    "documentation": "The process enviroment table.\n\n(Loaded from top to bottom)\n- Includes `.env` file in the current working directory.\n- Includes `.env.production` file in the current working directory. When `LUAU_ENV` is set to `PRODUCTION`.\n- Includes `.env.development` file in the current working directory. When `LUAU_ENV` is set to `DEVELOPMENT`.\n- Includes `.env.test` file in the current working directory. When `LUAU_ENV` is set to `TEST`.\n- Includes `.env.local` file in the current working directory.",
+    "keys": []
+  },
+  "@zune/globaltype/CopyFileOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "permissions": "@zune/globaltype/CopyFileOptions.permissions",
+      "make_path": "@zune/globaltype/CopyFileOptions.make_path",
+      "replace": "@zune/globaltype/CopyFileOptions.replace"
+    }
+  },
+  "@zune/globaltype/_zune_serde_base64": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "encode": "@zune/globaltype/_zune_serde_base64.encode",
+      "calcSize": "@zune/globaltype/_zune_serde_base64.calcSize",
+      "decode": "@zune/globaltype/_zune_serde_base64.decode"
+    }
+  },
+  "@zune/globaltype/_zune_serde_base64.calcSize": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_base64.calcSize/return/0"
+    ],
+    "params": [
+      {
+        "name": "len",
+        "documentation": "@zune/globaltype/_zune_serde_base64.calcSize/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_base64.encode": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_base64.encode/return/0"
+    ],
+    "params": [
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/0"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_base64.encode/param/4"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_serde_base64.decode": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_serde_base64.decode/return/0"
+    ],
+    "params": [
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/0"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/_zune_serde_base64.decode/param/4"
+      }
+    ]
+  },
+  "@zune/globaltype/ThreadLoadOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "native_code_gen": "@zune/globaltype/ThreadLoadOptions.native_code_gen",
+      "chunk_name": "@zune/globaltype/ThreadLoadOptions.chunk_name"
+    }
+  },
+  "@zune/globaltype/RegexMatch": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "index": "@zune/globaltype/RegexMatch.index",
+      "string": "@zune/globaltype/RegexMatch.string"
+    }
+  },
+  "@zune/globaltype/_zune_process": {
+    "code_sample": "",
+    "documentation": "A library that interacts with the system process.",
+    "keys": {
+      "exit": "@zune/globaltype/_zune_process.exit",
+      "getExePath": "@zune/globaltype/_zune_process.getExePath",
+      "create": "@zune/globaltype/_zune_process.create",
+      "pid": "@zune/globaltype/_zune_process.pid",
+      "run": "@zune/globaltype/_zune_process.run",
+      "onSignal": "@zune/globaltype/_zune_process.onSignal",
+      "args": "@zune/globaltype/_zune_process.args",
+      "openExeFile": "@zune/globaltype/_zune_process.openExeFile",
+      "loadEnv": "@zune/globaltype/_zune_process.loadEnv",
+      "memoryUsage": "@zune/globaltype/_zune_process.memoryUsage",
+      "env": "@zune/globaltype/_zune_process.env"
+    },
+    "learn_more_link": "https://zune.sh/docs/v0.6.x/api/process"
+  },
+  "@zune/globaltype/_zune_process.getExePath": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_process.getExePath/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_process.openExeFile": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_process.openExeFile/return/0"
+    ],
+    "params": [
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_process.openExeFile/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_process.args": {
+    "code_sample": "",
+    "documentation": "The arguments passed to the process."
+  },
+  "@zune/globaltype/_zune_process.env": {
+    "code_sample": "",
+    "documentation": "The process enviroment table.\n\n(Loaded from top to bottom)\n- Includes `.env` file in the current working directory.\n- Includes `.env.production` file in the current working directory. When `LUAU_ENV` is set to `PRODUCTION`.\n- Includes `.env.development` file in the current working directory. When `LUAU_ENV` is set to `DEVELOPMENT`.\n- Includes `.env.test` file in the current working directory. When `LUAU_ENV` is set to `TEST`.\n- Includes `.env.local` file in the current working directory.",
+    "keys": []
+  },
+  "@zune/globaltype/_zune_process.loadEnv": {
+    "code_sample": "",
+    "documentation": "Same behavior as `process.env`, does not update `process.env`.\n\n**Throws**\n- IO Error\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_process.loadEnv/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_process.loadEnv/return/0": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": []
+  },
+  "@zune/globaltype/_zune_process.pid": {
+    "code_sample": "",
+    "documentation": "Get the current process ID.",
+    "returns": [
+      "@zune/globaltype/_zune_process.pid/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_process.memoryUsage": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/_zune_process.memoryUsage/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_process.create": {
+    "code_sample": "",
+    "documentation": "Creates a new process.\n\n**Parameters**\n- `exec`: The executable to run.\n- `args`: The arguments to pass to the executable.\n- `opts`: The options for the process.\n\n\n**Throws**\n- Process Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_process.create/return/0"
+    ],
+    "params": [
+      {
+        "name": "exec",
+        "documentation": "@zune/globaltype/_zune_process.create/param/0"
+      },
+      {
+        "name": "args",
+        "documentation": "@zune/globaltype/_zune_process.create/param/1"
+      },
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_process.create/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_process.create/param/0": {
+    "code_sample": "",
+    "documentation": "The executable to run."
+  },
+  "@zune/globaltype/_zune_process.create/param/1": {
+    "code_sample": "",
+    "documentation": "The arguments to pass to the executable."
+  },
+  "@zune/globaltype/_zune_process.create/param/2": {
+    "code_sample": "",
+    "documentation": "The options for the process."
+  },
+  "@zune/globaltype/_zune_process.run": {
+    "code_sample": "",
+    "documentation": "Runs a new process, and yields for the result.\n\n**Parameters**\n- `exec`: The executable to run.\n- `args`: The arguments to pass to the executable.\n- `opts`: The options for the process.\n\n\n**Throws**\n- Process Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_process.run/return/0"
+    ],
+    "params": [
+      {
+        "name": "exec",
+        "documentation": "@zune/globaltype/_zune_process.run/param/0"
+      },
+      {
+        "name": "args",
+        "documentation": "@zune/globaltype/_zune_process.run/param/1"
+      },
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_process.run/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_process.run/param/0": {
+    "code_sample": "",
+    "documentation": "The executable to run."
+  },
+  "@zune/globaltype/_zune_process.run/param/1": {
+    "code_sample": "",
+    "documentation": "The arguments to pass to the executable."
+  },
+  "@zune/globaltype/_zune_process.run/param/2": {
+    "code_sample": "",
+    "documentation": "The options for the process."
+  },
+  "@zune/globaltype/_zune_process.exit": {
+    "code_sample": "",
+    "documentation": "Exits the process with the given code.\n\n**Parameters**\n- `code`: The exit code.\n",
+    "returns": [
+      "@zune/globaltype/_zune_process.exit/return/0"
+    ],
+    "params": [
+      {
+        "name": "code",
+        "documentation": "@zune/globaltype/_zune_process.exit/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_process.exit/param/0": {
+    "code_sample": "",
+    "documentation": "The exit code."
+  },
+  "@zune/globaltype/_zune_process.onSignal": {
+    "code_sample": "",
+    "documentation": "Registers a signal handler.\n\nSupported signals:\n- `INT` - Interrupt signal (SIGINT).\n- `TERM` - Termination signal (SIGTERM).\n\n**Parameters**\n- `signal`: The signal to handle.\n- `callback`: The callback to call when the signal is received.\n\n\n**Throws**\n- Process Error\n- Thread Error\n",
+    "returns": [],
+    "params": [
+      {
+        "name": "signal",
+        "documentation": "@zune/globaltype/_zune_process.onSignal/param/0"
+      },
+      {
+        "name": "callback",
+        "documentation": "@zune/globaltype/_zune_process.onSignal/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_process.onSignal/param/0": {
+    "code_sample": "",
+    "documentation": "The signal to handle."
+  },
+  "@zune/globaltype/_zune_process.onSignal/param/1": {
+    "code_sample": "",
+    "documentation": "The callback to call when the signal is received.",
+    "returns": [],
+    "params": []
+  },
+  "@zune/globaltype/CreateFileOptions": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "resolve_beneath": "@zune/globaltype/CreateFileOptions.resolve_beneath",
+      "read": "@zune/globaltype/CreateFileOptions.read",
+      "truncate": "@zune/globaltype/CreateFileOptions.truncate",
+      "permissions": "@zune/globaltype/CreateFileOptions.permissions",
+      "nonblocking": "@zune/globaltype/CreateFileOptions.nonblocking",
+      "exclusive": "@zune/globaltype/CreateFileOptions.exclusive"
+    }
   },
   "@zune/globaltype/TestingResults": {
     "code_sample": "",
@@ -13046,13 +13039,145 @@
       }
     ]
   },
-  "@zune/globaltype/CryptoKemEncapsulated": {
+  "@zune/globaltype/_zune_crypto_tls": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "ciphertext": "@zune/globaltype/CryptoKemEncapsulated.ciphertext",
-      "shared_secret": "@zune/globaltype/CryptoKemEncapsulated.shared_secret"
+      "bundleFromFile": "@zune/globaltype/_zune_crypto_tls.bundleFromFile",
+      "createServer": "@zune/globaltype/_zune_crypto_tls.createServer",
+      "createClient": "@zune/globaltype/_zune_crypto_tls.createClient",
+      "bundleFromMemory": "@zune/globaltype/_zune_crypto_tls.bundleFromMemory",
+      "keyPairFromFile": "@zune/globaltype/_zune_crypto_tls.keyPairFromFile",
+      "keyPairFromMemory": "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory",
+      "bundleFromSystem": "@zune/globaltype/_zune_crypto_tls.bundleFromSystem",
+      "MAX_RECORD_SIZE": "@zune/globaltype/_zune_crypto_tls.MAX_RECORD_SIZE"
     }
+  },
+  "@zune/globaltype/_zune_crypto_tls.bundleFromSystem": {
+    "code_sample": "",
+    "documentation": "\n\n**Throws**\n- IO Error\n- Tls Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.bundleFromSystem/return/0"
+    ],
+    "params": []
+  },
+  "@zune/globaltype/_zune_crypto_tls.bundleFromFile": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `file`: The file to load the bundle from.\n\n\n**Throws**\n- IO Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.bundleFromFile/return/0"
+    ],
+    "params": [
+      {
+        "name": "file",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.bundleFromFile/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_tls.bundleFromFile/param/0": {
+    "code_sample": "",
+    "documentation": "The file to load the bundle from."
+  },
+  "@zune/globaltype/_zune_crypto_tls.bundleFromMemory": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `pem`: The PEM encoded certificate bundle.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.bundleFromMemory/return/0"
+    ],
+    "params": [
+      {
+        "name": "pem",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.bundleFromMemory/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_tls.bundleFromMemory/param/0": {
+    "code_sample": "",
+    "documentation": "The PEM encoded certificate bundle."
+  },
+  "@zune/globaltype/_zune_crypto_tls.keyPairFromFile": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `certFile`: The certificate file.\n- `keyFile`: The key file.\n\n\n**Throws**\n- IO Error\n- Tls Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/return/0"
+    ],
+    "params": [
+      {
+        "name": "certFile",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/0"
+      },
+      {
+        "name": "keyFile",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/0": {
+    "code_sample": "",
+    "documentation": "The certificate file."
+  },
+  "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/1": {
+    "code_sample": "",
+    "documentation": "The key file."
+  },
+  "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `certPem`: The PEM encoded certificate.\n- `keyPem`: The PEM encoded key.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/return/0"
+    ],
+    "params": [
+      {
+        "name": "certPem",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/0"
+      },
+      {
+        "name": "keyPem",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/0": {
+    "code_sample": "",
+    "documentation": "The PEM encoded certificate."
+  },
+  "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/1": {
+    "code_sample": "",
+    "documentation": "The PEM encoded key."
+  },
+  "@zune/globaltype/_zune_crypto_tls.createClient": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `opts`: The options for the client.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.createClient/return/0"
+    ],
+    "params": [
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.createClient/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_tls.createClient/param/0": {
+    "code_sample": "",
+    "documentation": "The options for the client."
+  },
+  "@zune/globaltype/_zune_crypto_tls.createServer": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `opts`: The options for the server.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_tls.createServer/return/0"
+    ],
+    "params": [
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_crypto_tls.createServer/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_tls.createServer/param/0": {
+    "code_sample": "",
+    "documentation": "The options for the server."
   },
   "@zune/globaltype/DescriptorStat": {
     "code_sample": "",
@@ -13076,14 +13201,63 @@
       "follow_symlinks": "@zune/globaltype/FileResolveOptions.follow_symlinks"
     }
   },
-  "@zune/globaltype/GPIOChip": {
+  "@zune/globaltype/_zune_crypto_password": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "lines": "@zune/globaltype/GPIOChip.lines",
-      "name": "@zune/globaltype/GPIOChip.name",
-      "label": "@zune/globaltype/GPIOChip.label"
+      "hash": "@zune/globaltype/_zune_crypto_password.hash",
+      "verify": "@zune/globaltype/_zune_crypto_password.verify"
     }
+  },
+  "@zune/globaltype/_zune_crypto_password.hash": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `password`: The password to hash.\n- `opts`: The options for the password hashing.\n\n\n**Throws**\n- Crypto Error\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_password.hash/return/0"
+    ],
+    "params": [
+      {
+        "name": "password",
+        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/0"
+      },
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/_zune_crypto_password.hash/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_password.hash/param/0": {
+    "code_sample": "",
+    "documentation": "The password to hash."
+  },
+  "@zune/globaltype/_zune_crypto_password.hash/param/1": {
+    "code_sample": "",
+    "documentation": "The options for the password hashing."
+  },
+  "@zune/globaltype/_zune_crypto_password.verify": {
+    "code_sample": "",
+    "documentation": "\n\n**Parameters**\n- `password`: The password to verify.\n- `hash`: The hash to verify against.\n\n\n**Throws**\n- Crypto Error\n",
+    "returns": [
+      "@zune/globaltype/_zune_crypto_password.verify/return/0"
+    ],
+    "params": [
+      {
+        "name": "password",
+        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/0"
+      },
+      {
+        "name": "hash",
+        "documentation": "@zune/globaltype/_zune_crypto_password.verify/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/_zune_crypto_password.verify/param/0": {
+    "code_sample": "",
+    "documentation": "The password to verify."
+  },
+  "@zune/globaltype/_zune_crypto_password.verify/param/1": {
+    "code_sample": "",
+    "documentation": "The hash to verify against."
   },
   "@zune/globaltype/_zune_serde_luau": {
     "code_sample": "",
@@ -13319,6 +13493,7 @@
     "code_sample": "",
     "documentation": "",
     "keys": {
+      "alpn": "@zune/globaltype/CreateTlsServerOptions.alpn",
       "auth": "@zune/globaltype/CreateTlsServerOptions.auth"
     }
   },
@@ -13326,145 +13501,23 @@
     "code_sample": "",
     "documentation": "The certificate and key pair to use for the server."
   },
-  "@zune/globaltype/_zune_crypto_tls": {
+  "@zune/globaltype/CreateTlsClientOptions": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "bundleFromFile": "@zune/globaltype/_zune_crypto_tls.bundleFromFile",
-      "createServer": "@zune/globaltype/_zune_crypto_tls.createServer",
-      "createClient": "@zune/globaltype/_zune_crypto_tls.createClient",
-      "bundleFromMemory": "@zune/globaltype/_zune_crypto_tls.bundleFromMemory",
-      "keyPairFromFile": "@zune/globaltype/_zune_crypto_tls.keyPairFromFile",
-      "keyPairFromMemory": "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory",
-      "bundleFromSystem": "@zune/globaltype/_zune_crypto_tls.bundleFromSystem",
-      "MAX_RECORD_SIZE": "@zune/globaltype/_zune_crypto_tls.MAX_RECORD_SIZE"
+      "ca": "@zune/globaltype/CreateTlsClientOptions.ca",
+      "host": "@zune/globaltype/CreateTlsClientOptions.host",
+      "insecure_skip_verify": "@zune/globaltype/CreateTlsClientOptions.insecure_skip_verify",
+      "alpn": "@zune/globaltype/CreateTlsClientOptions.alpn"
     }
   },
-  "@zune/globaltype/_zune_crypto_tls.bundleFromSystem": {
+  "@zune/globaltype/CreateTlsClientOptions.host": {
     "code_sample": "",
-    "documentation": "\n\n**Throws**\n- IO Error\n- Tls Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.bundleFromSystem/return/0"
-    ],
-    "params": []
+    "documentation": "The host."
   },
-  "@zune/globaltype/_zune_crypto_tls.bundleFromFile": {
+  "@zune/globaltype/CreateTlsClientOptions.ca": {
     "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `file`: The file to load the bundle from.\n\n\n**Throws**\n- IO Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.bundleFromFile/return/0"
-    ],
-    "params": [
-      {
-        "name": "file",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.bundleFromFile/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_tls.bundleFromFile/param/0": {
-    "code_sample": "",
-    "documentation": "The file to load the bundle from."
-  },
-  "@zune/globaltype/_zune_crypto_tls.bundleFromMemory": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `pem`: The PEM encoded certificate bundle.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.bundleFromMemory/return/0"
-    ],
-    "params": [
-      {
-        "name": "pem",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.bundleFromMemory/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_tls.bundleFromMemory/param/0": {
-    "code_sample": "",
-    "documentation": "The PEM encoded certificate bundle."
-  },
-  "@zune/globaltype/_zune_crypto_tls.keyPairFromFile": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `certFile`: The certificate file.\n- `keyFile`: The key file.\n\n\n**Throws**\n- IO Error\n- Tls Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/return/0"
-    ],
-    "params": [
-      {
-        "name": "certFile",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/0"
-      },
-      {
-        "name": "keyFile",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/0": {
-    "code_sample": "",
-    "documentation": "The certificate file."
-  },
-  "@zune/globaltype/_zune_crypto_tls.keyPairFromFile/param/1": {
-    "code_sample": "",
-    "documentation": "The key file."
-  },
-  "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `certPem`: The PEM encoded certificate.\n- `keyPem`: The PEM encoded key.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/return/0"
-    ],
-    "params": [
-      {
-        "name": "certPem",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/0"
-      },
-      {
-        "name": "keyPem",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/0": {
-    "code_sample": "",
-    "documentation": "The PEM encoded certificate."
-  },
-  "@zune/globaltype/_zune_crypto_tls.keyPairFromMemory/param/1": {
-    "code_sample": "",
-    "documentation": "The PEM encoded key."
-  },
-  "@zune/globaltype/_zune_crypto_tls.createClient": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `opts`: The options for the client.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.createClient/return/0"
-    ],
-    "params": [
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.createClient/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_tls.createClient/param/0": {
-    "code_sample": "",
-    "documentation": "The options for the client."
-  },
-  "@zune/globaltype/_zune_crypto_tls.createServer": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `opts`: The options for the server.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/_zune_crypto_tls.createServer/return/0"
-    ],
-    "params": [
-      {
-        "name": "opts",
-        "documentation": "@zune/globaltype/_zune_crypto_tls.createServer/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/_zune_crypto_tls.createServer/param/0": {
-    "code_sample": "",
-    "documentation": "The options for the server."
+    "documentation": "The CA bundle to use for verification."
   },
   "@zune/globaltype/TimeDictionary": {
     "code_sample": "",
@@ -13479,22 +13532,13 @@
       "second": "@zune/globaltype/TimeDictionary.second"
     }
   },
-  "@zune/globaltype/CreateTlsClientOptions": {
+  "@zune/globaltype/ProcessMemoryUsage": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "ca": "@zune/globaltype/CreateTlsClientOptions.ca",
-      "insecure_skip_verify": "@zune/globaltype/CreateTlsClientOptions.insecure_skip_verify",
-      "host": "@zune/globaltype/CreateTlsClientOptions.host"
+      "rss": "@zune/globaltype/ProcessMemoryUsage.rss",
+      "peak_rss": "@zune/globaltype/ProcessMemoryUsage.peak_rss"
     }
-  },
-  "@zune/globaltype/CreateTlsClientOptions.host": {
-    "code_sample": "",
-    "documentation": "The host."
-  },
-  "@zune/globaltype/CreateTlsClientOptions.ca": {
-    "code_sample": "",
-    "documentation": "The CA bundle to use for verification."
   },
   "@zune/globaltype/Socket": {
     "code_sample": "",
@@ -13504,11 +13548,13 @@
       "setReusePort": "@zune/globaltype/Socket.setReusePort",
       "close": "@zune/globaltype/Socket.close",
       "send": "@zune/globaltype/Socket.send",
+      "localAddress": "@zune/globaltype/Socket.localAddress",
       "recvFrom": "@zune/globaltype/Socket.recvFrom",
       "connectUnix": "@zune/globaltype/Socket.connectUnix",
       "getReceiveBufferSize": "@zune/globaltype/Socket.getReceiveBufferSize",
-      "recv": "@zune/globaltype/Socket.recv",
       "address": "@zune/globaltype/Socket.address",
+      "recv": "@zune/globaltype/Socket.recv",
+      "peerAddress": "@zune/globaltype/Socket.peerAddress",
       "sendVec": "@zune/globaltype/Socket.sendVec",
       "getSendBufferSize": "@zune/globaltype/Socket.getSendBufferSize",
       "accept": "@zune/globaltype/Socket.accept",
@@ -14082,6 +14128,32 @@
       }
     ]
   },
+  "@zune/globaltype/Socket.localAddress": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/Socket.localAddress/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Socket.localAddress/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/Socket.peerAddress": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/Socket.peerAddress/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Socket.peerAddress/param/0"
+      }
+    ]
+  },
   "@zune/globaltype/InflateStream": {
     "code_sample": "",
     "documentation": "",
@@ -14260,95 +14332,51 @@
     "documentation": "The fields to set in the structure.",
     "keys": []
   },
-  "@zune/globaltype/Thread": {
+  "@zune/globaltype/ProcessChild": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "receive": "@zune/globaltype/Thread.receive",
-      "join": "@zune/globaltype/Thread.join",
-      "status": "@zune/globaltype/Thread.status",
-      "send": "@zune/globaltype/Thread.send",
-      "start": "@zune/globaltype/Thread.start",
-      "tryReceive": "@zune/globaltype/Thread.tryReceive"
+      "pid": "@zune/globaltype/ProcessChild.pid",
+      "kill": "@zune/globaltype/ProcessChild.kill",
+      "stderr": "@zune/globaltype/ProcessChild.stderr",
+      "stdout": "@zune/globaltype/ProcessChild.stdout",
+      "stdin": "@zune/globaltype/ProcessChild.stdin",
+      "wait": "@zune/globaltype/ProcessChild.wait"
     }
   },
-  "@zune/globaltype/Thread.start": {
+  "@zune/globaltype/ProcessChild.wait": {
     "code_sample": "",
-    "documentation": "Starts the thread.\n\n**Throws**\n- Thread Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/Thread.start/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/Thread.join": {
-    "code_sample": "",
-    "documentation": "Waits for the thread to finish.\n\n**Throws**\n- Thread Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/Thread.join/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/Thread.status": {
-    "code_sample": "",
-    "documentation": "Returns the status of the thread.\n\n**Throws**\n- Memory Error\n",
+    "documentation": "Yields until the process exits.\n\n**Throws**\n- Process Error\n",
     "returns": [
-      "@zune/globaltype/Thread.status/return/0"
+      "@zune/globaltype/ProcessChild.wait/return/0"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Thread.status/param/0"
+        "documentation": "@zune/globaltype/ProcessChild.wait/param/0"
       }
     ]
   },
-  "@zune/globaltype/Thread.receive": {
+  "@zune/globaltype/ProcessChild.kill": {
     "code_sample": "",
-    "documentation": "Immediately receive or yields until a value is sent from the thread.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/Thread.receive/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/Thread.tryReceive": {
-    "code_sample": "",
-    "documentation": "Attempts to receive a value from the thread without yielding.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
+    "documentation": "Kills the process and yields until the process exits.\n\n**Parameters**\n- `signal`: The signal to send to the process.\n\n\n**Throws**\n- Process Error\n",
     "returns": [
-      "@zune/globaltype/Thread.tryReceive/return/0"
+      "@zune/globaltype/ProcessChild.kill/return/0"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Thread.tryReceive/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/Thread.send": {
-    "code_sample": "",
-    "documentation": "Sends a value to the thread.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/Thread.send/param/0"
+        "documentation": "@zune/globaltype/ProcessChild.kill/param/0"
       },
       {
-        "name": "...",
-        "documentation": "@zune/globaltype/Thread.send/param/1"
+        "name": "signal",
+        "documentation": "@zune/globaltype/ProcessChild.kill/param/1"
       }
     ]
   },
-  "@zune/globaltype/Thread.send/param/1": {
+  "@zune/globaltype/ProcessChild.kill/param/1": {
     "code_sample": "",
-    "documentation": "The values to send to the thread."
+    "documentation": "The signal to send to the process."
   },
   "@zune/globaltype/CVectorType": {
     "code_sample": "",
@@ -14463,6 +14491,105 @@
         "documentation": "@zune/globaltype/DateTime.formatUniversalTime/param/1"
       }
     ]
+  },
+  "@zune/globaltype/Descriptor": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "setPermissions": "@zune/globaltype/Descriptor.setPermissions",
+      "close": "@zune/globaltype/Descriptor.close",
+      "realPath": "@zune/globaltype/Descriptor.realPath",
+      "stat": "@zune/globaltype/Descriptor.stat",
+      "setOwner": "@zune/globaltype/Descriptor.setOwner"
+    }
+  },
+  "@zune/globaltype/Descriptor.setPermissions": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Descriptor.setPermissions/param/0"
+      },
+      {
+        "name": "mode",
+        "documentation": "@zune/globaltype/Descriptor.setPermissions/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/Descriptor.setOwner": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Descriptor.setOwner/param/0"
+      },
+      {
+        "name": "owner",
+        "documentation": "@zune/globaltype/Descriptor.setOwner/param/1"
+      },
+      {
+        "name": "group",
+        "documentation": "@zune/globaltype/Descriptor.setOwner/param/2"
+      }
+    ]
+  },
+  "@zune/globaltype/Descriptor.realPath": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/Descriptor.realPath/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Descriptor.realPath/param/0"
+      },
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/Descriptor.realPath/param/1"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/Descriptor.realPath/param/2"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/Descriptor.realPath/param/3"
+      }
+    ]
+  },
+  "@zune/globaltype/Descriptor.stat": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/Descriptor.stat/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Descriptor.stat/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/Descriptor.close": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/Descriptor.close/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/TlsCertKeyPair": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": []
   },
   "@zune/globaltype/CType": {
     "code_sample": "",
@@ -14684,8 +14811,26 @@
     "code_sample": "",
     "documentation": "",
     "keys": {
+      "offset": "@zune/globaltype/CArrayType.offset",
       "new": "@zune/globaltype/CArrayType.new"
     }
+  },
+  "@zune/globaltype/CArrayType.offset": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/CArrayType.offset/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/CArrayType.offset/param/0"
+      },
+      {
+        "name": "index",
+        "documentation": "@zune/globaltype/CArrayType.offset/param/1"
+      }
+    ]
   },
   "@zune/globaltype/CArrayType.new": {
     "code_sample": "",
@@ -14709,56 +14854,82 @@
     "documentation": "The values to set in the array.",
     "keys": []
   },
-  "@zune/globaltype/ProcessChild": {
+  "@zune/globaltype/CryptoHash": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "pid": "@zune/globaltype/ProcessChild.pid",
-      "kill": "@zune/globaltype/ProcessChild.kill",
-      "stderr": "@zune/globaltype/ProcessChild.stderr",
-      "stdout": "@zune/globaltype/ProcessChild.stdout",
-      "stdin": "@zune/globaltype/ProcessChild.stdin",
-      "wait": "@zune/globaltype/ProcessChild.wait"
+      "copy": "@zune/globaltype/CryptoHash.copy",
+      "update": "@zune/globaltype/CryptoHash.update",
+      "digest": "@zune/globaltype/CryptoHash.digest"
     }
   },
-  "@zune/globaltype/ProcessChild.wait": {
+  "@zune/globaltype/CryptoHash.digest": {
     "code_sample": "",
-    "documentation": "Yields until the process exits.\n\n**Throws**\n- Process Error\n",
-    "returns": [
-      "@zune/globaltype/ProcessChild.wait/return/0"
-    ],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/ProcessChild.wait/param/0"
-      }
-    ]
+    "documentation": "Returns the finalized hash value.\n\nIf the hash object was created with a key, this would close the object."
   },
-  "@zune/globaltype/ProcessChild.kill": {
+  "@zune/globaltype/CryptoHash.update": {
     "code_sample": "",
-    "documentation": "Kills the process and yields until the process exits.\n\n**Parameters**\n- `signal`: The signal to send to the process.\n\n\n**Throws**\n- Process Error\n",
-    "returns": [
-      "@zune/globaltype/ProcessChild.kill/return/0"
-    ],
+    "documentation": "\n\n**Parameters**\n- `value`: The value to update the hash with.\n\n\n**Throws**\n- Crypto Error\n",
+    "returns": [],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/ProcessChild.kill/param/0"
+        "documentation": "@zune/globaltype/CryptoHash.update/param/0"
       },
       {
-        "name": "signal",
-        "documentation": "@zune/globaltype/ProcessChild.kill/param/1"
+        "name": "value",
+        "documentation": "@zune/globaltype/CryptoHash.update/param/1"
       }
     ]
   },
-  "@zune/globaltype/ProcessChild.kill/param/1": {
+  "@zune/globaltype/CryptoHash.update/param/1": {
     "code_sample": "",
-    "documentation": "The signal to send to the process."
+    "documentation": "The value to update the hash with."
   },
-  "@zune/globaltype/TlsCertKeyPair": {
+  "@zune/globaltype/CryptoHash.copy": {
+    "code_sample": "",
+    "documentation": "Copies the current hash state.\n\nIf the hash object was created with a key, the object must still be opened.\n\n**Throws**\n- Crypto Error\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/CryptoHash.copy/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/CryptoHash.copy/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/DirIterator": {
     "code_sample": "",
     "documentation": "",
-    "keys": []
+    "keys": {
+      "close": "@zune/globaltype/DirIterator.close",
+      "next": "@zune/globaltype/DirIterator.next"
+    }
+  },
+  "@zune/globaltype/DirIterator.next": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/DirIterator.next/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/DirIterator.next/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/DirIterator.close": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/DirIterator.close/param/0"
+      }
+    ]
   },
   "@zune/globaltype/Dir": {
     "code_sample": "",
@@ -14766,17 +14937,17 @@
     "keys": {
       "createDir": "@zune/globaltype/Dir.createDir",
       "hardLink": "@zune/globaltype/Dir.hardLink",
+      "iterate": "@zune/globaltype/Dir.iterate",
       "renamePreserve": "@zune/globaltype/Dir.renamePreserve",
       "createDirPath": "@zune/globaltype/Dir.createDirPath",
       "statFile": "@zune/globaltype/Dir.statFile",
       "deleteFile": "@zune/globaltype/Dir.deleteFile",
-      "deleteDir": "@zune/globaltype/Dir.deleteDir",
       "realPathFile": "@zune/globaltype/Dir.realPathFile",
       "createFile": "@zune/globaltype/Dir.createFile",
       "readLink": "@zune/globaltype/Dir.readLink",
       "setFileOwner": "@zune/globaltype/Dir.setFileOwner",
       "deleteTree": "@zune/globaltype/Dir.deleteTree",
-      "entries": "@zune/globaltype/Dir.entries",
+      "deleteDir": "@zune/globaltype/Dir.deleteDir",
       "rename": "@zune/globaltype/Dir.rename",
       "access": "@zune/globaltype/Dir.access",
       "symLink": "@zune/globaltype/Dir.symLink",
@@ -15229,61 +15400,16 @@
       }
     ]
   },
-  "@zune/globaltype/Dir.entries": {
+  "@zune/globaltype/Dir.iterate": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/Dir.entries/return/0"
+      "@zune/globaltype/Dir.iterate/return/0"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Dir.entries/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/CryptoHash": {
-    "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "copy": "@zune/globaltype/CryptoHash.copy",
-      "update": "@zune/globaltype/CryptoHash.update",
-      "digest": "@zune/globaltype/CryptoHash.digest"
-    }
-  },
-  "@zune/globaltype/CryptoHash.digest": {
-    "code_sample": "",
-    "documentation": "Returns the finalized hash value.\n\nIf the hash object was created with a key, this would close the object."
-  },
-  "@zune/globaltype/CryptoHash.update": {
-    "code_sample": "",
-    "documentation": "\n\n**Parameters**\n- `value`: The value to update the hash with.\n\n\n**Throws**\n- Crypto Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/CryptoHash.update/param/0"
-      },
-      {
-        "name": "value",
-        "documentation": "@zune/globaltype/CryptoHash.update/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/CryptoHash.update/param/1": {
-    "code_sample": "",
-    "documentation": "The value to update the hash with."
-  },
-  "@zune/globaltype/CryptoHash.copy": {
-    "code_sample": "",
-    "documentation": "Copies the current hash state.\n\nIf the hash object was created with a key, the object must still be opened.\n\n**Throws**\n- Crypto Error\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/CryptoHash.copy/return/0"
-    ],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/CryptoHash.copy/param/0"
+        "documentation": "@zune/globaltype/Dir.iterate/param/0"
       }
     ]
   },
@@ -16070,141 +16196,95 @@
     "code_sample": "",
     "documentation": "The replacement string."
   },
-  "@zune/globaltype/Descriptor": {
+  "@zune/globaltype/Thread": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "setPermissions": "@zune/globaltype/Descriptor.setPermissions",
-      "close": "@zune/globaltype/Descriptor.close",
-      "realPath": "@zune/globaltype/Descriptor.realPath",
-      "stat": "@zune/globaltype/Descriptor.stat",
-      "setOwner": "@zune/globaltype/Descriptor.setOwner"
+      "receive": "@zune/globaltype/Thread.receive",
+      "join": "@zune/globaltype/Thread.join",
+      "status": "@zune/globaltype/Thread.status",
+      "send": "@zune/globaltype/Thread.send",
+      "start": "@zune/globaltype/Thread.start",
+      "tryReceive": "@zune/globaltype/Thread.tryReceive"
     }
   },
-  "@zune/globaltype/Descriptor.setPermissions": {
+  "@zune/globaltype/Thread.start": {
     "code_sample": "",
-    "documentation": "",
+    "documentation": "Starts the thread.\n\n**Throws**\n- Thread Error\n",
     "returns": [],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Descriptor.setPermissions/param/0"
-      },
-      {
-        "name": "mode",
-        "documentation": "@zune/globaltype/Descriptor.setPermissions/param/1"
+        "documentation": "@zune/globaltype/Thread.start/param/0"
       }
     ]
   },
-  "@zune/globaltype/Descriptor.setOwner": {
+  "@zune/globaltype/Thread.join": {
     "code_sample": "",
-    "documentation": "",
+    "documentation": "Waits for the thread to finish.\n\n**Throws**\n- Thread Error\n",
     "returns": [],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Descriptor.setOwner/param/0"
-      },
-      {
-        "name": "owner",
-        "documentation": "@zune/globaltype/Descriptor.setOwner/param/1"
-      },
-      {
-        "name": "group",
-        "documentation": "@zune/globaltype/Descriptor.setOwner/param/2"
+        "documentation": "@zune/globaltype/Thread.join/param/0"
       }
     ]
   },
-  "@zune/globaltype/Descriptor.realPath": {
+  "@zune/globaltype/Thread.status": {
     "code_sample": "",
-    "documentation": "",
+    "documentation": "Returns the status of the thread.\n\n**Throws**\n- Memory Error\n",
     "returns": [
-      "@zune/globaltype/Descriptor.realPath/return/0"
+      "@zune/globaltype/Thread.status/return/0"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Descriptor.realPath/param/0"
-      },
-      {
-        "name": "dest",
-        "documentation": "@zune/globaltype/Descriptor.realPath/param/1"
-      },
-      {
-        "name": "destOffset",
-        "documentation": "@zune/globaltype/Descriptor.realPath/param/2"
-      },
-      {
-        "name": "count",
-        "documentation": "@zune/globaltype/Descriptor.realPath/param/3"
+        "documentation": "@zune/globaltype/Thread.status/param/0"
       }
     ]
   },
-  "@zune/globaltype/Descriptor.stat": {
+  "@zune/globaltype/Thread.receive": {
     "code_sample": "",
-    "documentation": "",
-    "returns": [
-      "@zune/globaltype/Descriptor.stat/return/0"
-    ],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/Descriptor.stat/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/Descriptor.close": {
-    "code_sample": "",
-    "documentation": "",
+    "documentation": "Immediately receive or yields until a value is sent from the thread.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
     "returns": [],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/Descriptor.close/param/0"
+        "documentation": "@zune/globaltype/Thread.receive/param/0"
       }
     ]
   },
-  "@zune/globaltype/CPointerType": {
+  "@zune/globaltype/Thread.tryReceive": {
     "code_sample": "",
-    "documentation": "",
-    "keys": {
-      "newTag": "@zune/globaltype/CPointerType.newTag",
-      "tag": "@zune/globaltype/CPointerType.tag"
-    }
-  },
-  "@zune/globaltype/CPointerType.tag": {
-    "code_sample": "",
-    "documentation": "Get the tag id of the pointer type.",
+    "documentation": "Attempts to receive a value from the thread without yielding.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
     "returns": [
-      "@zune/globaltype/CPointerType.tag/return/0"
+      "@zune/globaltype/Thread.tryReceive/return/0"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/CPointerType.tag/param/0"
+        "documentation": "@zune/globaltype/Thread.tryReceive/param/0"
       }
     ]
   },
-  "@zune/globaltype/CPointerType.newTag": {
+  "@zune/globaltype/Thread.send": {
     "code_sample": "",
-    "documentation": "Creates a new pointer type with the given tag.\n\n**Parameters**\n- `tag`: The tag to set.\n\n\n**Throws**\n- Memory Error\n",
-    "returns": [
-      "@zune/globaltype/CPointerType.newTag/return/0"
-    ],
+    "documentation": "Sends a value to the thread.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
+    "returns": [],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/CPointerType.newTag/param/0"
+        "documentation": "@zune/globaltype/Thread.send/param/0"
       },
       {
-        "name": "tag",
-        "documentation": "@zune/globaltype/CPointerType.newTag/param/1"
+        "name": "...",
+        "documentation": "@zune/globaltype/Thread.send/param/1"
       }
     ]
   },
-  "@zune/globaltype/CPointerType.newTag/param/1": {
+  "@zune/globaltype/Thread.send/param/1": {
     "code_sample": "",
-    "documentation": "The tag to set."
+    "documentation": "The values to send to the thread."
   },
   "@zune/globaltype/DeflateStream": {
     "code_sample": "",
@@ -16280,6 +16360,96 @@
       }
     ]
   },
+  "@zune/globaltype/CPointerType": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "newTag": "@zune/globaltype/CPointerType.newTag",
+      "tag": "@zune/globaltype/CPointerType.tag"
+    }
+  },
+  "@zune/globaltype/CPointerType.tag": {
+    "code_sample": "",
+    "documentation": "Get the tag id of the pointer type.",
+    "returns": [
+      "@zune/globaltype/CPointerType.tag/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/CPointerType.tag/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/CPointerType.newTag": {
+    "code_sample": "",
+    "documentation": "Creates a new pointer type with the given tag.\n\n**Parameters**\n- `tag`: The tag to set.\n\n\n**Throws**\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/CPointerType.newTag/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/CPointerType.newTag/param/0"
+      },
+      {
+        "name": "tag",
+        "documentation": "@zune/globaltype/CPointerType.newTag/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/CPointerType.newTag/param/1": {
+    "code_sample": "",
+    "documentation": "The tag to set."
+  },
+  "@zune/globaltype/ThreadLane": {
+    "code_sample": "",
+    "documentation": "",
+    "keys": {
+      "receive": "@zune/globaltype/ThreadLane.receive",
+      "send": "@zune/globaltype/ThreadLane.send",
+      "tryReceive": "@zune/globaltype/ThreadLane.tryReceive"
+    }
+  },
+  "@zune/globaltype/ThreadLane.send": {
+    "code_sample": "",
+    "documentation": "Sends a message to the lane.\n\n**Throws**\n- Thread Error\n",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/ThreadLane.send/param/0"
+      },
+      {
+        "name": "...",
+        "documentation": "@zune/globaltype/ThreadLane.send/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/ThreadLane.receive": {
+    "code_sample": "",
+    "documentation": "Receives a message from the lane.\n\n**Throws**\n- Thread Error\n",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/ThreadLane.receive/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/ThreadLane.tryReceive": {
+    "code_sample": "",
+    "documentation": "Attempts to receive a message from the lane without yielding.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
+    "returns": [
+      "@zune/globaltype/ThreadLane.tryReceive/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/ThreadLane.tryReceive/param/0"
+      }
+    ]
+  },
   "@zune/globaltype/CryptoTls": {
     "code_sample": "",
     "documentation": "",
@@ -16287,8 +16457,9 @@
       "encrypt": "@zune/globaltype/CryptoTls.encrypt",
       "close": "@zune/globaltype/CryptoTls.close",
       "decrypt": "@zune/globaltype/CryptoTls.decrypt",
+      "established": "@zune/globaltype/CryptoTls.established",
       "handshake": "@zune/globaltype/CryptoTls.handshake",
-      "established": "@zune/globaltype/CryptoTls.established"
+      "alpn": "@zune/globaltype/CryptoTls.alpn"
     }
   },
   "@zune/globaltype/CryptoTls.handshake": {
@@ -16407,6 +16578,19 @@
       }
     ]
   },
+  "@zune/globaltype/CryptoTls.alpn": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/CryptoTls.alpn/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/CryptoTls.alpn/param/0"
+      }
+    ]
+  },
   "@zune/globaltype/CryptoTls.close": {
     "code_sample": "",
     "documentation": "",
@@ -16435,51 +16619,140 @@
     "documentation": "",
     "keys": []
   },
-  "@zune/globaltype/GPIOLine": {
+  "@zune/globaltype/FileMemoryMap": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "read": "@zune/globaltype/GPIOLine.read",
-      "write": "@zune/globaltype/GPIOLine.write",
-      "close": "@zune/globaltype/GPIOLine.close"
+      "offset": "@zune/globaltype/FileMemoryMap.offset",
+      "close": "@zune/globaltype/FileMemoryMap.close",
+      "writePositional": "@zune/globaltype/FileMemoryMap.writePositional",
+      "readPositional": "@zune/globaltype/FileMemoryMap.readPositional",
+      "open": "@zune/globaltype/FileMemoryMap.open",
+      "sync": "@zune/globaltype/FileMemoryMap.sync",
+      "len": "@zune/globaltype/FileMemoryMap.len",
+      "refresh": "@zune/globaltype/FileMemoryMap.refresh",
+      "setLength": "@zune/globaltype/FileMemoryMap.setLength",
+      "ptr": "@zune/globaltype/FileMemoryMap.ptr"
     }
   },
-  "@zune/globaltype/GPIOLine.read": {
+  "@zune/globaltype/FileMemoryMap.readPositional": {
     "code_sample": "",
     "documentation": "",
     "returns": [
-      "@zune/globaltype/GPIOLine.read/return/0"
+      "@zune/globaltype/FileMemoryMap.readPositional/return/0",
+      "@zune/globaltype/FileMemoryMap.readPositional/return/1"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/GPIOLine.read/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/GPIOLine.write": {
-    "code_sample": "",
-    "documentation": "",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/GPIOLine.write/param/0"
+        "documentation": "@zune/globaltype/FileMemoryMap.readPositional/param/0"
       },
       {
-        "name": "value",
-        "documentation": "@zune/globaltype/GPIOLine.write/param/1"
+        "name": "offset",
+        "documentation": "@zune/globaltype/FileMemoryMap.readPositional/param/1"
+      },
+      {
+        "name": "dest",
+        "documentation": "@zune/globaltype/FileMemoryMap.readPositional/param/2"
+      },
+      {
+        "name": "destOffset",
+        "documentation": "@zune/globaltype/FileMemoryMap.readPositional/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/FileMemoryMap.readPositional/param/4"
       }
     ]
   },
-  "@zune/globaltype/GPIOLine.close": {
+  "@zune/globaltype/FileMemoryMap.writePositional": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/FileMemoryMap.writePositional/return/0",
+      "@zune/globaltype/FileMemoryMap.writePositional/return/1"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/FileMemoryMap.writePositional/param/0"
+      },
+      {
+        "name": "offset",
+        "documentation": "@zune/globaltype/FileMemoryMap.writePositional/param/1"
+      },
+      {
+        "name": "src",
+        "documentation": "@zune/globaltype/FileMemoryMap.writePositional/param/2"
+      },
+      {
+        "name": "srcOffset",
+        "documentation": "@zune/globaltype/FileMemoryMap.writePositional/param/3"
+      },
+      {
+        "name": "count",
+        "documentation": "@zune/globaltype/FileMemoryMap.writePositional/param/4"
+      }
+    ]
+  },
+  "@zune/globaltype/FileMemoryMap.sync": {
     "code_sample": "",
     "documentation": "",
     "returns": [],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/GPIOLine.close/param/0"
+        "documentation": "@zune/globaltype/FileMemoryMap.sync/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/FileMemoryMap.refresh": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/FileMemoryMap.refresh/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/FileMemoryMap.setLength": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/FileMemoryMap.setLength/param/0"
+      },
+      {
+        "name": "len",
+        "documentation": "@zune/globaltype/FileMemoryMap.setLength/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/FileMemoryMap.ptr": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/FileMemoryMap.ptr/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/FileMemoryMap.ptr/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/FileMemoryMap.close": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/FileMemoryMap.close/param/0"
       }
     ]
   },
@@ -16491,12 +16764,13 @@
       "writePositional": "@zune/globaltype/File.writePositional",
       "readPositional": "@zune/globaltype/File.readPositional",
       "setTimestamps": "@zune/globaltype/File.setTimestamps",
+      "unlock": "@zune/globaltype/File.unlock",
       "read": "@zune/globaltype/File.read",
       "sync": "@zune/globaltype/File.sync",
       "lock": "@zune/globaltype/File.lock",
       "setSize": "@zune/globaltype/File.setSize",
       "isTty": "@zune/globaltype/File.isTty",
-      "unlock": "@zune/globaltype/File.unlock",
+      "mmap": "@zune/globaltype/File.mmap",
       "size": "@zune/globaltype/File.size"
     }
   },
@@ -16771,6 +17045,23 @@
       }
     ]
   },
+  "@zune/globaltype/File.mmap": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [
+      "@zune/globaltype/File.mmap/return/0"
+    ],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/File.mmap/param/0"
+      },
+      {
+        "name": "opts",
+        "documentation": "@zune/globaltype/File.mmap/param/1"
+      }
+    ]
+  },
   "@zune/globaltype/BufferArray": {
     "code_sample": "",
     "documentation": "",
@@ -16982,51 +17273,51 @@
       }
     ]
   },
-  "@zune/globaltype/ThreadLane": {
+  "@zune/globaltype/GPIOLine": {
     "code_sample": "",
     "documentation": "",
     "keys": {
-      "receive": "@zune/globaltype/ThreadLane.receive",
-      "send": "@zune/globaltype/ThreadLane.send",
-      "tryReceive": "@zune/globaltype/ThreadLane.tryReceive"
+      "read": "@zune/globaltype/GPIOLine.read",
+      "write": "@zune/globaltype/GPIOLine.write",
+      "close": "@zune/globaltype/GPIOLine.close"
     }
   },
-  "@zune/globaltype/ThreadLane.send": {
+  "@zune/globaltype/GPIOLine.read": {
     "code_sample": "",
-    "documentation": "Sends a message to the lane.\n\n**Throws**\n- Thread Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/ThreadLane.send/param/0"
-      },
-      {
-        "name": "...",
-        "documentation": "@zune/globaltype/ThreadLane.send/param/1"
-      }
-    ]
-  },
-  "@zune/globaltype/ThreadLane.receive": {
-    "code_sample": "",
-    "documentation": "Receives a message from the lane.\n\n**Throws**\n- Thread Error\n",
-    "returns": [],
-    "params": [
-      {
-        "name": "self",
-        "documentation": "@zune/globaltype/ThreadLane.receive/param/0"
-      }
-    ]
-  },
-  "@zune/globaltype/ThreadLane.tryReceive": {
-    "code_sample": "",
-    "documentation": "Attempts to receive a message from the lane without yielding.\n\n**Throws**\n- Thread Error\n- Memory Error\n",
+    "documentation": "",
     "returns": [
-      "@zune/globaltype/ThreadLane.tryReceive/return/0"
+      "@zune/globaltype/GPIOLine.read/return/0"
     ],
     "params": [
       {
         "name": "self",
-        "documentation": "@zune/globaltype/ThreadLane.tryReceive/param/0"
+        "documentation": "@zune/globaltype/GPIOLine.read/param/0"
+      }
+    ]
+  },
+  "@zune/globaltype/GPIOLine.write": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/GPIOLine.write/param/0"
+      },
+      {
+        "name": "value",
+        "documentation": "@zune/globaltype/GPIOLine.write/param/1"
+      }
+    ]
+  },
+  "@zune/globaltype/GPIOLine.close": {
+    "code_sample": "",
+    "documentation": "",
+    "returns": [],
+    "params": [
+      {
+        "name": "self",
+        "documentation": "@zune/globaltype/GPIOLine.close/param/0"
       }
     ]
   }
