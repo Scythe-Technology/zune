@@ -23,6 +23,8 @@ pub const Dir = @import("Dir.zig");
 pub const DirIterator = @import("DirIterator.zig");
 pub const File = @import("File.zig");
 pub const FileWatcher = @import("FileWatcher.zig");
+pub const FileMemoryMap = @import("FileMemoryMap.zig");
+
 pub const GpioLine = @import("GpioLine.zig");
 
 pub const ProcessChild = @import("ProcessChild.zig");

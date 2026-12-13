@@ -476,6 +476,88 @@ test("hardLink and access", function()
     end)
 end)
 
+test("mmap and iterate", function()
+    local name = "mmap-iter"
+    root:createDir(name)
+    writeFile(root, `{name}/data.bin`, "hello mmap world")
+    writeFile(root, `{name}/second.txt`, "two")
+
+    local dir = root:openDir(name, { iterate = true })
+    local iter = dir:iterate()
+    local seen: { [string]: string } = {}
+    while true do
+        local entry = iter:next()
+        if not entry then
+            break
+        end
+        seen[entry.name] = entry.kind
+    end
+    expect(seen["data.bin"]).toBe("file")
+    expect(seen["second.txt"]).toBe("file")
+    expect(iter:next()).toBeNil()
+
+    local iter2 = dir:iterate()
+    iter2:close()
+    expect(iter2:next()).toBeNil()
+    dir:close()
+
+    local rf = root:openFile(`{name}/data.bin`, { mode = "r" })
+    local rmap = rf:mmap()
+    expect(rmap.open).toBe(true)
+    expect(rmap.len).toBe(16)
+    expect(rmap.offset).toBe(0)
+    expect(zune.mem.eql(rmap, "hello mmap world")).toBe(true)
+
+    local out = buffer.create(16)
+    local n, err = rmap:readPositional(0, out)
+    expect(err).toBeNil()
+    expect(n).toBe(16)
+    expect(buffer.tostring(out)).toBe("hello mmap world")
+
+    expect(function()
+        rmap:writePositional(0, "nope")
+    end).toThrow("mapping not writable")
+
+    if zune.c then
+        local ptr = rmap:ptr()
+        expect(ptr:size()).toBe(16)
+        expect(zune.mem.eql(ptr, "hello mmap world")).toBe(true)
+        rmap:close()
+        expect(rmap.open).toBe(false)
+        expect(function()
+            ptr:readu8(0)
+        end).toThrow("unavailable address")
+    else
+        rmap:close()
+        expect(rmap.open).toBe(false)
+    end
+
+    expect(function()
+        zune.mem.eql(rmap, "hello")
+    end).toThrow("mapping closed")
+
+    expect(function()
+        rf:mmap({ offset = 1 })
+    end).toThrow("offset must be page-aligned")
+    rf:close()
+
+    local wf = root:openFile(`{name}/data.bin`, { mode = "rw" })
+    local wmap = wf:mmap({ read = true, write = true })
+    local wn, werr = wmap:writePositional(0, "HELLO")
+    expect(werr).toBeNil()
+    expect(wn).toBe(5)
+    zune.mem.copy(wmap, 6, "MMAP", 0, 4)
+    wmap:sync()
+    wmap:close()
+    wf:close()
+
+    expect(readFile(root, `{name}/data.bin`)).toBe("HELLO MMAP world")
+
+    root:deleteFile(`{name}/data.bin`)
+    root:deleteFile(`{name}/second.txt`)
+    root:deleteDir(name)
+end)
+
 test("move", function()
     local function move(name: string)
         root:createDir(name)

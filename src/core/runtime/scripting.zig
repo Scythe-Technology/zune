@@ -7,6 +7,7 @@ const Debug = @import("./debug.zig");
 const VM = luau.VM;
 
 const CPointer = Zune.objects.CPointer;
+const FileMemoryMap = Zune.objects.FileMemoryMap;
 
 pub const MAX_LUAU_SIZE = 1073741824; // 1 GB
 
@@ -601,10 +602,19 @@ pub fn getReadable(L: *VM.lua.State, index: i32) ![]const u8 {
         .Buffer => L.tobuffer(index).?,
         .String => L.tolstring(index).?,
         .Userdata => blk: {
-            const ptr = CPointer.value(L, index) orelse return L.Zerror("expected a buffer or userdata");
-            if (ptr.owner == .none or ptr.ptr == null)
-                return L.Zerror("unavailable address");
-            break :blk @as([*]u8, @ptrCast(@alignCast(ptr.ptr.?)))[0 .. ptr.size orelse return L.Zerror("unknown pointer size")];
+            if (CPointer.value(L, index)) |ptr| {
+                if (ptr.owner == .none or ptr.ptr == null)
+                    return L.Zerror("unavailable address");
+                break :blk @as([*]u8, @ptrCast(@alignCast(ptr.ptr.?)))[0 .. ptr.size orelse return L.Zerror("unknown pointer size")];
+            }
+            if (FileMemoryMap.to(L, index)) |mm| {
+                if (!mm.open)
+                    return L.Zerror("mapping closed");
+                if (!mm.readable)
+                    return L.Zerror("mapping not readable");
+                break :blk mm.mm.memory;
+            }
+            return L.Zerror("expected a buffer or userdata");
         },
         else => return L.Zerror("expected a buffer, string, or userdata"),
     };
@@ -614,10 +624,19 @@ pub fn getWritable(L: *VM.lua.State, index: i32) ![]u8 {
     return switch (L.typeOf(index)) {
         .Buffer => L.tobuffer(index).?,
         .Userdata => blk: {
-            const ptr = CPointer.value(L, index) orelse return L.Zerror("expected a buffer or userdata");
-            if (ptr.owner == .none or ptr.ptr == null)
-                return L.Zerror("unavailable address");
-            break :blk @as([*]u8, @ptrCast(@alignCast(ptr.ptr.?)))[0 .. ptr.size orelse return L.Zerror("unknown pointer size")];
+            if (CPointer.value(L, index)) |ptr| {
+                if (ptr.owner == .none or ptr.ptr == null)
+                    return L.Zerror("unavailable address");
+                break :blk @as([*]u8, @ptrCast(@alignCast(ptr.ptr.?)))[0 .. ptr.size orelse return L.Zerror("unknown pointer size")];
+            }
+            if (FileMemoryMap.to(L, index)) |mm| {
+                if (!mm.open)
+                    return L.Zerror("mapping closed");
+                if (!mm.writable)
+                    return L.Zerror("mapping not writable");
+                break :blk mm.mm.memory;
+            }
+            return L.Zerror("expected a buffer or userdata");
         },
         else => return L.Zerror("expected a buffer or userdata"),
     };

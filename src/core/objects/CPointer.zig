@@ -100,6 +100,31 @@ pub fn newStaticPtr(L: *VM.lua.State, static_ptr: ?*anyopaque) !*CPointer {
     return ptr;
 }
 
+pub fn invalidatePtr(L: *VM.lua.State, raw: ?*anyopaque, unlink: bool) void {
+    if (comptime PlatformSupported() == null)
+        return;
+    if (raw == null)
+        return;
+    getCacheTable(L);
+    L.pushlightuserdata(raw);
+    if (L.rawget(-2) == .Userdata) {
+        if (CPointer.value(L, -1)) |cptr| {
+            cptr.owner = .none;
+            cptr.ptr = null;
+            cptr.size = 0;
+        }
+        L.pop(1);
+        if (unlink) {
+            L.pushlightuserdata(raw);
+            L.pushnil();
+            L.rawset(-3) catch {};
+        }
+    } else {
+        L.pop(1);
+    }
+    L.pop(1);
+}
+
 pub fn retain(ptr: *CPointer, L: *VM.lua.State) !void {
     if (ptr.local_ref != null) {
         ptr.retained = true;
