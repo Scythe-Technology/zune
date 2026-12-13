@@ -127,7 +127,7 @@ local function stop()
     local proc = child
     child = nil
     if proc then
-        pcall(proc.kill, proc)
+        pcall(proc.kill, proc, nil)
     end
 end
 

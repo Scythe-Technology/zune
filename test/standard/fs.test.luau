@@ -95,7 +95,7 @@ describe("cwd", function()
     test("does not iterate", function()
         local function check()
             expect(function()
-                cwd:entries()
+                cwd:iterate()
             end).toThrow("directory not opened for iteration")
 
             expect(function()
@@ -104,7 +104,7 @@ describe("cwd", function()
 
             local plain = cwd:openDir(TEMP_DIR)
             expect(function()
-                plain:entries()
+                plain:iterate()
             end).toThrow("directory not opened for iteration")
             plain:close()
         end
@@ -326,12 +326,25 @@ describe("dir", function()
         end)
     end)
 
-    test("entries", function()
+    test("iterate", function()
+        local function collect(dir: Dir): { DirectoryEntry }
+            local list: { DirectoryEntry } = {}
+            local iter = dir:iterate()
+            while true do
+                local entry = iter:next()
+                if not entry then
+                    break
+                end
+                table.insert(list, entry)
+            end
+            return list
+        end
+
         local function list(name: string)
             local dir = root:openDir(name, {
                 iterate = true,
             })
-            local result = dir:entries()
+            local result = collect(dir)
             dir:close()
             expect(result).toBe(expect.any("table"))
             expect(result).toBe(expect.similar({ { name = "bar", kind = "directory" } }))
@@ -339,7 +352,7 @@ describe("dir", function()
             local nested = root:openDir(`{name}/bar/luau`, {
                 iterate = true,
             })
-            local empty = nested:entries()
+            local empty = collect(nested)
             nested:close()
             expect(empty).toBe(expect.any("table"))
             expect(empty).toBe(expect.similar({}))
@@ -508,7 +521,12 @@ test("copy", function()
             error("PathAlreadyExists", 0)
         end
         local dest = root:openDir(destName)
-        for _, entry in src:entries() do
+        local iter = src:iterate()
+        while true do
+            local entry = iter:next()
+            if not entry then
+                break
+            end
             src:copyFile(entry.name, dest, entry.name, {
                 replace = replace,
             })
@@ -777,7 +795,15 @@ describe("tempDir", function()
         writeAll(file, "temp")
         file:close()
 
-        local entries = temp:entries()
+        local entries: { DirectoryEntry } = {}
+        local iter = temp:iterate()
+        while true do
+            local entry = iter:next()
+            if not entry then
+                break
+            end
+            table.insert(entries, entry)
+        end
         expect(entries).toBe(expect.similar({ { name = "inside.txt", kind = "file" } }))
 
         local path = realPathOf(temp)

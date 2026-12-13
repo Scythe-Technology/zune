@@ -705,7 +705,7 @@ local function acceptLoop(
             server.waiting = false
             continue
         end
-        local accepted_ok, conn = pcall(accept, listener)
+        local accepted_ok, conn = pcall(accept, listener, nil)
         if not accepted_ok then
             if not server.stopped and conn and not session.isClosed(conn) then
                 print(`Error(Unhandled): {conn}`)

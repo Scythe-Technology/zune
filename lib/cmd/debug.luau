@@ -638,7 +638,7 @@ local function stopChild()
     local proc = child
     child = nil
     if proc then
-        local ok, stop_err = pcall(proc.kill, proc)
+        local ok, stop_err = pcall(proc.kill, proc, nil)
         if not ok then
             err:writeAll(`{ansi.paint(ansi.yellow, "debug")}: failed to stop child: {tostring(stop_err)}\n`)
         end

@@ -123,6 +123,12 @@ describe("directories", function()
         local nested = kinds(path("tree/nested"))
         expect(nested["a.txt"]).toBe("file")
 
+        local dir = zune.io.cwd():openDir(path("tree/nested"), { iterate = true })
+        local from_dir = fs.entries(dir)
+        expect(from_dir).toBe(expect.similar({ { name = "a.txt", kind = "file" } }))
+        expect(dir:stat().kind).toBe("directory")
+        dir:close()
+
         expect(function()
             fs.makeDir(path("tree/missing/child"))
         end).toThrow("FileNotFound")

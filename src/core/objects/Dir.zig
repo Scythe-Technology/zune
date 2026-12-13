@@ -1339,26 +1339,16 @@ pub fn lua_deleteTree(self: *Dir, L: *VM.lua.State) !i32 {
     return 0;
 }
 
-pub fn lua_entries(self: *Dir, L: *VM.lua.State) !i32 {
+pub fn lua_iterate(self: *Dir, L: *VM.lua.State) !i32 {
     if (!self.mode.isOpen())
         return L.Zerror("directory closed");
     if (!self.mode.iterate)
         return L.Zerror("directory not opened for iteration");
 
-    var iter = self.dir.iterate();
+    var dir: Scripting.ValueReference(*Dir) = .init(L, 1, self);
+    errdefer dir.deref(L);
 
-    try L.newtable();
-    var i: i32 = 1;
-    while (try iter.next(Zune.io())) |entry| {
-        L.pushinteger(i);
-        try L.Zpushvalue(.{
-            .name = entry.name,
-            .kind = @tagName(entry.kind),
-        });
-        try L.rawset(-3);
-        i += 1;
-    }
-
+    _ = try Zune.objects.DirIterator.create(L, dir);
     return 1;
 }
 

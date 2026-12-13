@@ -20,6 +20,7 @@ pub const CryptoTlsCertKeyPair = @import("CryptoTlsCertKeyPair.zig");
 pub const Datetime = @import("Datetime.zig");
 
 pub const Dir = @import("Dir.zig");
+pub const DirIterator = @import("DirIterator.zig");
 pub const File = @import("File.zig");
 pub const FileWatcher = @import("FileWatcher.zig");
 pub const GpioLine = @import("GpioLine.zig");
