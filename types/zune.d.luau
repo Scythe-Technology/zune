@@ -323,8 +323,8 @@ declare extern type FileMemoryMap with
     len: number
     offset: number
     open: boolean
-    readPositional: (self: File, offset: number, dest: buffer, destOffset: number?, count: number?) -> (number, string?)
-    writePositional: (self: File, offset: number, src: buffer | string, srcOffset: number?, count: number?) -> (number, string?)
+    readPositional: (self: FileMemoryMap, offset: number, dest: buffer, destOffset: number?, count: number?) -> (number, string?)
+    writePositional: (self: FileMemoryMap, offset: number, src: buffer | string, srcOffset: number?, count: number?) -> (number, string?)
     sync: (self: FileMemoryMap) -> ()
     refresh: (self: FileMemoryMap) -> ()
     setLength: (self: FileMemoryMap, len: number) -> ()
