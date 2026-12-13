@@ -85,6 +85,43 @@ pub fn lua_keyPairFromMemory(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+fn readAlpnProtocols(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !?[][]const u8 {
+    const ty = L.rawgetfield(idx, "alpn");
+    if (ty.isnoneornil()) {
+        L.pop(1);
+        return null;
+    }
+    if (ty != .Table) {
+        L.pop(1);
+        return L.Zerror("argument #1 field 'alpn' must be a table of strings");
+    }
+
+    const tbl_idx: i32 = @intCast(L.gettop());
+
+    var list: std.ArrayList([]const u8) = .empty;
+    errdefer {
+        for (list.items) |p| allocator.free(p);
+        list.deinit(allocator);
+    }
+
+    var iter: Scripting.ArrayIterator = .{ .L = L, .idx = tbl_idx };
+    while (try iter.next()) |item_ty| {
+        if (item_ty != .String)
+            return L.Zerror("alpn protocol must be a string");
+        const proto = L.tostring(-1).?;
+        if (proto.len == 0 or proto.len > 255)
+            return L.Zerror("alpn protocol length must be between 1 and 255 bytes");
+        try list.append(allocator, try allocator.dupe(u8, proto));
+    }
+
+    L.pop(1);
+    if (list.items.len == 0) {
+        list.deinit(allocator);
+        return null;
+    }
+    return try list.toOwnedSlice(allocator);
+}
+
 threadlocal var rng: std.Random.IoSource = .{ .io = undefined };
 pub fn lua_createClient(L: *VM.lua.State) !i32 {
     const options = try L.Zcheckvalue(struct {
@@ -112,17 +149,21 @@ pub fn lua_createClient(L: *VM.lua.State) !i32 {
 
     const allocator = Scheduler.fromState(L).allocator();
 
+    const alpn = try readAlpnProtocols(allocator, L, 1);
+    errdefer if (alpn) |p| CryptoTls.freeAlpnProtocols(allocator, p);
+
     const host = try allocator.dupe(u8, options.host);
     errdefer allocator.free(host);
 
     rng = .{ .io = Zune.io() };
-    _ = try CryptoTls.create(L, ref, .{
+    _ = try CryptoTls.create(L, ref, alpn, .{
         .client = .init(.{
             .rng = rng.interface(),
             .now = std.Io.Clock.now(.real, Zune.io()),
             .host = host,
             .root_ca = root_ca,
             .insecure_skip_verify = options.insecure_skip_verify,
+            .alpn_protocols = alpn orelse &.{},
             .cipher_suites = tls.config.cipher_suites.secure,
         }),
     });
@@ -139,14 +180,21 @@ pub fn lua_createServer(L: *VM.lua.State) !i32 {
     const ca_keypair = L.touserdatatagged(CryptoTlsCertKeyPair, -1, CryptoTlsCertKeyPair.OBJECT_TAG).?;
 
     var ref: Scripting.Reference = .init(L, -1);
+    L.pop(1);
     errdefer ref.deref(L);
 
+    const allocator = Scheduler.fromState(L).allocator();
+
+    const alpn = try readAlpnProtocols(allocator, L, 1);
+    errdefer if (alpn) |p| CryptoTls.freeAlpnProtocols(allocator, p);
+
     rng = .{ .io = Zune.io() };
-    _ = try CryptoTls.create(L, ref, .{
+    _ = try CryptoTls.create(L, ref, alpn, .{
         .server = .init(.{
             .rng = rng.interface(),
             .now = std.Io.Clock.now(.real, Zune.io()),
             .auth = &ca_keypair.key_pair,
+            .alpn_protocols = alpn orelse &.{},
         }),
     });
 

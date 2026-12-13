@@ -120,8 +120,17 @@ describe("hash", function()
         local client = crypto.tls.createClient({
             host = "localhost",
             insecure_skip_verify = true,
+            alpn = { "h2", "http/1.1" },
         })
         expect(client.established).toBe(false)
+        expect(client:alpn()).toBeNil()
+        expect(function()
+            crypto.tls.createClient({
+                host = "localhost",
+                insecure_skip_verify = true,
+                alpn = { "" },
+            })
+        end).toThrow("alpn protocol length must be between 1 and 255 bytes")
     end)
 
     test("post-quantum kem", function()

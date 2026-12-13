@@ -16,6 +16,8 @@ const CryptoTls = @This();
 pub const OBJECT_TAG = Zune.Tags.get("CRYPTO_TLS").?;
 
 cert_ref: Scripting.Reference,
+alpn_protocols: ?[][]const u8 = null,
+negotiated_alpn: ?[]u8 = null,
 state: union(enum) {
     dead: void,
     handshake: Handshake,
@@ -26,6 +28,12 @@ pub const Handshake = union(enum) {
     client: tls.nonblock.Client,
     server: tls.nonblock.Server,
 };
+
+pub fn freeAlpnProtocols(allocator: std.mem.Allocator, protocols: [][]const u8) void {
+    for (protocols) |proto|
+        allocator.free(proto);
+    allocator.free(protocols);
+}
 
 pub fn lua_handshake(self: *CryptoTls, L: *VM.lua.State) !i32 {
     if (self.state != .handshake)
@@ -51,10 +59,15 @@ pub fn lua_handshake(self: *CryptoTls, L: *VM.lua.State) !i32 {
                 const result = try instance.run(recv_buf, send_buf);
                 const done = instance.done();
                 if (done) {
-                    if (comptime e == .client) {
-                        const allocator = Scheduler.fromState(L).allocator();
-                        allocator.free(handshake.client.opt.host);
+                    const allocator = Scheduler.fromState(L).allocator();
+                    if (instance.alpnProtocol()) |proto|
+                        self.negotiated_alpn = try allocator.dupe(u8, proto);
+                    if (self.alpn_protocols) |protocols| {
+                        freeAlpnProtocols(allocator, protocols);
+                        self.alpn_protocols = null;
                     }
+                    if (comptime e == .client)
+                        allocator.free(handshake.client.opt.host);
                     self.state = .{
                         .established = .init(instance.cipher().?),
                     };
@@ -148,24 +161,46 @@ pub fn lua_close(self: *CryptoTls, L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub fn lua_alpn(self: *CryptoTls, L: *VM.lua.State) !i32 {
+    if (self.negotiated_alpn) |proto|
+        try L.pushlstring(proto)
+    else
+        L.pushnil();
+    return 1;
+}
+
 pub fn lua_direct_established(self: *CryptoTls, res: *VM.lobject.TValue) void {
     res.setbvalue(self.state == .established);
 }
 
 pub fn __dtor(L: *VM.lua.State, self: *CryptoTls) void {
+    const allocator = Scheduler.fromState(L).allocator();
     self.cert_ref.deref(L);
+    if (self.alpn_protocols) |protocols| {
+        freeAlpnProtocols(allocator, protocols);
+        self.alpn_protocols = null;
+    }
+    if (self.negotiated_alpn) |proto| {
+        allocator.free(proto);
+        self.negotiated_alpn = null;
+    }
     if (self.state == .handshake) {
         if (self.state.handshake == .client) {
-            const allocator = Scheduler.fromState(L).allocator();
             allocator.free(self.state.handshake.client.opt.host);
         }
     }
 }
 
-pub fn create(L: *VM.lua.State, cert_ref: Scripting.Reference, handshake: Handshake) !*CryptoTls {
+pub fn create(
+    L: *VM.lua.State,
+    cert_ref: Scripting.Reference,
+    alpn_protocols: ?[][]const u8,
+    handshake: Handshake,
+) !*CryptoTls {
     const instance = try L.newuserdatataggedwithmetatable(CryptoTls, OBJECT_TAG);
     instance.* = .{
         .cert_ref = cert_ref,
+        .alpn_protocols = alpn_protocols,
         .state = .{ .handshake = handshake },
     };
     return instance;
