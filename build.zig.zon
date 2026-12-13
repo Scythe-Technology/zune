@@ -4,8 +4,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .luau = .{
-            .url = "git+https://github.com/Scythe-Technology/zig-luau#6799000d0bbce5c8973ffc0f61b076e878492c30",
-            .hash = "luau-0.0.0+749-uDAGp7J4CwARwxyAWRILxOZfeGGhq3mU8bi_X02_w-WU",
+            .url = "git+https://github.com/Scythe-Technology/zig-luau#80cbf4f4b09fec23fc35335fa71455f7b89969f1",
+            .hash = "luau-0.0.0+750-uDAGpxB5CwDRF_8jFCF9BY4cMBp80AMqfN4NZHE2V4X9",
         },
         .zio = .{
             .url = "git+https://github.com/lalinsky/zio.git#v0.20.1",
