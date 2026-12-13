@@ -207,3 +207,99 @@ pub fn getFreeMemory() SystemMemoryError!u64 {
         else => return error.UnknownFreeSystemMemory,
     }
 }
+
+pub const ProcessMemoryUsage = struct {
+    rss: u64,
+    peak_rss: u64,
+    virtual: ?u64 = null,
+};
+
+pub fn getProcessMemoryUsage(io: std.Io) error{ UnsupportedPlatform, Unexpected }!ProcessMemoryUsage {
+    switch (comptime builtin.os.tag) {
+        .linux => {
+            const usage = posix.getrusage(posix.rusage.SELF);
+            const peak_rss: u64 = if (usage.maxrss > 0) @as(u64, @intCast(usage.maxrss)) * 1024 else 0;
+            var rss: u64 = peak_rss;
+            var virtual: ?u64 = null;
+            if (std.Io.Dir.openFileAbsolute(io, "/proc/self/statm", .{})) |file| {
+                defer file.close(io);
+                var buf: [128]u8 = undefined;
+                if (file.readPositional(io, &.{&buf}, 0)) |n| {
+                    var it = std.mem.tokenizeAny(u8, buf[0..n], " \n");
+                    const page_size: u64 = @intCast(std.heap.pageSize());
+                    if (it.next()) |virt_pages_str| {
+                        if (std.fmt.parseInt(u64, virt_pages_str, 10)) |pages| {
+                            virtual = pages * page_size;
+                        } else |_| {}
+                    }
+                    if (it.next()) |res_pages_str| {
+                        if (std.fmt.parseInt(u64, res_pages_str, 10)) |pages| {
+                            rss = pages * page_size;
+                        } else |_| {}
+                    }
+                } else |_| {}
+            } else |_| {}
+            return .{ .rss = rss, .peak_rss = peak_rss, .virtual = virtual };
+        },
+        .driverkit, .ios, .macos, .tvos, .visionos, .watchos => {
+            const mach = @import("mach.zig");
+            const MACH_TASK_BASIC_INFO = 20;
+            const MachTaskBasicInfo = extern struct {
+                virtual_size: u64,
+                resident_size: u64,
+                resident_size_max: u64,
+                user_time: extern struct { seconds: u32, microseconds: i32 },
+                system_time: extern struct { seconds: u32, microseconds: i32 },
+                policy: i32,
+                suspend_count: i32,
+            };
+            const MachApi = struct {
+                pub extern "c" fn mach_task_self() mach.mach_port_t;
+                pub extern "c" fn task_info(
+                    target_task: mach.mach_port_t,
+                    flavor: mach.integer_t,
+                    task_info_out: *mach.integer_t,
+                    task_info_outCnt: *mach.mach_msg_type_number_t,
+                ) std.c.kern_return_t;
+            };
+            var info: MachTaskBasicInfo = undefined;
+            var count: mach.mach_msg_type_number_t = @sizeOf(MachTaskBasicInfo) / @sizeOf(mach.natural_t);
+            const ret = mach.KernE.from(
+                MachApi.task_info(MachApi.mach_task_self(), MACH_TASK_BASIC_INFO, @ptrCast(&info), &count),
+            );
+            if (ret == .SUCCESS) {
+                return .{
+                    .rss = info.resident_size,
+                    .peak_rss = info.resident_size_max,
+                    .virtual = info.virtual_size,
+                };
+            }
+            const usage = posix.getrusage(posix.rusage.SELF);
+            const peak: u64 = if (usage.maxrss > 0) @intCast(usage.maxrss) else 0;
+            return .{ .rss = peak, .peak_rss = peak };
+        },
+        .freebsd, .openbsd, .netbsd => {
+            const usage = posix.getrusage(posix.rusage.SELF);
+            const rss: u64 = if (usage.maxrss > 0) @as(u64, @intCast(usage.maxrss)) * 1024 else 0;
+            return .{ .rss = rss, .peak_rss = rss };
+        },
+        .windows => {
+            var counters: windows.PROCESS.VM_COUNTERS = undefined;
+            const rc = windows.ntdll.NtQueryInformationProcess(
+                windows.GetCurrentProcess(),
+                .VmCounters,
+                &counters,
+                @sizeOf(windows.PROCESS.VM_COUNTERS),
+                null,
+            );
+            if (rc != .SUCCESS)
+                return error.Unexpected;
+            return .{
+                .rss = counters.WorkingSetSize,
+                .peak_rss = counters.PeakWorkingSetSize,
+                .virtual = counters.VirtualSize,
+            };
+        },
+        else => return error.UnsupportedPlatform,
+    }
+}

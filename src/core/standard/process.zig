@@ -763,6 +763,15 @@ pub fn lua_pid(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub fn lua_memoryUsage(L: *VM.lua.State) !i32 {
+    const usage = try @import("platform/memory.zig").getProcessMemoryUsage(Zune.io());
+    try L.Zpushvalue(.{
+        .rss = @as(f64, @floatFromInt(usage.rss)),
+        .peak_rss = @as(f64, @floatFromInt(usage.peak_rss)),
+    });
+    return 1;
+}
+
 pub fn lua_custom_args(L: *VM.lua.State) !void {
     try L.Zpushvalue(Zune.State.args);
 }
