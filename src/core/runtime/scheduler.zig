@@ -135,6 +135,36 @@ pub fn Queue(comptime T: type) type {
 
 const Scheduler = @This();
 
+pub const TaskState = enum(u2) {
+    none = 0,
+    deferred = 1,
+    waiting = 2,
+    delayed = 3,
+
+    pub const MASK: usize = std.math.maxInt(@typeInfo(TaskState).@"enum".tag_type);
+
+    comptime {
+        std.debug.assert(@bitSizeOf(?*anyopaque) >= @bitSizeOf(TaskState));
+        std.debug.assert(@alignOf(Awaiting) > MASK);
+        std.debug.assert(@alignOf(Awaiting) & MASK == 0);
+    }
+
+    pub fn get(L: *VM.lua.State) TaskState {
+        if (L == L.mainthread())
+            return .none;
+        const bits = @intFromPtr(L.getthreaddata(?*anyopaque));
+        return @fromBackingInt(@intCast(bits & MASK));
+    }
+
+    pub fn set(L: *VM.lua.State, state: TaskState) void {
+        if (L == L.mainthread())
+            return;
+        const bits = @intFromPtr(L.getthreaddata(?*anyopaque));
+        const updated = (bits & ~MASK) | @backingInt(state);
+        L.setthreaddata(?*anyopaque, @ptrFromInt(updated));
+    }
+};
+
 pub const Awaiting = struct {
     data: *anyopaque,
     state: ThreadRef,
@@ -144,6 +174,17 @@ pub const Awaiting = struct {
     pub const Kind = enum { Internal, User };
 
     pub const Fn = fn (ctx: *anyopaque, L: *VM.lua.State, scheduler: *Scheduler) void;
+
+    pub fn get(L: *VM.lua.State) ?*Awaiting {
+        const bits = @intFromPtr(L.getthreaddata(?*anyopaque));
+        return @ptrFromInt(bits & ~TaskState.MASK);
+    }
+
+    pub fn set(L: *VM.lua.State, awaiting: ?*Awaiting) void {
+        const bits = @intFromPtr(L.getthreaddata(?*anyopaque));
+        const updated = @intFromPtr(awaiting) | (bits & TaskState.MASK);
+        L.setthreaddata(?*anyopaque, @ptrFromInt(updated));
+    }
 };
 
 pub const Synchronization = struct {
@@ -941,14 +982,14 @@ pub fn init(gpa: std.mem.Allocator) !Scheduler {
 }
 
 fn scheduler_postresume(L: *VM.lua.State) callconv(.c) void {
-    const awaiting = L.getthreaddata(?*Awaiting) orelse return;
+    const awaiting = Awaiting.get(L) orelse return;
     switch (L.status()) {
         .Yield, .Break => {},
         else => {
             const scheduler = Scheduler.fromState(L);
             defer scheduler.allocator().destroy(awaiting);
             if (awaiting.kind == .User) scheduler.awaiting -= 1;
-            L.setthreaddata(?*Awaiting, null);
+            Awaiting.set(L, null);
             var ref = awaiting.state;
             defer ref.deref();
             const state = awaiting.state.value;
@@ -990,6 +1031,7 @@ pub fn deferThread(self: *Scheduler, thread: ThreadRef, from: ?*VM.lua.State, ar
         .thread = thread,
         .args = args,
     });
+    TaskState.set(thread.value, .deferred);
 }
 
 pub fn sleepThread(
@@ -1011,6 +1053,7 @@ pub fn sleepThread(
         .args = args,
         .waited = waited,
     }) catch |err| std.debug.panic("{}\n", .{err});
+    TaskState.set(thread, if (waited) .waiting else .delayed);
 }
 
 pub fn awaitResult(
@@ -1023,7 +1066,7 @@ pub fn awaitResult(
 ) void {
     std.debug.assert(L != L.mainthread());
     std.debug.assert(L.status() == .Yield); // Thread must be yielded
-    std.debug.assert(L.getthreaddata(*allowzero anyopaque) == @as(*allowzero anyopaque, @ptrFromInt(0)));
+    std.debug.assert(Awaiting.get(L) == null);
 
     if (kind == .User)
         self.awaiting += 1;
@@ -1043,7 +1086,7 @@ pub fn awaitResult(
         .kind = kind,
     };
 
-    L.setthreaddata(?*Awaiting, awaiting);
+    Awaiting.set(L, awaiting);
 }
 
 pub fn awaitCall(
@@ -1150,20 +1193,30 @@ pub fn resumeStateError(state: *VM.lua.State, from: ?*VM.lua.State, err: anyerro
 }
 
 pub fn cancelThread(self: *Scheduler, thread: *VM.lua.State) void {
-    const sleeping_items = self.sleeping.items;
-    for (sleeping_items, 0..) |item, i| {
-        if (item.thread.value == thread) {
-            var slept = self.sleeping.popIndex(i);
-            slept.thread.deref();
-            return;
-        }
-    }
-    for (self.deferred.array(), 0..) |deferred, i| {
-        if (deferred.thread.value == thread) {
-            deferred.thread.derefUnretained();
-            _ = self.deferred.orderedRemove(i);
-            break;
-        }
+    switch (TaskState.get(thread)) {
+        .none => return,
+        .waiting, .delayed => {
+            for (self.sleeping.items, 0..) |item, i| {
+                if (item.thread.value == thread) {
+                    var slept = self.sleeping.popIndex(i);
+                    slept.thread.deref();
+                    TaskState.set(thread, .none);
+                    return;
+                }
+            }
+            TaskState.set(thread, .none);
+        },
+        .deferred => {
+            for (self.deferred.array(), 0..) |deferred, i| {
+                if (deferred.thread.value == thread) {
+                    deferred.thread.derefUnretained();
+                    _ = self.deferred.orderedRemove(i);
+                    TaskState.set(thread, .none);
+                    return;
+                }
+            }
+            TaskState.set(thread, .none);
+        },
     }
 }
 
@@ -1218,10 +1271,11 @@ inline fn processFrame(self: *Scheduler, comptime frame: FrameKind) void {
                     var slept = self.sleeping.pop().?;
                     var args = slept.args;
                     const thread = slept.thread.value;
+                    TaskState.set(thread, .none);
                     const status = thread.status();
                     defer slept.thread.deref();
                     if (status != .Ok and status != .Yield) {
-                        std.debug.print("Cannot resume thread error status: {}\n", .{status});
+                        Zune.debug.print("<green>error<clear>: cannot resume non-suspended coroutine\n", .{});
                         continue;
                     }
                     if (thread.isthreadreset())
@@ -1243,10 +1297,13 @@ inline fn processFrame(self: *Scheduler, comptime frame: FrameKind) void {
             for (list) |deferred| {
                 self.deferred.consume(1);
                 const thread = deferred.thread.value;
+                TaskState.set(thread, .none);
                 const status = thread.status();
                 defer deferred.thread.derefUnretained();
-                if (status != .Ok and status != .Yield)
+                if (status != .Ok and status != .Yield) {
+                    Zune.debug.print("<green>error<clear>: cannot resume non-suspended coroutine\n", .{});
                     continue;
+                }
                 _ = resumeState(
                     thread,
                     deferred.from,

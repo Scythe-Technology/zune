@@ -15,6 +15,9 @@ pub const LIB_NAME = "task";
 pub fn lua_wait(L: *VM.lua.State) !i32 {
     if (!L.isyieldable())
         return L.Zerror("attempt to yield across metamethod/C-call boundary");
+    const task_state = Scheduler.TaskState.get(L);
+    if (task_state != .none)
+        return L.Zerrorf("cannot call task.wait on a thread that is already '{s}' in the task library", .{@tagName(task_state)});
     const scheduler = Scheduler.fromState(L);
     const time = L.tonumber(1) orelse 0;
 
@@ -64,8 +67,12 @@ pub fn lua_spawn(L: *VM.lua.State) !i32 {
         }
     };
 
+    const task_state = Scheduler.TaskState.get(thread);
+    if (task_state != .none)
+        return L.Zerrorf("cannot call task.spawn on a thread that is already '{s}' in the task library", .{@tagName(task_state)});
+
     if (thread.status() != .Yield and L.costatus(thread) != .Suspended) {
-        return L.Zerror("cannot resume non-suspended coroutine");
+        return L.Zerror("cannot spawn non-suspended coroutine with arguments");
     }
 
     if (args > 0) {
@@ -99,7 +106,18 @@ pub fn lua_defer(L: *VM.lua.State) !i32 {
         }
     };
 
-    if (thread.status() != .Yield and L.costatus(thread) != .Suspended) {
+    const task_state = Scheduler.TaskState.get(thread);
+    if (task_state != .none)
+        return L.Zerrorf("cannot call task.defer on a thread that is already '{s}' in the task library", .{@tagName(task_state)});
+
+    const status = L.costatus(thread);
+    if (thread.status() != .Yield and status != .Suspended) {
+        if (status == .Running or status == .Normal) {
+            if (args > 0)
+                return L.Zerror("cannot defer non-suspended coroutine with arguments");
+            try scheduler.deferThread(.init(thread), null, 0);
+            return 1;
+        }
         return L.Zerror("cannot resume non-suspended coroutine");
     }
 
@@ -135,7 +153,18 @@ pub fn lua_delay(L: *VM.lua.State) !i32 {
         }
     };
 
-    if (thread.status() != .Yield and L.costatus(thread) != .Suspended) {
+    const task_state = Scheduler.TaskState.get(thread);
+    if (task_state != .none)
+        return L.Zerrorf("cannot call task.delay on a thread that is already '{s}' in the task library", .{@tagName(task_state)});
+
+    const status = L.costatus(thread);
+    if (thread.status() != .Yield and status != .Suspended) {
+        if (status == .Running or status == .Normal) {
+            if (args > 0)
+                return L.Zerror("cannot delay non-suspended coroutine with arguments");
+            scheduler.sleepThread(thread, null, time, 0, false);
+            return 1;
+        }
         return L.Zerror("cannot resume non-suspended coroutine");
     }
 
@@ -170,8 +199,12 @@ pub fn lua_limit(L: *VM.lua.State) !i32 {
             break :th L.tothread(2) orelse return L.Zerror("thread failed");
         }
     };
+    const task_state = Scheduler.TaskState.get(thread);
+    if (task_state != .none)
+        return L.Zerrorf("cannot call task.limit on a thread that is already '{s}' in the task library", .{@tagName(task_state)});
+
     if (thread.status() != .Yield and L.costatus(thread) != .Suspended)
-        return L.Zerror("cannot resume non-suspended coroutine");
+        return L.Zerror("cannot limit non-suspended coroutine with arguments");
 
     if (args > 0) {
         try thread.rawcheckstack(args);
