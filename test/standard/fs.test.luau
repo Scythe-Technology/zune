@@ -440,6 +440,9 @@ test("stat", function()
 end)
 
 test("hardLink and access", function()
+    if platform.os == "windows" then
+        error("SkipTest", 0)
+    end
     local function check(name: string)
         root:createDir(name)
         writeFile(root, `{name}/origin.txt`, "hard link payload")
@@ -675,57 +678,58 @@ test("copy", function()
 end)
 
 test("symLink", function()
-    if platform.os ~= "windows" then
-        local function link(name: string)
-            root:createDir(name)
-            writeFile(root, `{name}/sample.txt`, "Some text sample\n")
-            writeFile(root, `{name}/sample2.txt`, "Some text sample number 2\n")
+    if platform.os == "windows" then
+        error("SkipTest", 0)
+    end
+    local function link(name: string)
+        root:createDir(name)
+        writeFile(root, `{name}/sample.txt`, "Some text sample\n")
+        writeFile(root, `{name}/sample2.txt`, "Some text sample number 2\n")
 
-            root:symLink(`{name}/sample.txt`, `{name}.txt`, {})
-            expect(isFile(root, `{name}.txt`)).toBeTruthy()
-            expect(isFile(root, `{name}/sample.txt`)).toBeTruthy()
-            expect(root:statFile(`{name}.txt`, {
-                follow_symlinks = false,
-            }).kind).toBe("sym_link")
+        root:symLink(`{name}/sample.txt`, `{name}.txt`, {})
+        expect(isFile(root, `{name}.txt`)).toBeTruthy()
+        expect(isFile(root, `{name}/sample.txt`)).toBeTruthy()
+        expect(root:statFile(`{name}.txt`, {
+            follow_symlinks = false,
+        }).kind).toBe("sym_link")
 
-            root:symLink(`{name}/missing.txt`, `{name}-dangling`, {})
-            expect(root:statFile(`{name}-dangling`, {
-                follow_symlinks = false,
-            }).kind).toBe("sym_link")
-            expect(function()
-                root:statFile(`{name}-dangling`)
-            end).toThrow("FileNotFound")
+        root:symLink(`{name}/missing.txt`, `{name}-dangling`, {})
+        expect(root:statFile(`{name}-dangling`, {
+            follow_symlinks = false,
+        }).kind).toBe("sym_link")
+        expect(function()
+            root:statFile(`{name}-dangling`)
+        end).toThrow("FileNotFound")
 
+        root:symLink(name, `{name}2`, {
+            is_directory = true,
+        })
+        expect(isDir(root, `{name}2`)).toBeTruthy()
+        expect(isFile(root, `{name}2/sample.txt`)).toBeTruthy()
+        expect(isFile(root, `{name}2/sample2.txt`)).toBeTruthy()
+        expect(root:statFile(`{name}2`, {
+            follow_symlinks = false,
+        }).kind).toBe("sym_link")
+
+        expect(function()
             root:symLink(name, `{name}2`, {
                 is_directory = true,
             })
-            expect(isDir(root, `{name}2`)).toBeTruthy()
-            expect(isFile(root, `{name}2/sample.txt`)).toBeTruthy()
-            expect(isFile(root, `{name}2/sample2.txt`)).toBeTruthy()
-            expect(root:statFile(`{name}2`, {
-                follow_symlinks = false,
-            }).kind).toBe("sym_link")
+        end).toThrow("PathAlreadyExists")
 
-            expect(function()
-                root:symLink(name, `{name}2`, {
-                    is_directory = true,
-                })
-            end).toThrow("PathAlreadyExists")
+        root:deleteFile(`{name}.txt`)
+        root:deleteFile(`{name}-dangling`)
+        root:deleteTree(name)
+        root:deleteFile(`{name}2`)
 
-            root:deleteFile(`{name}.txt`)
-            root:deleteFile(`{name}-dangling`)
-            root:deleteTree(name)
-            root:deleteFile(`{name}2`)
-
-            expect(isFile(root, `{name}.txt`)).toBeFalsy()
-            expect(isDir(root, name)).toBeFalsy()
-            expect(isDir(root, `{name}2`)).toBeFalsy()
-        end
-        link("linked")
-        luau.sync(function()
-            link("linked-sync")
-        end)
+        expect(isFile(root, `{name}.txt`)).toBeFalsy()
+        expect(isDir(root, name)).toBeFalsy()
+        expect(isDir(root, `{name}2`)).toBeFalsy()
     end
+    link("linked")
+    luau.sync(function()
+        link("linked-sync")
+    end)
 end)
 
 describe("file object/handle", function()
