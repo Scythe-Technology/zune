@@ -302,6 +302,59 @@ test("accept and connect timeouts", function()
     listener:close()
 end)
 
+test("localAddress, peerAddress, and async getAddressList", function()
+    local addrs = net.getAddressList("127.0.0.1", 8080)
+    expect(#addrs).toBeGreaterThan(0)
+    expect(addrs[1].address).toBe("127.0.0.1")
+    expect(addrs[1].port).toBe(8080)
+
+    local sync_addrs = zune.luau.sync(function()
+        return net.getAddressList("127.0.0.1", 8081)
+    end)
+    expect(#sync_addrs).toBeGreaterThan(0)
+    expect(sync_addrs[1].port).toBe(8081)
+
+    local listener = net.openSocket("ipv4", "stream", "tcp")
+    listener:setReuseAddress(true)
+    listener:bindAddress("127.0.0.1", 0)
+    listener:listen(1)
+
+    local listen_local = listener:localAddress()
+    expect(listen_local.address).toBe("127.0.0.1")
+    assert(listen_local.port and listen_local.port > 0)
+
+    local server_peer_port: number? = nil
+    local done: thread? = nil
+    task.spawn(function()
+        local accepted = listener:accept(1)
+        local sp = accepted:peerAddress()
+        local sl = accepted:localAddress()
+        expect(sl.port).toBe(listen_local.port)
+        server_peer_port = sp.port
+        accepted:close()
+        if done then
+            task.spawn(done)
+        end
+    end)
+
+    local client = net.openSocket("ipv4", "stream", "tcp")
+    client:connectAddress("127.0.0.1", listen_local.port, 1)
+
+    local client_local = client:localAddress()
+    local client_peer = client:peerAddress()
+    expect(client_peer.address).toBe("127.0.0.1")
+    expect(client_peer.port).toBe(listen_local.port)
+
+    if not server_peer_port then
+        done = coroutine.running()
+        coroutine.yield()
+    end
+    expect(server_peer_port).toBe(client_local.port)
+
+    client:close()
+    listener:close()
+end)
+
 test("basic stream tls", function()
     if fs.stat("/tmp/certs/test.crt").kind == "none" or fs.stat("/tmp/certs/test.key").kind == "none" then
         print("tls test certs not found, skipping test")

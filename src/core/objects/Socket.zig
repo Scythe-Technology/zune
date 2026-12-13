@@ -972,6 +972,46 @@ pub fn lua_address(self: *Socket, L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub fn lua_localAddress(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
+
+    var addr: zio.net.Address = undefined;
+    var addr_len: zio.os.net.socklen_t = @sizeOf(zio.net.Address);
+    try zio.os.net.getsockname(self.socket.handle, &addr.any, &addr_len);
+    try pushAddress(L, .fromPosix(&addr.any, addr_len));
+    return 1;
+}
+
+pub fn lua_peerAddress(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
+
+    var addr: zio.net.Address = undefined;
+    var addr_len: zio.os.net.socklen_t = @sizeOf(zio.net.Address);
+    switch (comptime builtin.os.tag) {
+        .windows => {
+            const WinApi = struct {
+                pub extern "ws2_32" fn getpeername(
+                    s: zio.os.net.fd_t,
+                    name: *zio.os.net.sockaddr,
+                    namelen: *i32,
+                ) callconv(.winapi) i32;
+            };
+            const rc = WinApi.getpeername(self.socket.handle, &addr.any, @ptrCast(&addr_len));
+            if (rc != 0)
+                return error.NotConnected;
+        },
+        else => {
+            const rc = std.posix.system.getpeername(self.socket.handle, &addr.any, &addr_len);
+            if (std.posix.errno(rc) != .SUCCESS)
+                return error.NotConnected;
+        },
+    }
+    try pushAddress(L, .fromPosix(&addr.any, addr_len));
+    return 1;
+}
+
 pub fn __dtor(_: *VM.lua.State, self: *Socket) void {
     if (!self.state.closed) {
         self.state.closed = true;

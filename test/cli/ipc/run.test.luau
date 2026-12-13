@@ -26,7 +26,7 @@ local function attachListen(port: number): (Stream.Stream, ipc.Hello)
     local deadline = os.clock() + 3
     while true do
         local sock = net.openSocket("ipv4", "stream", "tcp")
-        local ok = pcall(sock.connectAddress, sock, "127.0.0.1", port)
+        local ok = pcall(sock.connectAddress, sock, "127.0.0.1", port, nil)
         if ok then
             local stream = Stream.create(sock)
             local hello_frame = ipc.recvFrame(stream)
