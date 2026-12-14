@@ -111,8 +111,8 @@ local function checkStreamError(err: string?)
     end
 end
 
-local function readExact(stream: Stream.Stream, size: number): buffer
-    local result, err = stream:readExact(size)
+local function readExact(stream: Stream.Stream, size: number, timeout: number?): buffer
+    local result, err = stream:readExact(size, timeout)
     checkStreamError(err)
     return result
 end
@@ -152,8 +152,8 @@ function ipc.decodeFrame(data: buffer): Frame
     }
 end
 
-function ipc.recvFrame(stream: Stream.Stream): Frame
-    local header = readExact(stream, ipc.header_bytes)
+function ipc.recvFrame(stream: Stream.Stream, timeout: number?): Frame
+    local header = readExact(stream, ipc.header_bytes, timeout)
     local size = buffer.readu32(header, LENGTH_AT)
     if size > ipc.max_frame_bytes then
         error("ipc frame too large", 0)
@@ -161,7 +161,7 @@ function ipc.recvFrame(stream: Stream.Stream): Frame
     return {
         opcode = buffer.readu8(header, OPCODE_AT),
         request_id = buffer.readu32(header, REQUEST_AT),
-        payload = readExact(stream, size),
+        payload = readExact(stream, size, timeout),
     }
 end
 
