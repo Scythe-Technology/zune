@@ -14,6 +14,9 @@ local Response = require("./response")
 
 local RECV_CHUNK = 8192
 local STREAM_CHUNK = 65536
+local DEFAULT_BODY_BYTES = 1048576 -- 1 MiB
+local DEFAULT_HEADERS = 128
+local DEFAULT_HEADER_BYTES = 16384
 
 local BLOCKED: { [string]: string } = {
     ["content-length"] = "content-length cannot be set",
@@ -168,9 +171,9 @@ local function runRequest(
         end
     end
 
-    local max_body = if limits and limits.body then limits.body else 1048576
-    local max_headers = if limits and limits.headers then limits.headers else 100
-    local max_header_bytes = if limits and limits.header_bytes then limits.header_bytes else 4096
+    local max_body = if limits and limits.body then limits.body else DEFAULT_BODY_BYTES
+    local max_headers = if limits and limits.headers then limits.headers else DEFAULT_HEADERS
+    local max_header_bytes = if limits and limits.header_bytes then limits.header_bytes else DEFAULT_HEADER_BYTES
 
     local recv_buf = buffer.create(RECV_CHUNK)
     local parser: Response.Parser? = nil

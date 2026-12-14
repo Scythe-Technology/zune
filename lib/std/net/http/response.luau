@@ -52,8 +52,8 @@ export type Parser = {
 }
 
 local DEFAULT_BODY = 1048576
-local DEFAULT_HEADERS = 100
-local DEFAULT_HEADER_BYTES = 4096
+local DEFAULT_HEADERS = 128
+local DEFAULT_HEADER_BYTES = 16384
 
 local HTTP = parse.HTTP
 local V1P0 = parse.V1P0
