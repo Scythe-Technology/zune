@@ -26,16 +26,14 @@ This project includes third-party components with the following licenses:
 
 | Library | License |
 |---------|---------|
-| [`zig-luau`](https://github.com/Scythe-Technology/zig-luau) | [MIT](https://github.com/Scythe-Technology/zig-luau/blob/master/license), [MIT](https://github.com/luau-lang/luau/blob/master/LICENSE.txt), [MIT](https://github.com/luau-lang/luau/blob/master/lua_LICENSE.txt) |
-| [`zig-json`](https://github.com/Scythe-Technology/zig-json) | [MIT](https://github.com/Scythe-Technology/zig-json/blob/master/LICENSE) |
-| [`zig-yaml`](https://github.com/kubkon/zig-yaml) | [MIT](https://github.com/kubkon/zig-yaml/blob/main/LICENSE) |
-| [`zig-lz4`](https://github.com/Scythe-Technology/zig-lz4) | [MIT](https://github.com/Scythe-Technology/zig-lz4/blob/master/LICENSE), [BSD 2-Clause](https://github.com/lz4/lz4/blob/dev/LICENSE) |
-| [`zpcre2`](https://github.com/Scythe-Technology/zpcre2) | [MIT](https://github.com/Scythe-Technology/zpcre2/blob/master/LICENSE), [BSD 3-Clause](https://github.com/Scythe-Technology/zpcre2/blob/master/PCRE2-LICENCE.md) |
-| [`zig-tinycc`](https://github.com/Scythe-Technology/zig-tinycc) | [MIT](https://github.com/Scythe-Technology/zffi/blob/master/LICENSE), [LGPL](https://github.com/TinyCC/tinycc/blob/mob/COPYING) |
-| [`zdt`](https://github.com/FObersteiner/zdt) | [MPL-2.0](https://github.com/FObersteiner/zdt/blob/master/LICENSE)|
-| [`tomlz`](https://github.com/mattyhall/tomlz) | [MIT](https://github.com/mattyhall/tomlz/blob/main/LICENCE) |
-| [`z-sqlite`](https://github.com/Scythe-Technology/z-sqlite) | [MIT](https://github.com/Scythe-Technology/z-sqlite/blob/master/LICENSE), [SQLite](https://sqlite.org/copyright.html) |
-| [`zig-zstd`](https://github.com/Scythe-Technology/zig-zstd) | [MIT](https://github.com/Scythe-Technology/zig-zstd/blob/master/LICENSE), [BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE) |
-| [`libxev`](https://github.com/Scythe-Technology/libxev) | [MIT](https://github.com/Scythe-Technology/libxev/blob/main/LICENSE) |
-| [`tls.zig`](https://github.com/ianic/tls.zig) | [MIT](https://github.com/ianic/tls.zig/blob/602f05bd84d819d487a6e22dd1463e907f7992ab/LICENSE) |
-| [`zbrotli`](https://github.com/Scythe-Technology/zbrotli) | [MIT](https://github.com/Scythe-Technology/zbrotli/blob/db376685b19c03745531c0d625b3222c3cdbe0ba/LICENSE), [MIT](https://github.com/Scythe-Technology/zbrotli/blob/db376685b19c03745531c0d625b3222c3cdbe0ba/LICENSE-BROTLI) |
+| [`zig-luau`](https://github.com/Scythe-Technology/zig-luau) | [MIT](https://github.com/Scythe-Technology/zig-luau/blob/80cbf4f4b09fec23fc35335fa71455f7b89969f1/LICENSE), [MIT](https://github.com/luau-lang/luau/blob/0.750/LICENSE.txt), [MIT](https://github.com/luau-lang/luau/blob/0.750/lua_LICENSE.txt) |
+| [`zio`](https://github.com/lalinsky/zio) | [MIT](https://github.com/lalinsky/zio/blob/v0.20.1/LICENSE) |
+| [`zig-json`](https://github.com/Scythe-Technology/zig-json) | [MIT](https://github.com/Scythe-Technology/zig-json/blob/594bafadbd123010ca5a2e2c36b89a29544e4b46/LICENSE) |
+| [`zig-yaml`](https://github.com/Scythe-Technology/zig-yaml) | [MIT](https://github.com/Scythe-Technology/zig-yaml/blob/fa20c9955c1f38684b022b1fde715edcb558e9ec/LICENSE) |
+| [`zig-lz4`](https://github.com/Scythe-Technology/zig-lz4) | [MIT](https://github.com/Scythe-Technology/zig-lz4/blob/06e4e5569b39026b5307d9db5c4e0a350da1f6e0/LICENSE), [BSD-2-Clause](https://github.com/lz4/lz4/blob/v1.9.4/lib/LICENSE) |
+| [`zpcre2`](https://github.com/Scythe-Technology/zpcre2) | [MIT](https://github.com/Scythe-Technology/zpcre2/blob/f4e180b1f4997e3585d86790571b047c1644b56a/LICENSE), [BSD-3-Clause](https://github.com/Scythe-Technology/zpcre2/blob/f4e180b1f4997e3585d86790571b047c1644b56a/PCRE2-LICENCE.md) |
+| [`zdt`](https://github.com/Scythe-Technology/zdt) | [Unlicense](https://github.com/Scythe-Technology/zdt/blob/f793ef1c9456a74c684f2de22d85b2cc412567a2/LICENSE) |
+| [`tomlz`](https://github.com/Scythe-Technology/tomlz) | [MIT](https://github.com/Scythe-Technology/tomlz/blob/6271e83c367344cb28b6eb4ac0c4b22a189cf5ea/LICENCE) |
+| [`zig-zstd`](https://github.com/Scythe-Technology/zig-zstd) | [MIT](https://github.com/Scythe-Technology/zig-zstd/blob/dca74d57cf15063cfca0d23e4c893963da47d76e/LICENSE), [BSD-3-Clause](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE), [GPL-2.0](https://github.com/facebook/zstd/blob/v1.5.7/COPYING) |
+| [`tls.zig`](https://github.com/ianic/tls.zig) | [MIT](https://github.com/ianic/tls.zig/blob/bd22bcb73f423389441a1de80bf031ef1b623cce/LICENSE) |
+| [`wire`](https://github.com/Scythe-Technology/libwire) | [MIT](https://github.com/Scythe-Technology/libwire/blob/b25857e1326a6b227242a7cbe566071475db70fa/LICENSE) |
