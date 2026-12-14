@@ -166,6 +166,20 @@ pub const Lane = struct {
         }
     }
 
+    pub fn tryReceive(self: *Lane, L: *VM.lua.State) !i32 {
+        self.mutex.lockUncancelable(Zune.io());
+        const node = self.messages.popFirst();
+        self.mutex.unlock(Zune.io());
+        if (node) |n| {
+            const message = Message.from(n);
+            defer message.destroy();
+            L.pushboolean(true);
+            return 1 + try message.push(L);
+        }
+        L.pushboolean(false);
+        return 1;
+    }
+
     pub fn receive(self: *Lane, L: *VM.lua.State) !i32 {
         self.mutex.lockUncancelable(Zune.io());
         if (self.messages.popFirst()) |node| {
@@ -248,6 +262,10 @@ pub fn lua_send(self: *ThreadLane, L: *VM.lua.State) !i32 {
 
 pub fn lua_receive(self: *ThreadLane, L: *VM.lua.State) !i32 {
     return self.target.lane.receive(L);
+}
+
+pub fn lua_tryReceive(self: *ThreadLane, L: *VM.lua.State) !i32 {
+    return self.target.lane.tryReceive(L);
 }
 
 pub fn __dtor(L: *VM.lua.State, self: *ThreadLane) void {

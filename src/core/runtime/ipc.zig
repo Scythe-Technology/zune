@@ -181,23 +181,13 @@ pub const ProcessMemory = struct {
 };
 
 pub fn processMemory() !ProcessMemory {
-    if (comptime builtin.os.tag != .linux)
-        return .{};
-
-    const file = try std.Io.Dir.openFileAbsolute(Zune.io(), "/proc/self/statm", .{ .mode = .read_only });
-    defer file.close(Zune.io());
-
-    var content: [512]u8 = undefined;
-    var file_reader = file.reader(Zune.io(), &.{});
-    const content_len = try file_reader.interface.readSliceShort(&content);
-
-    var values = std.mem.tokenizeAny(u8, content[0..content_len], " \n");
-    const virtual_pages = std.fmt.parseInt(u64, values.next() orelse return .{}, 10) catch return .{};
-    const resident_pages = std.fmt.parseInt(u64, values.next() orelse return .{}, 10) catch return .{};
-    const page_size: u64 = @intCast(std.heap.pageSize());
+    const usage = @import("../standard/platform/memory.zig").getProcessMemoryUsage(Zune.io()) catch |err| switch (err) {
+        error.UnsupportedPlatform => return .{},
+        else => return err,
+    };
     return .{
-        .rss_bytes = resident_pages * page_size,
-        .virtual_bytes = virtual_pages * page_size,
+        .rss_bytes = usage.rss,
+        .virtual_bytes = usage.virtual,
     };
 }
 

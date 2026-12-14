@@ -199,7 +199,12 @@ local function expand(arg: string, into: { string }, scripts_only: boolean): { s
     local root = openIter(cwd, scan_dir)
 
     local function scan(dir: Dir, dir_path: string)
-        for _, entry in dir:entries() do
+        local iter = dir:iterate()
+        while true do
+            local entry = iter:next()
+            if not entry then
+                break
+            end
             local name = entry.name
             local path = childPath(dir_path, name)
             if entry.kind == "file" then

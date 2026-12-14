@@ -40,12 +40,12 @@ end
 describe("c", function()
     describe("dlopen", function()
         test("sample library (no decls)", function()
-            local lib = c.dlopen(`./zig-out/lib/{c.prefix}sample.{static_suffix}`, {})
+            local lib = c.dlopen(`./zig-out/lib/{c.prefix}sample.{static_suffix}`)
             expect(lib).toBe(expect.type("userdata"))
         end)
         test("fail", function()
             expect(function()
-                c.dlopen(`./zig-out/lib/{c.prefix}invalid.{static_suffix}`, {})
+                c.dlopen(`./zig-out/lib/{c.prefix}invalid.{static_suffix}`)
             end).toThrow("FileNotFound")
         end)
     end)
@@ -595,11 +595,11 @@ describe("c", function()
             returns = c.types.double,
             args = { c.types.double, c.types.double },
         }
-        local add_ptr_defintion: FFIFunctionDefintion = {
+        local add_ptr_defintion = {
             returns = c.types.void,
             args = { c.types.pointer, c.types.int32 },
         }
-        local add_ptr_ptr_defintion: FFIFunctionDefintion = {
+        local add_ptr_ptr_defintion = {
             returns = c.types.void,
             args = { c.types.pointer, c.types.int32 },
         }
@@ -679,7 +679,7 @@ describe("c", function()
             local lib = c.dlopen(path)
             local entries = {}
             for k, v in definitions do
-                entries[k] = c.fn(v.returns, v.args, lib:getSymbol(k))
+                entries[k] = c.fn(v.returns, v.args, lib:getSymbol(k) :: CPointer)
             end
             return setmetatable(entries, {
                 __index = {
@@ -859,6 +859,15 @@ describe("c", function()
                 expect(num_check(123) == 1).toBe(true)
                 expect(num_check(456) == 1).toBe(false)
             end)
+            test("dynamic fn (bool)", function()
+                local num_check = c.fn(
+                    c.types.bool,
+                    num_check_defintion.args,
+                    lib:getSymbol("num_check") or error("Symbol 'num_check' not found")
+                )
+                expect(num_check(123)).toBe(true)
+                expect(num_check(456)).toBe(false)
+            end)
         end)
 
         describe("symbol<void fire_callback(*void)>", function()
@@ -889,7 +898,7 @@ describe("c", function()
 
                 local fire_callback = c.fn(
                     fire_callback_defintion.returns,
-                    fire_callback_defintion.args,
+                    fire_callback_defintion.args :: any,
                     lib:getSymbol("fire_callback") or error("Symbol 'fire_callback' not found")
                 )
 
@@ -925,7 +934,7 @@ describe("c", function()
 
                 local double_call = c.fn(
                     double_call_defintion.returns,
-                    double_call_defintion.args,
+                    double_call_defintion.args :: any,
                     lib:getSymbol("double_call") or error("Symbol 'double_call' not found")
                 )
 
@@ -953,7 +962,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_string = c.fn(
                     check_string_defintion.returns,
-                    check_string_defintion.args,
+                    check_string_defintion.args :: any,
                     lib:getSymbol("check_string") or error("Symbol 'check_string' not found")
                 )
 
@@ -1012,7 +1021,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_struct = c.fn(
                     check_struct_defintion.returns,
-                    check_struct_defintion.args,
+                    check_struct_defintion.args :: any,
                     lib:getSymbol("check_struct") or error("Symbol 'check_struct' not found")
                 )
 
@@ -1095,7 +1104,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_struct2 = c.fn(
                     check_struct2_defintion.returns,
-                    check_struct2_defintion.args,
+                    check_struct2_defintion.args :: any,
                     lib:getSymbol("check_struct2") or error("Symbol 'check_struct2' not found")
                 )
 
@@ -1141,7 +1150,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_struct2ec = c.fn(
                     check_struct2ec_defintion.returns,
-                    check_struct2ec_defintion.args,
+                    check_struct2ec_defintion.args :: any,
                     lib:getSymbol("check_struct2ec") or error("Symbol 'check_struct2ec' not found")
                 )
 
@@ -1238,7 +1247,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_struct3 = c.fn(
                     check_struct3_defintion.returns,
-                    check_struct3_defintion.args,
+                    check_struct3_defintion.args :: any,
                     lib:getSymbol("check_struct3") or error("Symbol 'check_struct3' not found")
                 )
 
@@ -1329,7 +1338,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_vec2_32 = c.fn(
                     check_vec2_32_defintion.returns,
-                    check_vec2_32_defintion.args,
+                    check_vec2_32_defintion.args :: any,
                     lib:getSymbol("check_vec2_32") or error("Symbol 'check_vec2_32' not found")
                 )
 
@@ -1387,7 +1396,7 @@ describe("c", function()
             test("fn", function()
                 local check_vec2e_32 = c.fn(
                     check_vec2e_32_defintion.returns,
-                    check_vec2e_32_defintion.args,
+                    check_vec2e_32_defintion.args :: any,
                     lib:getSymbol("check_vec2e_32") or error("Symbol 'check_vec2e_32' not found")
                 )
 
@@ -1499,7 +1508,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_vec3_32 = c.fn(
                     check_vec3_32_defintion.returns,
-                    check_vec3_32_defintion.args,
+                    check_vec3_32_defintion.args :: any,
                     lib:getSymbol("check_vec3_32") or error("Symbol 'check_vec3_32' not found")
                 )
 
@@ -1586,7 +1595,7 @@ describe("c", function()
             test("fn", function()
                 local check_vec3e_32 = c.fn(
                     check_vec3e_32_defintion.returns,
-                    check_vec3e_32_defintion.args,
+                    check_vec3e_32_defintion.args :: any,
                     lib:getSymbol("check_vec3e_32") or error("Symbol 'check_vec3e_32' not found")
                 )
 
@@ -1651,7 +1660,7 @@ describe("c", function()
             test("dynamic fn", function()
                 local check_nullptr = c.fn(
                     check_nullptr_defintion.returns,
-                    check_nullptr_defintion.args,
+                    check_nullptr_defintion.args :: any,
                     lib:getSymbol("check_nullptr") or error("Symbol 'check_nullptr' not found")
                 )
 
@@ -1793,7 +1802,7 @@ describe("c", function()
                     assert(ptr, "Pointer is nil")
                     c.fn(
                         free_i32_defintion.returns,
-                        free_i32_defintion.args,
+                        free_i32_defintion.args :: any,
                         lib:getSymbol("free_i32") or error("Symbol 'free_i32' not found")
                     )(ptr)
                 end)
@@ -1949,5 +1958,24 @@ describe("c", function()
 
         expect(L == L2).toBe(true)
         expect(L == GL).toBe(false)
+    end)
+
+    test("pointer address", function()
+        local p = c.alloc(16)
+        local addr = p:address()
+        expect(buffer.len(addr)).toBe(c.types.pointer:size())
+        local restored = c.ptrFromAddress(addr)
+        expect(restored == p).toBe(true)
+        c.free(p)
+    end)
+
+    test("platform type aliases", function()
+        expect(c.types.bool:size()).toBe(1)
+        expect(c.types.usize:size()).toBe(c.types.pointer:size())
+        expect(c.types.isize:size()).toBe(c.types.pointer:size())
+        expect(c.types.c_int:size()).toBeGreaterThanOrEqual(4)
+        expect(c.types.c_uint:size()).toBe(c.types.c_int:size())
+        expect(c.types.c_long:size()).toBeGreaterThanOrEqual(4)
+        expect(c.types.c_ulong:size()).toBe(c.types.c_long:size())
     end)
 end)

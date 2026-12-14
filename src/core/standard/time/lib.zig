@@ -145,6 +145,21 @@ pub const lua_date = struct {
 };
 
 pub const lua_instant = struct {
+    const Parts = struct {
+        sec: f64,
+        nsec: u32,
+    };
+
+    fn readInstant(L: *VM.lua.State, idx: i32) !Parts {
+        const bytes = L.Lcheckbuffer(idx);
+        if (bytes.len != 12)
+            return L.Zerror("invalid instant buffer");
+        return .{
+            .sec = @bitCast(bytes[0..8].*),
+            .nsec = @bitCast(bytes[8..12].*),
+        };
+    }
+
     pub fn lua_now(L: *VM.lua.State) !i32 {
         const now_ts = std.Io.Clock.now(.awake, Zune.io());
         const bytes = try L.newbuffer(12);
@@ -155,6 +170,24 @@ pub const lua_instant = struct {
         @memcpy(bytes[0..8], &float_bytes);
         const int_bytes: [4]u8 = @bitCast(nsec);
         @memcpy(bytes[8..12], &int_bytes);
+        return 1;
+    }
+
+    pub fn lua_diff(L: *VM.lua.State) !i32 {
+        const after = try readInstant(L, 1);
+        const before = try readInstant(L, 2);
+        const secs = (after.sec - before.sec) + (@as(f64, @floatFromInt(after.nsec)) - @as(f64, @floatFromInt(before.nsec))) / std.time.ns_per_s;
+        L.pushnumber(secs);
+        return 1;
+    }
+
+    pub fn lua_elapsed(L: *VM.lua.State) !i32 {
+        const since = try readInstant(L, 1);
+        const ns = std.Io.Clock.now(.awake, Zune.io()).nanoseconds;
+        const now_sec: f64 = @floatFromInt(@as(i64, @intCast(@divTrunc(ns, std.time.ns_per_s))));
+        const now_nsec: u32 = @intCast(@mod(ns, std.time.ns_per_s));
+        const secs = (now_sec - since.sec) + (@as(f64, @floatFromInt(now_nsec)) - @as(f64, @floatFromInt(since.nsec))) / std.time.ns_per_s;
+        L.pushnumber(secs);
         return 1;
     }
 };

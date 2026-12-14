@@ -142,6 +142,8 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
             L.Zpushvalue(.{
                 .kind = @tagName(stat.kind),
+                .inode = @as(f64, @floatFromInt(stat.inode)),
+                .nlink = @as(f64, @floatFromInt(stat.nlink)),
                 .mode = stat.mode,
                 .block_size = stat.block_size,
                 .changed_at = @as(f64, @floatFromInt(stat.ctime)),
@@ -203,6 +205,7 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         },
         inline .dir_rename,
         .dir_rename_preserve,
+        .dir_hard_link,
         => |*e| {
             const allocator = scheduler.allocator();
             defer allocator.free(e.op.new_path);
@@ -218,7 +221,6 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         inline .dir_create_dir,
         .dir_delete_file,
         .dir_delete_dir,
-        .dir_access,
         => |*e| {
             const allocator = scheduler.allocator();
             defer allocator.free(e.op.path);
@@ -227,6 +229,20 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
                 return Scheduler.resumeStateError(L, null, err) catch {};
 
             _ = Scheduler.resumeState(L, null, 0) catch {};
+        },
+        .dir_access => |*e| {
+            const allocator = scheduler.allocator();
+            defer allocator.free(e.op.path);
+
+            if (L.status() != .Yield)
+                return;
+
+            const ok = if (e.op.getResult()) |_| true else |err| switch (err) {
+                error.AccessDenied, error.PermissionDenied, error.FileNotFound, error.ReadOnlyFileSystem => false,
+                else => return Scheduler.resumeStateError(L, null, err) catch {},
+            };
+            L.pushboolean(ok);
+            _ = Scheduler.resumeState(L, null, 1) catch {};
         },
         .dir_sym_link,
         => |*e| {
@@ -679,6 +695,8 @@ pub fn lua_stat(self: *Dir, L: *VM.lua.State) !i32 {
         const stat = try self.dir.stat(Zune.io());
         try L.Zpushvalue(.{
             .kind = @tagName(stat.kind),
+            .inode = @as(f64, @floatFromInt(stat.inode)),
+            .nlink = @as(f64, @floatFromInt(stat.nlink)),
             .mode = @backingInt(stat.permissions),
             .block_size = stat.block_size,
             .changed_at = @as(f64, @floatFromInt(@as(i64, @truncate(stat.ctime.nanoseconds)))),
@@ -726,6 +744,8 @@ pub fn lua_statFile(self: *Dir, L: *VM.lua.State) !i32 {
         });
         try L.Zpushvalue(.{
             .kind = @tagName(stat.kind),
+            .inode = @as(f64, @floatFromInt(stat.inode)),
+            .nlink = @as(f64, @floatFromInt(stat.nlink)),
             .mode = @backingInt(stat.permissions),
             .block_size = stat.block_size,
             .changed_at = @as(f64, @floatFromInt(@as(i64, @truncate(stat.ctime.nanoseconds)))),
@@ -808,6 +828,57 @@ pub fn lua_symLink(self: *Dir, L: *VM.lua.State) !i32 {
     return L.yield(0) catch unreachable;
 }
 
+pub fn lua_hardLink(self: *Dir, L: *VM.lua.State) !i32 {
+    if (!self.mode.isOpen())
+        return L.Zerror("directory closed");
+
+    const old_path = try L.Zcheckvalue([]const u8, 2, null);
+    const new_dir = Dir.to(L, 3) orelse return L.Zerror("expected directory");
+    if (!new_dir.mode.isOpen())
+        return L.Zerror("directory closed");
+    const new_path = try L.Zcheckvalue([]const u8, 4, null);
+
+    const Options = struct {
+        follow_symlinks: bool = false,
+    };
+    const opts: Options = try L.Zcheckvalue(?Options, 5, null) orelse .{};
+
+    if (!L.isyieldable() or comptime builtin.os.tag == .windows) {
+        // [SYNC]
+        try self.dir.hardLink(old_path, new_dir.dir, new_path, Zune.io(), .{
+            .follow_symlinks = opts.follow_symlinks,
+        });
+        return 0;
+    }
+
+    const scheduler = Scheduler.fromState(L);
+    const allocator = scheduler.allocator();
+
+    const copy_old_path = try allocator.dupe(u8, old_path);
+    errdefer allocator.free(copy_old_path);
+    const copy_new_path = try allocator.dupe(u8, new_path);
+    errdefer allocator.free(copy_new_path);
+
+    // [ASYNC]
+    const async = try scheduler.createAsync();
+
+    async.* = .{
+        .ref = .init(L),
+        .op = .{
+            .dir_hard_link = .{
+                .dir_ref = .init(L, 3),
+                .op = .init(self.dir.handle, copy_old_path, new_dir.dir.handle, copy_new_path, .{
+                    .follow_symlinks = opts.follow_symlinks,
+                }),
+            },
+        },
+    };
+
+    self.startAsync(async, L, scheduler);
+
+    return L.yield(0) catch unreachable;
+}
+
 pub fn lua_readLink(self: *Dir, L: *VM.lua.State) !i32 {
     if (!self.mode.isOpen())
         return L.Zerror("directory closed");
@@ -857,22 +928,27 @@ pub fn lua_access(self: *Dir, L: *VM.lua.State) !i32 {
 
     const path = try L.Zcheckvalue([]const u8, 2, null);
 
-    const opts = try L.Zcheckvalue(struct {
+    const Options = struct {
         follow_symlinks: bool = true,
         read: bool = false,
         write: bool = false,
         execute: bool = false,
-    }, 3, null);
+    };
+    const opts: Options = try L.Zcheckvalue(?Options, 3, null) orelse .{};
 
     if (!L.isyieldable()) {
         // [SYNC]
-        try self.dir.access(Zune.io(), path, .{
+        const ok = if (self.dir.access(Zune.io(), path, .{
             .follow_symlinks = opts.follow_symlinks,
             .read = opts.read,
             .write = opts.write,
             .execute = opts.execute,
-        });
-        return 0;
+        })) |_| true else |err| switch (err) {
+            error.AccessDenied, error.PermissionDenied, error.FileNotFound, error.ReadOnlyFileSystem => false,
+            else => return err,
+        };
+        L.pushboolean(ok);
+        return 1;
     }
 
     const scheduler = Scheduler.fromState(L);
@@ -1263,26 +1339,16 @@ pub fn lua_deleteTree(self: *Dir, L: *VM.lua.State) !i32 {
     return 0;
 }
 
-pub fn lua_entries(self: *Dir, L: *VM.lua.State) !i32 {
+pub fn lua_iterate(self: *Dir, L: *VM.lua.State) !i32 {
     if (!self.mode.isOpen())
         return L.Zerror("directory closed");
     if (!self.mode.iterate)
         return L.Zerror("directory not opened for iteration");
 
-    var iter = self.dir.iterate();
+    var dir: Scripting.ValueReference(*Dir) = .init(L, 1, self);
+    errdefer dir.deref(L);
 
-    try L.newtable();
-    var i: i32 = 1;
-    while (try iter.next(Zune.io())) |entry| {
-        L.pushinteger(i);
-        try L.Zpushvalue(.{
-            .name = entry.name,
-            .kind = @tagName(entry.kind),
-        });
-        try L.rawset(-3);
-        i += 1;
-    }
-
+    _ = try Zune.objects.DirIterator.create(L, dir);
     return 1;
 }
 

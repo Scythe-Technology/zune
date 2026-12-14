@@ -1,11 +1,15 @@
 --!strict
 --!optimize 2
+--!native
 
+local io = zune.io
 local net = zune.net
 local task = zune.task
 local crypto = zune.crypto
 local mem = zune.mem
+local zdebug = zune.debug
 
+local ansi = require("@zune/ansi").auto()
 local spec = require("@zune/spec")
 
 local Encoding = require("./encoding")
@@ -15,9 +19,23 @@ local session = require("./session")
 local websocket = require("./websocket")
 
 local RECV_CHUNK = 8192
+local INLINE_BODY_LIMIT = 16384
+local STREAM_CHUNK = 65536
 local HEADER_LIMIT = 8192
 local URI_LIMIT = 256
 local HEADER_COUNT_LIMIT = 100
+
+local RESP_408 = "HTTP/1.1 408 Request Timeout\r\nConnection: close\r\n\r\n"
+local RESP_400 =
+    "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 11\r\n\r\nBad Request"
+local RESP_413 =
+    "HTTP/1.1 413 Content Too Large\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 17\r\n\r\nContent Too Large"
+local RESP_414 =
+    "HTTP/1.1 414 URI Too Large\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 13\r\n\r\nURI Too Large"
+local RESP_431 =
+    "HTTP/1.1 431 Request Header Fields Too Large\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 31\r\n\r\nRequest Header Fields Too Large"
+local RESP_500 =
+    "HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 31\r\n\r\nAn error occurred on the server"
 
 export type Response = Response.Response
 
@@ -62,6 +80,10 @@ export type ServeOptions = {
     websocket: websocket.ServerHandlers?,
 }
 
+type IdleSlot = {
+    deadline: number,
+}
+
 export type Server = {
     socket: Socket,
 
@@ -75,67 +97,208 @@ export type Server = {
 
     waiter: thread?,
     clients: { [Socket]: boolean },
+    idle_slots: { [Socket]: IdleSlot },
+    now: number,
+    sweep_thread: thread?,
     stop: (self: Server) -> (),
 }
 
-local function pull(conn: session.Session, buf: buffer, timeout: number): (number, boolean)
-    local ok, result = pcall(conn.read, conn, buf, 0, buffer.len(buf), timeout)
+local function sendBuf(socket: Socket, conn: session.Session?, buf: buffer | string, len: number): boolean
+    if conn then
+        if not conn.socket.open then
+            return false
+        end
+        local ok = pcall(conn.writeSlice, conn, buf, 0, len)
+        return ok
+    end
+    local written = 0
+    while written < len do
+        if not socket.open then
+            return false
+        end
+        local sent, err = socket:send(buf, written, len - written)
+        if err then
+            return false
+        end
+        if sent == 0 then
+            local this = coroutine.running()
+            task.defer(task.spawn, this)
+            coroutine.yield()
+        else
+            written += sent
+        end
+    end
+    return true
+end
+
+local function sendBufferArray(socket: Socket, conn: session.Session?, ba: BufferArray, total: number): boolean
+    local chunk = buffer.create(math.min(STREAM_CHUNK, total))
+    local offset = 0
+    while offset < total do
+        local take = math.min(STREAM_CHUNK, total - offset)
+        local got, err = ba:readPositional(offset, chunk, 0, take)
+        if err or got == 0 then
+            return false
+        end
+        if not sendBuf(socket, conn, chunk, got) then
+            return false
+        end
+        offset += got
+    end
+    return true
+end
+
+local function rejectParseError(socket: Socket, conn: session.Session?, err: any)
+    if err == "too many headers" or err == "header too large" then
+        sendBuf(socket, conn, RESP_431, #RESP_431)
+    elseif err == "body too large" then
+        sendBuf(socket, conn, RESP_413, #RESP_413)
+    elseif err == "URI too large" then
+        sendBuf(socket, conn, RESP_414, #RESP_414)
+    end
+end
+
+local function expireSocket(sock: Socket)
+    if sock.open then
+        sendBuf(sock, nil, RESP_408, #RESP_408)
+        if sock.open then
+            pcall(sock.close, sock)
+        end
+    end
+end
+
+local function sweepLoop(server: Server, tick: number)
+    while not server.stopped do
+        task.wait(tick)
+        if server.stopped then
+            break
+        end
+        local now = os.clock()
+        server.now = now
+        for sock, slot in server.idle_slots do
+            if now >= slot.deadline then
+                slot.deadline = math.huge
+                task.spawn(expireSocket, sock)
+            end
+        end
+    end
+end
+
+local function pullTls(
+    conn: session.Session,
+    buf: buffer,
+    offset: number,
+    count: number,
+    timeout: number
+): (number, boolean)
+    local ok, result = pcall(conn.read, conn, buf, offset, count, timeout)
     if not ok then
-        local name: string = result :: any
-        if name == "timed out" then
+        local err: any = result
+        if err == "timed out" then
             return 0, true
         end
-        if name and name ~= "connection closed" and not session.isClosed(name) then
-            print(`Error(Unhandled): {name}`)
+        if err and err ~= "connection closed" and not session.isClosed(err) then
+            print(`Error(Unhandled): {err}`)
         end
         return 0, false
     end
     return result, false
 end
 
-local function send(conn: session.Session, message: string | buffer)
-    if not conn.socket.open then
-        return
+local function pullChunk(
+    server: Server,
+    socket: Socket,
+    conn: session.Session?,
+    idle_slot: IdleSlot?,
+    buf: buffer,
+    offset: number,
+    count: number,
+    timeout: number
+): (number, boolean)
+    if conn then
+        return pullTls(conn, buf, offset, count, timeout)
     end
-    pcall(conn.write, conn, message)
+    if idle_slot and timeout > 0 then
+        idle_slot.deadline = server.now + timeout
+    end
+    local read_n, err = socket:recv(buf, offset, count)
+    if idle_slot then
+        idle_slot.deadline = math.huge
+    end
+    if err then
+        if not session.isClosed(err) then
+            print(`Error(Unhandled): {err}`)
+        end
+        return 0, false
+    end
+    return read_n, false
 end
 
-local function sendTimeout(conn: session.Session)
-    local tls = conn.tls
-    if tls and not tls.established then
-        return
+local function readExactBody(
+    server: Server,
+    socket: Socket,
+    conn: session.Session?,
+    idle_slot: IdleSlot?,
+    timeout: number,
+    init_buf: buffer,
+    init_off: number,
+    init_len: number,
+    total: number
+): ((buffer | BufferArray)?, boolean)
+    if total <= mem.MAX_SIZE then
+        local dest = buffer.create(total)
+        if init_len > 0 then
+            buffer.copy(dest, 0, init_buf, init_off, init_len)
+        end
+        local got = init_len
+        while got < total do
+            if not socket.open then
+                return nil, false
+            end
+            local n, timed_out = pullChunk(server, socket, conn, idle_slot, dest, got, total - got, timeout)
+            if timed_out then
+                return nil, true
+            end
+            if n == 0 then
+                return nil, false
+            end
+            got += n
+        end
+        return dest, false
     end
-    send(
-        conn,
-        Response.from({
-            status = 408,
-            reason = "Request Timeout",
-            headers = {
-                ["Connection"] = "close",
-            },
-        })
-    )
-end
 
-local function reject(conn: session.Session, code: number, reason: string, body: string?)
-    local headers: { [string]: string } = {
-        ["Connection"] = "close",
-    }
-    if body then
-        headers["Content-Type"] = "text/plain"
+    local dest = io.createBufferArray({ limit = total })
+    if init_len > 0 then
+        local _, err = dest:append(init_buf, init_off, init_len)
+        if err then
+            return nil, false
+        end
     end
-    send(
-        conn,
-        Response.from({
-            status = code,
-            reason = reason,
-            headers = headers,
-            body = body,
-        })
-    )
+    local scratch = buffer.create(STREAM_CHUNK)
+    local got = init_len
+    while got < total do
+        if not socket.open then
+            return nil, false
+        end
+        local n, timed_out =
+            pullChunk(server, socket, conn, idle_slot, scratch, 0, math.min(STREAM_CHUNK, total - got), timeout)
+        if timed_out then
+            return nil, true
+        end
+        if n == 0 then
+            return nil, false
+        end
+        local _, append_err = dest:append(scratch, 0, n)
+        if append_err then
+            return nil, false
+        end
+        got += n
+    end
+    return dest, false
 end
 
 local function listen(
+    server: Server,
     socket: Socket,
     tls: CryptoTls?,
     max_body_size: number,
@@ -144,128 +307,282 @@ local function listen(
     keep_alive_enabled: boolean,
     callback: (request: Request.Request) -> string | Response,
     handlers: websocket.ServerHandlers?
-)
-    local function idleSeconds(requests: number): number
-        if requests > 0 and keep_alive_timeout > 0 then
-            return keep_alive_timeout
+): any
+    local conn: session.Session? = nil
+    local idle_slot: IdleSlot? = nil
+    if tls then
+        local ok, accepted = pcall(session.accept, socket, tls, client_timeout)
+        if not ok then
+            local err: any = accepted
+            if err ~= "timed out" and err ~= "connection closed" and not session.isClosed(err) then
+                print(`Error(Unhandled): {err}`)
+            end
+            return
         end
-        return client_timeout
+        conn = accepted
+    elseif client_timeout > 0 or keep_alive_timeout > 0 then
+        local slot: IdleSlot = { deadline = math.huge }
+        idle_slot = slot
+        server.idle_slots[socket] = slot
     end
 
-    local ok, conn = pcall(session.accept, socket, tls, idleSeconds(0))
-    if not ok then
-        local name: string = conn :: any
-        if name ~= "timed out" and name ~= "connection closed" and not session.isClosed(name) then
-            print(`Error(Unhandled): {name}`)
-        end
-        return
-    end
-
-    local parser = Request.newParser({
-        uri = URI_LIMIT,
-        headers = HEADER_COUNT_LIMIT,
-        header_bytes = HEADER_LIMIT,
-        body = max_body_size,
-    })
+    local parser: Request.Parser? = nil
     local requests = 0
-    local recv_buf = buffer.create(RECV_CHUNK)
-    local pending: buffer? = nil
+    local recv_buf, send_buf = buffer.create(RECV_CHUNK), buffer.create(4096)
+
+    local pending_buf: buffer? = nil
+    local pending_pos, pending_len = 0, 0
 
     local cached_text: string? = nil
-    local cached_wire: string? = nil
+    local cached_len = 0
 
     while socket.open do
-        local chunk: buffer
-        if pending then
-            chunk = pending
-            pending = nil
+        local chunk_buf: buffer
+        local chunk_off: number
+        local chunk_len: number
+
+        local timeout = if requests > 0 and keep_alive_timeout > 0 then keep_alive_timeout else client_timeout
+        if pending_buf then
+            chunk_buf, chunk_off, chunk_len = pending_buf, pending_pos, pending_len
+            pending_buf = nil
         else
-            local n, timed_out = pull(conn, recv_buf, idleSeconds(requests))
+            local n: number
+            local timed_out = false
+            if conn then
+                n, timed_out = pullTls(conn, recv_buf, 0, RECV_CHUNK, timeout)
+            else
+                if idle_slot and timeout > 0 then
+                    idle_slot.deadline = server.now + timeout
+                end
+                local got, err = socket:recv(recv_buf, 0, RECV_CHUNK)
+                if idle_slot then
+                    idle_slot.deadline = math.huge
+                end
+                if err then
+                    if not session.isClosed(err) then
+                        print(`Error(Unhandled): {err}`)
+                    end
+                    n = 0
+                else
+                    n = got
+                end
+            end
             if timed_out then
-                sendTimeout(conn)
+                if not tls or tls.established then
+                    sendBuf(socket, conn, RESP_408, #RESP_408)
+                end
                 break
             end
             if n == 0 or not socket.open then
                 break
             end
-            chunk = mem.slice(recv_buf, 0, n)
+            chunk_buf, chunk_off, chunk_len = recv_buf, 0, n
         end
 
-        local parsed_ok, parsed = pcall(Request.parse, parser, chunk)
-        if not parsed_ok then
-            local err = parsed :: any
-            if err == "too many headers" or err == "header too large" then
-                reject(conn, 431, "Request Header Fields Too Large", "Request Header Fields Too Large")
-            elseif err == "body too large" then
-                reject(conn, 413, "Content Too Large", "Content Too Large")
-            elseif err == "URI too large" then
-                reject(conn, 414, "URI Too Large", "URI Too Large")
+        local method, path = "", ""
+        local uri_encoded = false
+        local headers: { [string]: string }
+        local body: (buffer | BufferArray)? = nil
+        local keep_alive = false
+        local active_buf: buffer? = nil
+        local spill_pos, spill_size = 0, 0
+        local fast_done = false
+
+        if not parser then
+            local next_pos, m_or_err, uri, encoded, req_ka, hdrs, content_len, chunked =
+                net.http.parseRequestHead(chunk_buf, chunk_off, chunk_len, URI_LIMIT, HEADER_COUNT_LIMIT, HEADER_LIMIT)
+            if next_pos and m_or_err and uri and hdrs and content_len then
+                if content_len > max_body_size then
+                    sendBuf(socket, conn, RESP_413, #RESP_413)
+                    break
+                end
+                if not chunked then
+                    local chunk_end = chunk_off + chunk_len
+                    local avail = chunk_end - next_pos
+                    method = m_or_err
+                    path = uri
+                    uri_encoded = encoded == true
+                    headers = hdrs
+                    keep_alive = keep_alive_enabled and req_ka == true
+                    if content_len <= 0 then
+                        active_buf = chunk_buf
+                        spill_pos, spill_size = next_pos, chunk_end
+                        fast_done = true
+                    elseif avail >= content_len then
+                        local b = buffer.create(content_len)
+                        buffer.copy(b, 0, chunk_buf, next_pos, content_len)
+                        body = b
+                        active_buf = chunk_buf
+                        spill_pos, spill_size = next_pos + content_len, chunk_end
+                        fast_done = true
+                    else
+                        local read_body, body_timed_out = readExactBody(
+                            server,
+                            socket,
+                            conn,
+                            idle_slot,
+                            timeout,
+                            chunk_buf,
+                            next_pos,
+                            avail,
+                            content_len
+                        )
+                        if body_timed_out then
+                            if not tls or tls.established then
+                                sendBuf(socket, conn, RESP_408, #RESP_408)
+                            end
+                            break
+                        end
+                        if not read_body then
+                            break
+                        end
+                        body = read_body
+                        fast_done = true
+                    end
+                end
+            elseif m_or_err then
+                rejectParseError(socket, conn, m_or_err)
+                break
             end
-            break
-        end
-        if parsed ~= true then
-            continue
         end
 
-        local method = parser.method
-        local path = parser.uri
-        if not method or not path then
-            break
+        if not fast_done then
+            local p = parser
+                or Request.newParser({
+                    uri = URI_LIMIT,
+                    headers = HEADER_COUNT_LIMIT,
+                    header_bytes = HEADER_LIMIT,
+                    body = max_body_size,
+                })
+            parser = p
+            local parsed_ok, parsed = pcall(Request.parse, p, mem.slice(chunk_buf, chunk_off, chunk_len))
+            if not parsed_ok then
+                rejectParseError(socket, conn, parsed)
+                break
+            end
+            if parsed ~= true then
+                continue
+            end
+            if not p.method or not p.uri then
+                break
+            end
+            method = p.method
+            path = p.uri
+            uri_encoded = mem.findScalar(path, 37) ~= nil -- '%'
+            headers = p.headers
+            body = p.body
+            keep_alive = keep_alive_enabled and Request.canKeepAlive(p)
+            local spill = p.spill
+            if spill then
+                active_buf = spill
+                spill_pos = 0
+                spill_size = buffer.len(spill)
+            end
+            Request.resetParser(p)
+            parser = nil
         end
 
         requests += 1
-        local path_or_err: string
-        if mem.findScalar(path, 37) == nil then -- '%'
-            path_or_err = path
-        else
+        if uri_encoded then
             local decoded_ok, decoded = pcall(Encoding.url.decode, path)
             if not decoded_ok then
-                reject(conn, 400, "Bad Request", "Bad Request")
+                sendBuf(socket, conn, RESP_400, #RESP_400)
                 break
             end
-            path_or_err = decoded
+            path = decoded
         end
 
-        local keep_alive = keep_alive_enabled and Request.canKeepAlive(parser)
         local incoming: Request.Request = {
             method = method,
-            path = path_or_err,
-            headers = parser.headers :: any,
-            body = parser.body,
+            path = path,
+            headers = headers,
+            body = body,
         }
-        local spill = parser.spill
-        Request.resetParser(parser)
 
         if handlers and websocket.handles(method, incoming.headers) then
-            websocket.accept(conn, incoming, spill, handlers)
-            return
+            if idle_slot then
+                server.idle_slots[socket] = nil
+            end
+            local spill: buffer? = nil
+            if active_buf and spill_pos < spill_size then
+                spill = mem.slice(active_buf, spill_pos, spill_size - spill_pos)
+            end
+            local ws_conn = conn or session.wrap(socket)
+            websocket.accept(ws_conn, incoming, spill, handlers)
+            return nil
         end
 
-        local call_ok, response = xpcall(callback, function(_err) end, incoming)
+        local call_ok, response = pcall(callback, incoming)
         if not call_ok then
-            reject(conn, 500, "Internal Server Error", "An error occurred on the server")
+            sendBuf(socket, conn, RESP_500, #RESP_500)
             break
         end
-        if spec.string(response) then
-            local text = response :: string
-            local wire = cached_wire
-            if not wire or cached_text ~= text then
-                wire = Response.from({ body = text })
-                cached_text = text
-                cached_wire = wire
+        if type(response) == "string" then
+            local text_len = #response
+            if text_len <= INLINE_BODY_LIMIT then
+                if cached_text ~= response then
+                    send_buf, cached_len = Response.writeText(send_buf, response)
+                    cached_text = response
+                end
+                if not sendBuf(socket, conn, send_buf, cached_len) then
+                    break
+                end
+            else
+                cached_text = nil
+                local head_len: number
+                send_buf, head_len = Response.writeHead(send_buf, { status = 200 }, text_len)
+                if not sendBuf(socket, conn, send_buf, head_len) or not sendBuf(socket, conn, response, text_len) then
+                    break
+                end
             end
-            send(conn, wire :: string)
-        elseif spec.table(response) then
-            send(conn, Response.from(response :: Response))
+        elseif type(response) == "table" then
+            cached_text = nil
+            local res_body = response.body
+            local len: number
+            if not res_body then
+                send_buf, len = Response.writeHead(send_buf, response, -1)
+                if not sendBuf(socket, conn, send_buf, len) then
+                    break
+                end
+            elseif type(res_body) == "string" or type(res_body) == "buffer" then
+                local blen = if type(res_body) == "buffer" then buffer.len(res_body) else #res_body
+                if blen <= INLINE_BODY_LIMIT then
+                    send_buf, len = Response.writeInto(send_buf, response)
+                    if not sendBuf(socket, conn, send_buf, len) then
+                        break
+                    end
+                else
+                    send_buf, len = Response.writeHead(send_buf, response, blen)
+                    if not sendBuf(socket, conn, send_buf, len) or not sendBuf(socket, conn, res_body, blen) then
+                        break
+                    end
+                end
+            elseif typeof(res_body) == "BufferArray" then
+                local blen = res_body.len
+                send_buf, len = Response.writeHead(send_buf, response, blen)
+                if not sendBuf(socket, conn, send_buf, len) then
+                    break
+                end
+                if blen > 0 and not sendBufferArray(socket, conn, res_body, blen) then
+                    break
+                end
+            else
+                sendBuf(socket, conn, RESP_500, #RESP_500)
+                break
+            end
         else
-            reject(conn, 500, "Internal Server Error", "An error occurred on the server")
+            sendBuf(socket, conn, RESP_500, #RESP_500)
             break
         end
         if not keep_alive then
             break
         end
-        pending = spill
+        if active_buf and spill_pos < spill_size then
+            pending_buf, pending_pos, pending_len = active_buf, spill_pos, spill_size - spill_pos
+        end
     end
+
+    return nil
 end
 
 local function noteQuiet(server: Server)
@@ -282,19 +599,16 @@ end
 local function waitUntilQuiet(self: Server)
     while self.running or self.active > 0 do
         self.waiter = coroutine.running()
-        if not self.running and self.active == 0 then
-            self.waiter = nil
-            return
-        end
         coroutine.yield()
     end
 end
 
 local function finishConnection(server: Server, socket: Socket)
     server.clients[socket] = nil
-    pcall(function()
-        socket:close()
-    end)
+    server.idle_slots[socket] = nil
+    if socket.open then
+        pcall(socket.close, socket)
+    end
     server.active -= 1
     if server.waiting and server.thread and coroutine.status(server.thread) == "suspended" then
         server.waiting = false
@@ -303,12 +617,57 @@ local function finishConnection(server: Server, socket: Socket)
     noteQuiet(server)
 end
 
+local function formatTrace(e: any): string
+    return `{ansi.paint(ansi.red, "error")}: {tostring(e)}\n{zdebug.dumpStacktrace(2)}`
+end
+
+local function runConnection(
+    server: Server,
+    conn: Socket,
+    tls_auth: TlsCertKeyPair?,
+    max_body_size: number,
+    client_timeout: number,
+    keep_alive_timeout: number,
+    keep_alive_enabled: boolean,
+    callback: (request: Request.Request) -> string | Response,
+    handlers: websocket.ServerHandlers?
+)
+    local tls: CryptoTls? = nil
+    if tls_auth then
+        tls = crypto.tls.createServer({
+            auth = tls_auth,
+        })
+    end
+    local call_ok, call_err = xpcall(
+        listen,
+        formatTrace,
+        server,
+        conn,
+        tls,
+        max_body_size,
+        client_timeout,
+        keep_alive_timeout,
+        keep_alive_enabled,
+        callback,
+        handlers
+    )
+    if not call_ok then
+        print(call_err)
+    end
+    finishConnection(server, conn)
+end
+
 local function stopServer(self: Server)
     if not self.stopped then
         self.stopped = true
-        pcall(function()
-            self.socket:close()
-        end)
+        local sweep = self.sweep_thread
+        if sweep then
+            self.sweep_thread = nil
+            pcall(task.cancel, sweep)
+        end
+        if self.socket.open then
+            pcall(self.socket.close, self.socket)
+        end
         if self.waiting and self.thread and coroutine.status(self.thread) == "suspended" then
             self.waiting = false
             task.spawn(self.thread)
@@ -318,12 +677,68 @@ local function stopServer(self: Server)
             table.insert(pending, sock)
         end
         for _, sock in pending do
-            pcall(function()
-                sock:close()
-            end)
+            if sock.open then
+                pcall(sock.close, sock)
+            end
         end
     end
     waitUntilQuiet(self)
+end
+
+local function acceptLoop(
+    server: Server,
+    tls_auth: TlsCertKeyPair?,
+    max_body_size: number,
+    max_connections: number,
+    client_timeout: number,
+    keep_alive_timeout: number,
+    keep_alive_enabled: boolean,
+    callback: (request: Request.Request) -> string | Response,
+    handlers: websocket.ServerHandlers?
+): any
+    local listener = server.socket
+    local accept = listener.accept
+    while not server.stopped do
+        if server.active >= max_connections then
+            server.waiting = true
+            coroutine.yield()
+            server.waiting = false
+            continue
+        end
+        local accepted_ok, conn = pcall(accept, listener, nil)
+        if not accepted_ok then
+            if not server.stopped and conn and not session.isClosed(conn) then
+                print(`Error(Unhandled): {conn}`)
+            end
+            server.stopped = true
+            break
+        end
+        if server.stopped then
+            if conn.open then
+                pcall(conn.close, conn)
+            end
+            break
+        end
+        conn:setNoDelay(true)
+        if server.active == 0 then
+            server.now = os.clock()
+        end
+        server.active += 1
+        server.clients[conn] = true
+        task.spawn(
+            runConnection,
+            server,
+            conn,
+            tls_auth,
+            max_body_size,
+            client_timeout,
+            keep_alive_timeout,
+            keep_alive_enabled,
+            callback,
+            handlers
+        )
+    end
+    return nil
 end
 
 local function startServer(
@@ -339,67 +754,21 @@ local function startServer(
 )
     server.running = true
     server.thread = coroutine.running()
-    local ok, err = xpcall(function(): any
-        while not server.stopped do
-            if server.active >= max_connections then
-                server.waiting = true
-                coroutine.yield()
-                server.waiting = false
-                continue
-            end
-            local accepted_ok, conn = pcall(function()
-                return server.socket:accept()
-            end)
-            if not accepted_ok then
-                local name: string = conn :: any
-                if not server.stopped and name and not session.isClosed(name) and not session.isClosed(conn) then
-                    print(`Error(Unhandled): {name}`)
-                end
-                server.stopped = true
-                break
-            end
-            if server.stopped then
-                pcall(function()
-                    conn:close()
-                end)
-                break
-            end
-            conn:setNoDelay(true)
-            server.active += 1
-            server.clients[conn] = true
-            task.spawn(function()
-                local call_ok, call_err = xpcall(function(): any
-                    local tls: CryptoTls? = nil
-                    if tls_auth then
-                        tls = crypto.tls.createServer({
-                            auth = tls_auth,
-                        })
-                    end
-                    return listen(
-                        conn,
-                        tls,
-                        max_body_size,
-                        client_timeout,
-                        keep_alive_timeout,
-                        keep_alive_enabled,
-                        callback,
-                        handlers
-                    )
-                end, function(e)
-                    return debug.traceback(e, 2)
-                end)
-                if not call_ok then
-                    print(`error: {call_err}`)
-                end
-                finishConnection(server, conn)
-            end)
-        end
-        return
-    end, function(e)
-        return debug.traceback(e, 2)
-    end)
+    local ok, err = xpcall(
+        acceptLoop,
+        formatTrace,
+        server,
+        tls_auth,
+        max_body_size,
+        max_connections,
+        client_timeout,
+        keep_alive_timeout,
+        keep_alive_enabled,
+        callback,
+        handlers
+    )
     if not ok then
-        print(`error: {err}`)
+        print(err)
         server.stopped = true
     end
     server.running = false
@@ -411,12 +780,12 @@ local server = {}
 function server.serve(opts: ServeOptions): Server
     assert((spec.table(opts)), "expected opts to be a table")
 
-    local port = if opts.port == nil then 80 else opts.port
+    local port = if not opts.port then 80 else opts.port
     local address = opts.address or "127.0.0.1"
     local max_backlog = opts.max_backlog or 512
     local max_body_size = opts.max_body_size or 4096
     local reuse_address = opts.reuse_address or false
-    local client_timeout = if opts.client_timeout == nil then 60 else opts.client_timeout
+    local client_timeout = if not opts.client_timeout then 60 else opts.client_timeout
     local max_connections = opts.max_connections or 1024
     local keep_alive = opts.keep_alive or { enabled = true, timeout = 0 }
     local callback = opts.request
@@ -480,8 +849,20 @@ function server.serve(opts: ServeOptions): Server
         port = bound.port or port,
         waiter = nil,
         clients = {},
+        idle_slots = {},
+        now = os.clock(),
+        sweep_thread = nil,
         stop = stopServer,
     }
+
+    if not tls_auth and (client_timeout > 0 or keep_alive_timeout > 0) then
+        local min_timeout = client_timeout
+        if keep_alive_timeout > 0 and (min_timeout <= 0 or keep_alive_timeout < min_timeout) then
+            min_timeout = keep_alive_timeout
+        end
+        local tick = math.clamp(min_timeout / 4, 0.05, 1.0)
+        self.sweep_thread = task.spawn(sweepLoop, self, tick)
+    end
 
     task.spawn(
         startServer,

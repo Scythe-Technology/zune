@@ -268,7 +268,7 @@ test("echo, fragments, and close", function()
             table.insert(kinds, type(message))
             if type(message) == "buffer" then
                 table.insert(messages, buffer.tostring(message))
-            else
+            elseif type(message) == "string" then
                 table.insert(messages, message)
             end
         end,
@@ -541,7 +541,7 @@ test("server upgrade", function()
         message = function(_sock, message)
             if type(message) == "buffer" then
                 table.insert(client_events, buffer.tostring(message))
-            else
+            elseif type(message) == "string" then
                 table.insert(client_events, message)
             end
         end,

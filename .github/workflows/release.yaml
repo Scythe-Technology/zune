@@ -45,56 +45,62 @@ jobs:
           - name: Linux aarch64 (musl)
             target: aarch64-linux-musl
             artifact: zune-linux-aarch64-musl
-          - name: Linux riscv64
-            target: riscv64-linux
-            artifact: zune-linux-riscv64
-          - name: Linux powerpc64le
-            target: powerpc64le-linux
-            artifact: zune-linux-powerpc64le
-          - name: Windows x86_64
-            target: x86_64-windows
-            artifact: zune-windows-x86_64
+          - name: Linux riscv64 (gnu)
+            target: riscv64-linux-gnu
+            artifact: zune-linux-riscv64-gnu
+          - name: Linux riscv64 (musl)
+            target: riscv64-linux-musl
+            artifact: zune-linux-riscv64-musl
+          - name: Linux powerpc64le (gnu)
+            target: powerpc64le-linux-gnu
+            artifact: zune-linux-powerpc64le-gnu
+          - name: Linux powerpc64le (musl)
+            target: powerpc64le-linux-musl
+            artifact: zune-linux-powerpc64le-musl
+          - name: Windows x86_64 (gnu)
+            target: x86_64-windows-gnu
+            artifact: zune-windows-x86_64-gnu
             ext: .exe
-          - name: Windows aarch64
-            target: aarch64-windows
-            artifact: zune-windows-aarch64
+          - name: Windows aarch64 (gnu)
+            target: aarch64-windows-gnu
+            artifact: zune-windows-aarch64-gnu
             ext: .exe
-          - name: macOS x86_64
-            target: x86_64-macos
-            artifact: zune-macos-x86_64
-          - name: macOS aarch64
-            target: aarch64-macos
-            artifact: zune-macos-aarch64
-          - name: FreeBSD x86_64
-            target: x86_64-freebsd
-            artifact: zune-freebsd-x86_64
-          - name: FreeBSD aarch64
-            target: aarch64-freebsd
-            artifact: zune-freebsd-aarch64
-          - name: FreeBSD riscv64
-            target: riscv64-freebsd
-            artifact: zune-freebsd-riscv64
-          - name: FreeBSD powerpc64le
-            target: powerpc64le-freebsd
-            artifact: zune-freebsd-powerpc64le
-          - name: OpenBSD x86_64
-            target: x86_64-openbsd
-            artifact: zune-openbsd-x86_64
-          - name: OpenBSD aarch64
-            target: aarch64-openbsd
-            artifact: zune-openbsd-aarch64
-          - name: OpenBSD riscv64
-            target: riscv64-openbsd
-            artifact: zune-openbsd-riscv64
-          - name: NetBSD x86_64
-            target: x86_64-netbsd
-            artifact: zune-netbsd-x86_64
-          - name: NetBSD aarch64
-            target: aarch64-netbsd
-            artifact: zune-netbsd-aarch64
-          - name: NetBSD riscv64
-            target: riscv64-netbsd
-            artifact: zune-netbsd-riscv64
+          - name: macOS x86_64 (none)
+            target: x86_64-macos-none
+            artifact: zune-macos-x86_64-none
+          - name: macOS aarch64 (none)
+            target: aarch64-macos-none
+            artifact: zune-macos-aarch64-none
+          - name: FreeBSD x86_64 (none)
+            target: x86_64-freebsd-none
+            artifact: zune-freebsd-x86_64-none
+          - name: FreeBSD aarch64 (none)
+            target: aarch64-freebsd-none
+            artifact: zune-freebsd-aarch64-none
+          - name: FreeBSD riscv64 (none)
+            target: riscv64-freebsd-none
+            artifact: zune-freebsd-riscv64-none
+          - name: FreeBSD powerpc64le (none)
+            target: powerpc64le-freebsd-none
+            artifact: zune-freebsd-powerpc64le-none
+          - name: OpenBSD x86_64 (none)
+            target: x86_64-openbsd-none
+            artifact: zune-openbsd-x86_64-none
+          - name: OpenBSD aarch64 (none)
+            target: aarch64-openbsd-none
+            artifact: zune-openbsd-aarch64-none
+          - name: OpenBSD riscv64 (none)
+            target: riscv64-openbsd-none
+            artifact: zune-openbsd-riscv64-none
+          - name: NetBSD x86_64 (none)
+            target: x86_64-netbsd-none
+            artifact: zune-netbsd-x86_64-none
+          - name: NetBSD aarch64 (none)
+            target: aarch64-netbsd-none
+            artifact: zune-netbsd-aarch64-none
+          - name: NetBSD riscv64 (none)
+            target: riscv64-netbsd-none
+            artifact: zune-netbsd-riscv64-none
 
     name: ${{ matrix.name }}
     timeout-minutes: 20

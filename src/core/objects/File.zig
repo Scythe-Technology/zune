@@ -118,6 +118,8 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
             L.Zpushvalue(.{
                 .kind = @tagName(stat.kind),
+                .inode = @as(f64, @floatFromInt(stat.inode)),
+                .nlink = @as(f64, @floatFromInt(stat.nlink)),
                 .mode = stat.mode,
                 .block_size = stat.block_size,
                 .changed_at = @as(f64, @floatFromInt(stat.ctime)),
@@ -360,6 +362,8 @@ pub fn lua_stat(self: *File, L: *VM.lua.State) !i32 {
         const stat = try self.file.stat(Zune.io());
         try L.Zpushvalue(.{
             .kind = @tagName(stat.kind),
+            .inode = @as(f64, @floatFromInt(stat.inode)),
+            .nlink = @as(f64, @floatFromInt(stat.nlink)),
             .mode = @backingInt(stat.permissions),
             .block_size = stat.block_size,
             .changed_at = @as(f64, @floatFromInt(@as(i64, @truncate(stat.ctime.nanoseconds)))),
@@ -665,10 +669,12 @@ pub fn lua_lock(self: *File, L: *VM.lua.State) !i32 {
         const lockType = L.tostring(2) orelse unreachable;
         if (std.mem.eql(u8, lockType, "shared")) {
             lockOpt = .shared;
-        } else if (!std.mem.eql(u8, lockType, "exclusive")) {
+        } else if (std.mem.eql(u8, lockType, "exclusive")) {
             lockOpt = .exclusive;
-        } else if (!std.mem.eql(u8, lockType, "none")) {
+        } else if (std.mem.eql(u8, lockType, "none")) {
             lockOpt = .none;
+        } else {
+            return L.Zerror("invalid lock mode");
         }
     }
     L.pushboolean(try self.file.tryLock(Zune.io(), lockOpt));
@@ -734,6 +740,60 @@ pub fn lua_sync(self: *File, L: *VM.lua.State) !i32 {
     self.startAsync(async, L, scheduler);
 
     return L.yield(0) catch unreachable;
+}
+
+pub fn lua_mmap(self: *File, L: *VM.lua.State) !i32 {
+    if (!self.mode.isOpen())
+        return L.Zerror("file closed");
+    switch (self.kind) {
+        .File => {},
+        .Pipe => return L.Zerror("not a regular file"),
+    }
+
+    const Options = struct {
+        len: ?u53 = null,
+        offset: u53 = 0,
+        read: bool = true,
+        write: bool = false,
+        populate: bool = true,
+    };
+    const opts: Options = try L.Zcheckvalue(?Options, 2, null) orelse .{};
+
+    if (opts.read and !self.mode.canRead())
+        return L.Zerror("file not open for reading");
+    if (opts.write and !self.mode.canWrite())
+        return L.Zerror("file not open for writing");
+
+    const offset: u64 = opts.offset;
+    const page_size = std.heap.pageSize();
+    if (offset % page_size != 0)
+        return L.Zerror("offset must be page-aligned");
+
+    const len: usize = if (opts.len) |n| @truncate(n) else blk: {
+        const file_len = try self.file.length(Zune.io());
+        if (offset > file_len)
+            return L.Zerror("offset exceeds file size");
+        break :blk @intCast(file_len - offset);
+    };
+    if (len == 0)
+        return L.Zerror("mapping length must be greater than 0");
+
+    var mm = try self.file.createMemoryMap(Zune.io(), .{
+        .len = len,
+        .offset = offset,
+        .protection = .{
+            .read = opts.read,
+            .write = opts.write,
+        },
+        .populate = opts.populate,
+    });
+    errdefer mm.destroy(Zune.io());
+
+    var file_ref: Scripting.Reference = .init(L, 1);
+    errdefer file_ref.deref(L);
+
+    _ = try Zune.objects.FileMemoryMap.create(L, mm, file_ref, opts.read, opts.write);
+    return 1;
 }
 
 pub fn lua_close(self: *File, L: *VM.lua.State) !i32 {

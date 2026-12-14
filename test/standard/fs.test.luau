@@ -95,7 +95,7 @@ describe("cwd", function()
     test("does not iterate", function()
         local function check()
             expect(function()
-                cwd:entries()
+                cwd:iterate()
             end).toThrow("directory not opened for iteration")
 
             expect(function()
@@ -104,7 +104,7 @@ describe("cwd", function()
 
             local plain = cwd:openDir(TEMP_DIR)
             expect(function()
-                plain:entries()
+                plain:iterate()
             end).toThrow("directory not opened for iteration")
             plain:close()
         end
@@ -326,12 +326,25 @@ describe("dir", function()
         end)
     end)
 
-    test("entries", function()
+    test("iterate", function()
+        local function collect(dir: Dir): { DirectoryEntry }
+            local list: { DirectoryEntry } = {}
+            local iter = dir:iterate()
+            while true do
+                local entry = iter:next()
+                if not entry then
+                    break
+                end
+                table.insert(list, entry)
+            end
+            return list
+        end
+
         local function list(name: string)
             local dir = root:openDir(name, {
                 iterate = true,
             })
-            local result = dir:entries()
+            local result = collect(dir)
             dir:close()
             expect(result).toBe(expect.any("table"))
             expect(result).toBe(expect.similar({ { name = "bar", kind = "directory" } }))
@@ -339,7 +352,7 @@ describe("dir", function()
             local nested = root:openDir(`{name}/bar/luau`, {
                 iterate = true,
             })
-            local empty = nested:entries()
+            local empty = collect(nested)
             nested:close()
             expect(empty).toBe(expect.any("table"))
             expect(empty).toBe(expect.similar({}))
@@ -390,6 +403,8 @@ end)
 local function expectStat(stat: any, kind: string)
     expect(stat).toBe(expect.any("table"))
     expect(stat).toBe(expect.similar({
+        inode = expect.any("number"),
+        nlink = expect.any("number"),
         changed_at = expect.any("number"),
         modified_at = expect.any("number"),
         accessed_at = expect.any("number"),
@@ -422,6 +437,128 @@ test("stat", function()
     luau.sync(function()
         check("stat-sync")
     end)
+end)
+
+test("hardLink and access", function()
+    if platform.os == "windows" then
+        error("SkipTest", 0)
+    end
+    local function check(name: string)
+        root:createDir(name)
+        writeFile(root, `{name}/origin.txt`, "hard link payload")
+
+        expect(root:access(`{name}/origin.txt`)).toBe(true)
+        expect(root:access(`{name}/origin.txt`, { read = true })).toBe(true)
+        expect(root:access(`{name}/missing.txt`)).toBe(false)
+
+        root:hardLink(`{name}/origin.txt`, root, `{name}/linked.txt`)
+        expect(readFile(root, `{name}/linked.txt`)).toBe("hard link payload")
+
+        local st_origin = root:statFile(`{name}/origin.txt`)
+        local st_linked = root:statFile(`{name}/linked.txt`)
+        expect(st_origin.inode).toBe(st_linked.inode)
+        expect(st_origin.nlink).toBe(2)
+
+        local f = root:openFile(`{name}/origin.txt`, { mode = "rw" })
+        expect(f:lock("shared")).toBe(true)
+        expect(f:lock("exclusive")).toBe(true)
+        expect(f:lock("none")).toBe(true)
+        expect(function()
+            f:lock("bogus" :: any)
+        end).toThrow("invalid lock mode")
+        f:unlock()
+        f:close()
+
+        root:deleteFile(`{name}/linked.txt`)
+        root:deleteFile(`{name}/origin.txt`)
+        root:deleteDir(name)
+    end
+    check("hardlink")
+    luau.sync(function()
+        check("hardlink-sync")
+    end)
+end)
+
+test("mmap and iterate", function()
+    local name = "mmap-iter"
+    root:createDir(name)
+    writeFile(root, `{name}/data.bin`, "hello mmap world")
+    writeFile(root, `{name}/second.txt`, "two")
+
+    local dir = root:openDir(name, { iterate = true })
+    local iter = dir:iterate()
+    local seen: { [string]: string } = {}
+    while true do
+        local entry = iter:next()
+        if not entry then
+            break
+        end
+        seen[entry.name] = entry.kind
+    end
+    expect(seen["data.bin"]).toBe("file")
+    expect(seen["second.txt"]).toBe("file")
+    expect(iter:next()).toBeNil()
+
+    local iter2 = dir:iterate()
+    iter2:close()
+    expect(iter2:next()).toBeNil()
+    dir:close()
+
+    local rf = root:openFile(`{name}/data.bin`, { mode = "r" })
+    local rmap = rf:mmap()
+    expect(rmap.open).toBe(true)
+    expect(rmap.len).toBe(16)
+    expect(rmap.offset).toBe(0)
+    expect(zune.mem.eql(rmap, "hello mmap world")).toBe(true)
+
+    local out = buffer.create(16)
+    local n, err = rmap:readPositional(0, out)
+    expect(err).toBeNil()
+    expect(n).toBe(16)
+    expect(buffer.tostring(out)).toBe("hello mmap world")
+
+    expect(function()
+        rmap:writePositional(0, "nope")
+    end).toThrow("mapping not writable")
+
+    if zune.c then
+        local ptr = rmap:ptr()
+        expect(ptr:size()).toBe(16)
+        expect(zune.mem.eql(ptr, "hello mmap world")).toBe(true)
+        rmap:close()
+        expect(rmap.open).toBe(false)
+        expect(function()
+            ptr:readu8(0)
+        end).toThrow("unavailable address")
+    else
+        rmap:close()
+        expect(rmap.open).toBe(false)
+    end
+
+    expect(function()
+        zune.mem.eql(rmap, "hello")
+    end).toThrow("mapping closed")
+
+    expect(function()
+        rf:mmap({ offset = 1 })
+    end).toThrow("offset must be page-aligned")
+    rf:close()
+
+    local wf = root:openFile(`{name}/data.bin`, { mode = "rw" })
+    local wmap = wf:mmap({ read = true, write = true })
+    local wn, werr = wmap:writePositional(0, "HELLO")
+    expect(werr).toBeNil()
+    expect(wn).toBe(5)
+    zune.mem.copy(wmap, 6, "MMAP", 0, 4)
+    wmap:sync()
+    wmap:close()
+    wf:close()
+
+    expect(readFile(root, `{name}/data.bin`)).toBe("HELLO MMAP world")
+
+    root:deleteFile(`{name}/data.bin`)
+    root:deleteFile(`{name}/second.txt`)
+    root:deleteDir(name)
 end)
 
 test("move", function()
@@ -469,7 +606,12 @@ test("copy", function()
             error("PathAlreadyExists", 0)
         end
         local dest = root:openDir(destName)
-        for _, entry in src:entries() do
+        local iter = src:iterate()
+        while true do
+            local entry = iter:next()
+            if not entry then
+                break
+            end
             src:copyFile(entry.name, dest, entry.name, {
                 replace = replace,
             })
@@ -536,57 +678,58 @@ test("copy", function()
 end)
 
 test("symLink", function()
-    if platform.os ~= "windows" then
-        local function link(name: string)
-            root:createDir(name)
-            writeFile(root, `{name}/sample.txt`, "Some text sample\n")
-            writeFile(root, `{name}/sample2.txt`, "Some text sample number 2\n")
+    if platform.os == "windows" then
+        error("SkipTest", 0)
+    end
+    local function link(name: string)
+        root:createDir(name)
+        writeFile(root, `{name}/sample.txt`, "Some text sample\n")
+        writeFile(root, `{name}/sample2.txt`, "Some text sample number 2\n")
 
-            root:symLink(`{name}/sample.txt`, `{name}.txt`, {})
-            expect(isFile(root, `{name}.txt`)).toBeTruthy()
-            expect(isFile(root, `{name}/sample.txt`)).toBeTruthy()
-            expect(root:statFile(`{name}.txt`, {
-                follow_symlinks = false,
-            }).kind).toBe("sym_link")
+        root:symLink(`{name}/sample.txt`, `{name}.txt`, {})
+        expect(isFile(root, `{name}.txt`)).toBeTruthy()
+        expect(isFile(root, `{name}/sample.txt`)).toBeTruthy()
+        expect(root:statFile(`{name}.txt`, {
+            follow_symlinks = false,
+        }).kind).toBe("sym_link")
 
-            root:symLink(`{name}/missing.txt`, `{name}-dangling`, {})
-            expect(root:statFile(`{name}-dangling`, {
-                follow_symlinks = false,
-            }).kind).toBe("sym_link")
-            expect(function()
-                root:statFile(`{name}-dangling`)
-            end).toThrow("FileNotFound")
+        root:symLink(`{name}/missing.txt`, `{name}-dangling`, {})
+        expect(root:statFile(`{name}-dangling`, {
+            follow_symlinks = false,
+        }).kind).toBe("sym_link")
+        expect(function()
+            root:statFile(`{name}-dangling`)
+        end).toThrow("FileNotFound")
 
+        root:symLink(name, `{name}2`, {
+            is_directory = true,
+        })
+        expect(isDir(root, `{name}2`)).toBeTruthy()
+        expect(isFile(root, `{name}2/sample.txt`)).toBeTruthy()
+        expect(isFile(root, `{name}2/sample2.txt`)).toBeTruthy()
+        expect(root:statFile(`{name}2`, {
+            follow_symlinks = false,
+        }).kind).toBe("sym_link")
+
+        expect(function()
             root:symLink(name, `{name}2`, {
                 is_directory = true,
             })
-            expect(isDir(root, `{name}2`)).toBeTruthy()
-            expect(isFile(root, `{name}2/sample.txt`)).toBeTruthy()
-            expect(isFile(root, `{name}2/sample2.txt`)).toBeTruthy()
-            expect(root:statFile(`{name}2`, {
-                follow_symlinks = false,
-            }).kind).toBe("sym_link")
+        end).toThrow("PathAlreadyExists")
 
-            expect(function()
-                root:symLink(name, `{name}2`, {
-                    is_directory = true,
-                })
-            end).toThrow("PathAlreadyExists")
+        root:deleteFile(`{name}.txt`)
+        root:deleteFile(`{name}-dangling`)
+        root:deleteTree(name)
+        root:deleteFile(`{name}2`)
 
-            root:deleteFile(`{name}.txt`)
-            root:deleteFile(`{name}-dangling`)
-            root:deleteTree(name)
-            root:deleteFile(`{name}2`)
-
-            expect(isFile(root, `{name}.txt`)).toBeFalsy()
-            expect(isDir(root, name)).toBeFalsy()
-            expect(isDir(root, `{name}2`)).toBeFalsy()
-        end
-        link("linked")
-        luau.sync(function()
-            link("linked-sync")
-        end)
+        expect(isFile(root, `{name}.txt`)).toBeFalsy()
+        expect(isDir(root, name)).toBeFalsy()
+        expect(isDir(root, `{name}2`)).toBeFalsy()
     end
+    link("linked")
+    luau.sync(function()
+        link("linked-sync")
+    end)
 end)
 
 describe("file object/handle", function()
@@ -738,7 +881,15 @@ describe("tempDir", function()
         writeAll(file, "temp")
         file:close()
 
-        local entries = temp:entries()
+        local entries: { DirectoryEntry } = {}
+        local iter = temp:iterate()
+        while true do
+            local entry = iter:next()
+            if not entry then
+                break
+            end
+            table.insert(entries, entry)
+        end
         expect(entries).toBe(expect.similar({ { name = "inside.txt", kind = "file" } }))
 
         local path = realPathOf(temp)

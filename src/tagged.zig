@@ -2,6 +2,8 @@ const TagNames: []const []const u8 = &.{
     // FS
     "FS_FILE",
     "FS_DIR",
+    "FS_DIR_ITER",
+    "FS_MEMORYMAP",
     "FS_WATCHER",
     // GPIO
     "GPIO_LINE",

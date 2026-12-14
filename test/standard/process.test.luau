@@ -524,3 +524,100 @@ describe("ChildProcess", function()
         end)
     end)
 end)
+
+describe("onSignal", function()
+    test("unknown signal", function()
+        expect(function()
+            process.onSignal("UNKNOWN" :: any, function() end)
+        end).toThrow("unknown signal: UNKNOWN")
+    end)
+
+    test("TERM", function()
+        local script = `{process.env.TEMP_PATH or "."}/term_signal.luau`
+        testing.defer(function()
+            pcall(fs.deleteFile, script)
+        end)
+
+        if IS_WINDOWS then
+            fs.writeFile(script, 'zune.process.onSignal("TERM", function() end)\n')
+            local result = process.run(process.getExePath(), { "run", script })
+            expect(result.ok).toBeTruthy()
+            return
+        end
+
+        fs.writeFile(
+            script,
+            table.concat({
+                'zune.process.onSignal("TERM", function()',
+                '    zune.io.stdout:write("caught\\n")',
+                "    zune.process.exit(42)",
+                "end)",
+                'zune.io.stdout:write("ready\\n")',
+                "zune.task.wait(10)",
+            }, "\n")
+        )
+        local child = process.create(process.getExePath(), { "run", script }, {
+            stdin = "ignore",
+            stdout = "pipe",
+            stderr = "pipe",
+        })
+        assert(child.stdout)
+
+        local reader = io.createReader(child.stdout)
+        local ready = buffer.create(6)
+        reader:readAll(ready)
+        expect(buffer.tostring(ready)).toBe("ready\n")
+
+        local status = child:kill()
+        local out = buffer.tostring(reader:readRemainingAlloc())
+        expect(out).toBe("caught\n")
+        expect(status).toBe(expect.similar({
+            kind = "exited",
+            ok = false,
+            code = 42,
+        }))
+    end)
+
+    test("kill with signal", function()
+        local script = `{process.env.TEMP_PATH or "."}/kill_signal.luau`
+        testing.defer(function()
+            pcall(fs.deleteFile, script)
+        end)
+
+        fs.writeFile(
+            script,
+            table.concat({
+                'zune.process.onSignal("TERM", function()',
+                "end)",
+                'zune.io.stdout:write("ready\\n")',
+                "zune.task.wait(10)",
+            }, "\n")
+        )
+
+        local child = process.create(process.getExePath(), { "run", script }, {
+            stdin = "ignore",
+            stdout = "pipe",
+            stderr = "pipe",
+        })
+        assert(child.stdout)
+
+        local reader = io.createReader(child.stdout)
+        local ready = buffer.create(6)
+        reader:readAll(ready)
+        expect(buffer.tostring(ready)).toBe("ready\n")
+
+        expect(function()
+            child:kill("ZUNE" :: any)
+        end).toThrow("unknown signal: ZUNE")
+
+        local status = child:kill("KILL")
+        expect(status.ok).toBe(false)
+        expect(status.kind).toBe("signal")
+    end)
+
+    test("memoryUsage", function()
+        local mem = process.memoryUsage()
+        expect(mem.rss).toBeGreaterThan(0)
+        expect(mem.peak_rss).toBeGreaterThan(0)
+    end)
+end)

@@ -46,6 +46,10 @@ pub fn lua_receive(self: *Thread, L: *VM.lua.State) !i32 {
     return self.runtime.to_owner.receive(L);
 }
 
+pub fn lua_tryReceive(self: *Thread, L: *VM.lua.State) !i32 {
+    return self.runtime.to_owner.tryReceive(L);
+}
+
 pub fn lua_join(self: *Thread, L: *VM.lua.State) !i32 {
     const runtime = self.runtime;
     runtime.access_mutex.lockUncancelable(Zune.io());

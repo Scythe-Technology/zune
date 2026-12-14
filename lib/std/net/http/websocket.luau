@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+--!native
 
 local io = zune.io
 local mem = zune.mem
@@ -14,9 +15,9 @@ local session = require("./session")
 local Response = require("./response")
 
 local RECV_CHUNK = 8192
-local LARGE = 8192
+local LARGE = 16384
+local STREAM_CHUNK = 65536
 local MAX_MESSAGE = 8 * 1024 * 1024
-local GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 local OP_CONT = 0
 local OP_TEXT = 1
@@ -24,6 +25,9 @@ local OP_BIN = 2
 local OP_CLOSE = 8
 local OP_PING = 9
 local OP_PONG = 10
+
+local MASK_SCRATCH = buffer.create(4)
+local EMPTY_BUFFER = buffer.create(0)
 
 local BLOCKED: { [string]: string } = {
     ["sec-websocket-protocol"] = "sec-websocket-protocol must be set in protocols, not headers",
@@ -40,8 +44,10 @@ export type Handshake = {
     headers: { [string]: string },
 }
 
+export type Message = string | buffer | BufferArray
+
 export type Socket = {
-    send: (self: Socket, message: string | buffer) -> (),
+    send: (self: Socket, message: Message) -> (),
     close: (self: Socket, code: number?) -> (),
     isConnected: (self: Socket) -> boolean,
 }
@@ -56,7 +62,7 @@ export type ConnectOptions = {
         ca: TlsCertBundle?,
     }?,
     accept: ((socket: Socket, response: Handshake) -> boolean)?,
-    message: ((socket: Socket, message: string | buffer) -> ())?,
+    message: ((socket: Socket, message: Message) -> ())?,
     close: ((socket: Socket, code: number) -> ())?,
     error: ((socket: Socket, scope: string, err: string) -> ())?,
 }
@@ -65,19 +71,19 @@ export type UpgradeRequest = {
     method: string,
     path: string,
     headers: { [string]: string },
-    body: buffer?,
+    body: (buffer | BufferArray)?,
 }
 
 export type ServerHandlers = {
     upgrade: ((request: UpgradeRequest) -> boolean)?,
     open: ((socket: Socket) -> ())?,
-    message: ((socket: Socket, message: string | buffer) -> ())?,
+    message: ((socket: Socket, message: Message) -> ())?,
     close: ((socket: Socket, code: number) -> ())?,
 }
 
 type Outgoing = {
     opcode: number,
-    payload: buffer,
+    payload: Message,
     close: boolean,
 }
 
@@ -87,7 +93,7 @@ type PeerOpts = {
     mask_out: boolean,
     mask_in: boolean,
     max_message: number,
-    on_message: ((socket: Socket, message: string | buffer) -> ())?,
+    on_message: ((socket: Socket, message: Message) -> ())?,
     on_close: ((socket: Socket, code: number) -> ())?,
     on_error: ((socket: Socket, scope: string, err: string) -> ())?,
 }
@@ -97,7 +103,7 @@ type Peer = {
     socket: Socket,
     mask_out: boolean,
     max_message: number,
-    on_message: ((socket: Socket, message: string | buffer) -> ())?,
+    on_message: ((socket: Socket, message: Message) -> ())?,
     on_close: ((socket: Socket, code: number) -> ())?,
     on_error: ((socket: Socket, scope: string, err: string) -> ())?,
 
@@ -121,8 +127,8 @@ type Reader = {
     mask_in: boolean,
     phase: Phase,
     filled: number,
-    mask: { number },
-    unmask: buffer?,
+    mask_key: number,
+    mask_buf: buffer,
     header_byte: number,
     length_byte: number,
     extended_size: number,
@@ -131,18 +137,16 @@ type Reader = {
     is_final: boolean,
     payload_size: number,
     payload_offset: number,
-    payload: buffer?,
-    payload_large: BufferArray?,
+    payload: (buffer | BufferArray)?,
     message_opcode: number?,
     message_size: number,
-    message: buffer?,
-    message_large: BufferArray?,
+    message: (buffer | BufferArray)?,
 }
 
 local function acceptValue(key: string): string
     local hasher = crypto.createHash("sha1")
     hasher:update(key)
-    hasher:update(GUID)
+    hasher:update("258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
     return hasher:digest("base64") :: string
 end
 
@@ -153,74 +157,123 @@ local function closePayload(code: number): buffer
     return out
 end
 
-local function maskCopy(dest: buffer, dest_off: number, src: buffer, src_off: number, count: number, key: { number })
-    for i = 0, count - 1 do
-        local at = src_off + i
-        buffer.writeu8(dest, dest_off + i, bit32.bxor(buffer.readu8(src, at), key[(at % 4) + 1]))
+local function maskCopy(
+    dest: buffer,
+    dest_off: number,
+    src: buffer,
+    src_off: number,
+    count: number,
+    key32: number,
+    mask_off: number
+)
+    local shift = (mask_off % 4) * 8
+    local rot = if shift == 0 then key32 else bit32.rrotate(key32, shift)
+    local i, limit = 0, count - 3
+    while i < limit do
+        buffer.writeu32(dest, dest_off + i, bit32.bxor(buffer.readu32(src, src_off + i), rot))
+        i += 4
+    end
+    while i < count do
+        local byte_mask = bit32.band(bit32.rshift(rot, (i % 4) * 8), 0xFF)
+        buffer.writeu8(dest, dest_off + i, bit32.bxor(buffer.readu8(src, src_off + i), byte_mask))
+        i += 1
     end
 end
 
-local function writeFrame(conn: session.Session, opcode: number, payload: buffer, plen: number, do_mask: boolean)
+local function writeHeader(out: buffer, opcode: number, plen: number, do_mask: boolean): (number, number)
     local len7 = if plen < 126 then plen elseif plen <= 65535 then 126 else 127
-    local ext = if len7 == 126 then 2 elseif len7 == 127 then 8 else 0
-    local mask_len = if do_mask then 4 else 0
-    local header_len = 2 + ext + mask_len
-    local header = buffer.create(header_len)
-    buffer.writeu8(header, 0, opcode + 0x80)
-    buffer.writeu8(header, 1, if do_mask then len7 + 0x80 else len7)
+    buffer.writeu8(out, 0, opcode + 0x80)
+    buffer.writeu8(out, 1, if do_mask then len7 + 0x80 else len7)
 
     local pos = 2
     if len7 == 126 then
-        buffer.writeu8(header, pos, bit32.rshift(plen, 8))
-        buffer.writeu8(header, pos + 1, bit32.band(plen, 0xFF))
+        buffer.writeu8(out, pos, bit32.rshift(plen, 8))
+        buffer.writeu8(out, pos + 1, bit32.band(plen, 0xFF))
         pos += 2
     elseif len7 == 127 then
         local n = plen
         for i = 7, 0, -1 do
-            buffer.writeu8(header, pos + i, n % 256)
+            buffer.writeu8(out, pos + i, n % 256)
             n = math.floor(n / 256)
         end
         pos += 8
     end
 
-    local key: { number }? = nil
+    local key32 = 0
     if do_mask then
-        local mask = buffer.create(4)
-        crypto.random.fill(mask, 0, 4)
-        key = {
-            buffer.readu8(mask, 0),
-            buffer.readu8(mask, 1),
-            buffer.readu8(mask, 2),
-            buffer.readu8(mask, 3),
-        }
-        buffer.copy(header, pos, mask, 0, 4)
+        crypto.random.fill(MASK_SCRATCH, 0, 4)
+        key32 = buffer.readu32(MASK_SCRATCH, 0)
+        buffer.writeu32(out, pos, key32)
+        pos += 4
+    end
+    return pos, key32
+end
+
+local function writeFrame(conn: session.Session, opcode: number, payload: Message, plen: number, do_mask: boolean)
+    local ext = if plen < 126 then 0 elseif plen <= 65535 then 2 else 8
+    local header_len = 2 + ext + (if do_mask then 4 else 0)
+
+    if typeof(payload) == "BufferArray" then
+        local header = buffer.create(header_len)
+        local _, key32 = writeHeader(header, opcode, plen, do_mask)
+        conn:writeSlice(header, 0, header_len)
+        if plen <= 0 then
+            return
+        end
+        local chunk = buffer.create(math.min(STREAM_CHUNK, plen))
+        local off = 0
+        while off < plen do
+            local got, err = payload:readPositional(off, chunk, 0, math.min(STREAM_CHUNK, plen - off))
+            if err or got == 0 then
+                error(err or "short read", 0)
+            end
+            if do_mask then
+                maskCopy(chunk, 0, chunk, 0, got, key32, off)
+            end
+            conn:writeSlice(chunk, 0, got)
+            off += got
+        end
+        return
     end
 
     if plen <= LARGE then
         local out = buffer.create(header_len + plen)
-        buffer.copy(out, 0, header, 0, header_len)
+        local pos, key32 = writeHeader(out, opcode, plen, do_mask)
         if plen > 0 then
-            if key then
-                maskCopy(out, header_len, payload, 0, plen, key)
+            if type(payload) == "string" then
+                buffer.writestring(out, pos, payload, plen)
+                if do_mask then
+                    maskCopy(out, pos, out, pos, plen, key32, 0)
+                end
+            elseif do_mask then
+                maskCopy(out, pos, payload, 0, plen, key32, 0)
             else
-                buffer.copy(out, header_len, payload, 0, plen)
+                buffer.copy(out, pos, payload, 0, plen)
             end
         end
-        conn:write(out)
+        conn:writeSlice(out, 0, header_len + plen)
         return
     end
 
-    conn:write(header)
+    local header = buffer.create(header_len)
+    local _, key32 = writeHeader(header, opcode, plen, do_mask)
+    conn:writeSlice(header, 0, header_len)
+    if not do_mask then
+        conn:writeSlice(payload, 0, plen)
+        return
+    end
+
+    local chunk = buffer.create(LARGE)
     local off = 0
     while off < plen do
         local count = math.min(LARGE, plen - off)
-        local chunk = buffer.create(count)
-        if key then
-            maskCopy(chunk, 0, payload, off, count, key)
+        if type(payload) == "string" then
+            buffer.writestring(chunk, 0, string.sub(payload, off + 1, off + count), count)
+            maskCopy(chunk, 0, chunk, 0, count, key32, off)
         else
-            buffer.copy(chunk, 0, payload, off, count)
+            maskCopy(chunk, 0, payload, off, count, key32, off)
         end
-        conn:write(chunk)
+        conn:writeSlice(chunk, 0, count)
         off += count
     end
 end
@@ -384,8 +437,12 @@ local function pump(peer: Peer)
         local item = peer.queue[peer.queue_head]
         peer.queue[peer.queue_head] = nil :: any
         peer.queue_head += 1
-        local wrote, err =
-            pcall(writeFrame, peer.conn, item.opcode, item.payload, buffer.len(item.payload), peer.mask_out)
+        local payload = item.payload
+        local plen = if type(payload) == "string"
+            then #payload
+            elseif type(payload) == "buffer" then buffer.len(payload)
+            else payload.len
+        local wrote, err = pcall(writeFrame, peer.conn, item.opcode, payload, plen, peer.mask_out)
         if not wrote then
             peer.sending = false
             if peer.stage ~= "closed" then
@@ -413,11 +470,8 @@ local function pump(peer: Peer)
             return
         end
     end
+    peer.queue_head, peer.queue_tail = 1, 0
     peer.sending = false
-    if peer.queue_head <= peer.queue_tail then
-        peer.sending = true
-        task.spawn(pump, peer)
-    end
 end
 
 local function enqueue(peer: Peer, item: Outgoing)
@@ -433,28 +487,26 @@ local function enqueue(peer: Peer, item: Outgoing)
     task.spawn(pump, peer)
 end
 
-local function sendMessage(peer: Peer, message: string | buffer)
+local function sendMessage(peer: Peer, message: Message)
     if peer.stage ~= "active" then
         error("closed", 0)
     end
-    local payload: buffer
+    local payload: Message
     local opcode: number
     local plen: number
-    if spec.string(message) then
-        local text = message :: string
-        payload = buffer.fromstring(text)
-        plen = #text
-        opcode = OP_TEXT
-    elseif spec.buffer(message) then
-        local bytes = message :: buffer
-        plen = buffer.len(bytes)
-        payload = buffer.create(plen)
+    if type(message) == "string" then
+        payload, plen, opcode = message, #message, OP_TEXT
+    elseif type(message) == "buffer" then
+        plen = buffer.len(message)
+        local copy = buffer.create(plen)
         if plen > 0 then
-            buffer.copy(payload, 0, bytes, 0, plen)
+            buffer.copy(copy, 0, message, 0, plen)
         end
-        opcode = OP_BIN
+        payload, opcode = copy, OP_BIN
+    elseif typeof(message) == "BufferArray" then
+        payload, plen, opcode = message, message.len, OP_BIN
     else
-        error("message must be a string or buffer", 0)
+        error("message must be a string, buffer, or BufferArray", 0)
     end
     if plen > peer.max_message then
         error("message too large", 0)
@@ -512,124 +564,112 @@ local function failProtocol(peer: Peer, scope: string, name: string, close_code:
     end
 end
 
-local function deliver(peer: Peer, op: number, payload: buffer)
+local function deliver(peer: Peer, op: number, payload: buffer | BufferArray, len: number)
     if peer.stage ~= "active" or not peer.on_message then
         return
     end
-    if op == OP_TEXT then
-        pcall(peer.on_message, peer.socket, buffer.tostring(payload))
-    else
+    if typeof(payload) == "BufferArray" then
         pcall(peer.on_message, peer.socket, payload)
+    elseif op == OP_TEXT then
+        pcall(peer.on_message, peer.socket, buffer.readstring(payload, 0, len))
+    elseif buffer.len(payload) == len then
+        pcall(peer.on_message, peer.socket, payload)
+    else
+        pcall(peer.on_message, peer.socket, mem.slice(payload, 0, len))
     end
 end
 
-local function readBig(peer: Peer, src: BufferArray, n: number): buffer
-    local out = buffer.create(n)
-    if n == 0 then
-        return out
+local function appendToArray(peer: Peer, dest: BufferArray, piece: (buffer | BufferArray)?, piece_len: number): boolean
+    if not piece or piece_len == 0 then
+        return true
     end
-    src:seekTo(0)
-    local got = src:read(out, 0, n)
-    if got ~= n then
-        failProtocol(peer, "protocol", "message too large", 1009)
+    if type(piece) == "buffer" then
+        local _, err = dest:append(piece, 0, piece_len)
+        if err then
+            failProtocol(peer, "protocol", err, 1009)
+            return false
+        end
+        return true
     end
-    return out
-end
-
-local function writeExact(peer: Peer, dest: BufferArray, src: buffer, count: number): boolean
-    local wrote = dest:write(src, 0, count)
-    if wrote ~= count then
-        failProtocol(peer, "protocol", "message too large", 1009)
-        return false
+    local scratch = buffer.create(math.min(STREAM_CHUNK, piece_len))
+    local off = 0
+    while off < piece_len do
+        local got, err = piece:readPositional(off, scratch, 0, math.min(STREAM_CHUNK, piece_len - off))
+        if err or got == 0 then
+            failProtocol(peer, "protocol", err or "message too large", 1009)
+            return false
+        end
+        local _, aerr = dest:append(scratch, 0, got)
+        if aerr then
+            failProtocol(peer, "protocol", aerr, 1009)
+            return false
+        end
+        off += got
     end
     return true
 end
 
-local function writeIncoming(peer: Peer, dest: BufferArray, src: buffer, src_off: number, count: number): boolean
-    local wrote, werr = dest:write(src, src_off, count)
-    if wrote ~= count then
-        failProtocol(peer, "protocol", werr or "message too large", 1009)
-        return false
+local function appendFragment(peer: Peer, reader: Reader, piece: (buffer | BufferArray)?, piece_len: number): boolean
+    local have = reader.message_size
+    local need = have + piece_len
+    local prev = reader.message
+    if have == 0 and typeof(piece) == "BufferArray" then
+        reader.message, reader.message_size = piece, piece_len
+        return true
     end
-    return true
-end
-
-local function appendFragment(
-    peer: Peer,
-    reader: Reader,
-    piece: buffer?,
-    piece_large: BufferArray?,
-    piece_len: number
-): boolean
-    if reader.message_size == 0 and piece_large then
-        reader.message_large = piece_large
-        reader.message_size = piece_len
+    if typeof(prev) == "BufferArray" or typeof(piece) == "BufferArray" or need > mem.MAX_SIZE then
+        local dest: BufferArray
+        if typeof(prev) == "BufferArray" then
+            dest = prev
+        else
+            dest = io.createBufferArray({ limit = peer.max_message })
+            if prev and have > 0 then
+                local _, err = dest:append(prev, 0, have)
+                if err then
+                    failProtocol(peer, "protocol", err, 1009)
+                    return false
+                end
+            end
+            reader.message = dest
+        end
+        if not appendToArray(peer, dest, piece, piece_len) then
+            return false
+        end
+        reader.message_size = need
         return true
     end
 
-    local message_large = reader.message_large
-    if message_large then
-        if piece_large then
-            local bytes = readBig(peer, piece_large, piece_len)
-            if peer.failed or not writeExact(peer, message_large, bytes, piece_len) then
-                return false
-            end
-        elseif piece and piece_len > 0 then
-            if not writeExact(peer, message_large, piece, piece_len) then
-                return false
-            end
+    local dest: buffer
+    if prev and buffer.len(prev) >= need then
+        dest = prev
+    else
+        local cap = if prev then buffer.len(prev) else math.max(need, 64)
+        while cap < need do
+            cap *= 2
         end
-        reader.message_size += piece_len
-        return true
-    end
-
-    if piece_large or reader.message_size + piece_len > LARGE then
-        local grown = io.createBufferArray({
-            size = reader.message_size + piece_len,
-            limit = peer.max_message,
-        })
-        local message = reader.message
-        if message and reader.message_size > 0 then
-            if not writeExact(peer, grown, message, reader.message_size) then
-                return false
-            end
+        if cap > peer.max_message then
+            cap = peer.max_message
         end
-        if piece_large then
-            local bytes = readBig(peer, piece_large, piece_len)
-            if peer.failed or not writeExact(peer, grown, bytes, piece_len) then
-                return false
-            end
-        elseif piece and piece_len > 0 then
-            if not writeExact(peer, grown, piece, piece_len) then
-                return false
-            end
+        if cap > mem.MAX_SIZE then
+            cap = mem.MAX_SIZE
         end
-        reader.message_large = grown
-        reader.message = nil
-        reader.message_size += piece_len
-        return true
+        local grown = buffer.create(cap)
+        if prev and have > 0 then
+            buffer.copy(grown, 0, prev, 0, have)
+        end
+        reader.message = grown
+        dest = grown
     end
-
-    local grown = buffer.create(reader.message_size + piece_len)
-    local message = reader.message
-    if message and reader.message_size > 0 then
-        buffer.copy(grown, 0, message, 0, reader.message_size)
+    if type(piece) == "buffer" and piece_len > 0 then
+        buffer.copy(dest, have, piece, 0, piece_len)
     end
-    if piece and piece_len > 0 then
-        buffer.copy(grown, reader.message_size, piece, 0, piece_len)
-    end
-    reader.message = grown
-    reader.message_size += piece_len
+    reader.message_size = need
     return true
 end
 
 local function onFrame(peer: Peer, reader: Reader): boolean
-    local piece = reader.payload
-    local piece_large = reader.payload_large
-    local piece_len = reader.payload_size
-    local opcode = reader.opcode
+    local piece, piece_len, opcode = reader.payload, reader.payload_size, reader.opcode
     reader.payload = nil
-    reader.payload_large = nil
     reader.phase = "header"
     reader.filled = 0
 
@@ -638,7 +678,7 @@ local function onFrame(peer: Peer, reader: Reader): boolean
             if peer.stage == "active" or peer.stage == "closing" then
                 enqueue(peer, {
                     opcode = OP_PONG,
-                    payload = piece or buffer.create(0),
+                    payload = piece or EMPTY_BUFFER,
                     close = false,
                 })
             end
@@ -648,7 +688,7 @@ local function onFrame(peer: Peer, reader: Reader): boolean
                 return false
             end
             local remote_code = 1000
-            if piece_len >= 2 and piece then
+            if piece_len >= 2 and type(piece) == "buffer" then
                 remote_code = buffer.readu8(piece, 0) * 256 + buffer.readu8(piece, 1)
             end
             peer.close_code = remote_code
@@ -670,15 +710,15 @@ local function onFrame(peer: Peer, reader: Reader): boolean
         return not peer.failed
     end
 
-    local data_op = opcode
+    local msg_op, data_op = reader.message_opcode, opcode
     if opcode == OP_CONT then
-        if not reader.message_opcode then
+        if not msg_op then
             failProtocol(peer, "protocol", "UnexpectedContinuation", 1002)
             return false
         end
-        data_op = reader.message_opcode :: number
+        data_op = msg_op
     elseif opcode == OP_TEXT or opcode == OP_BIN then
-        if reader.message_opcode then
+        if msg_op then
             failProtocol(peer, "protocol", "FragmentInProgress", 1002)
             return false
         end
@@ -692,32 +732,22 @@ local function onFrame(peer: Peer, reader: Reader): boolean
         return false
     end
 
-    if reader.is_final and not reader.message_opcode then
-        local payload = if piece_large then readBig(peer, piece_large, piece_len) else (piece or buffer.create(0))
-        if not peer.failed then
-            deliver(peer, data_op, payload)
-        end
+    if reader.is_final and not msg_op then
+        deliver(peer, data_op, piece or EMPTY_BUFFER, piece_len)
         return not peer.failed
     end
 
-    if not reader.message_opcode then
+    if not msg_op then
         reader.message_opcode = data_op
     end
-    if not appendFragment(peer, reader, piece, piece_large, piece_len) then
+    if not appendFragment(peer, reader, piece, piece_len) then
         return false
     end
     if reader.is_final then
-        local op = reader.message_opcode :: number
-        local payload = if reader.message_large
-            then readBig(peer, reader.message_large, reader.message_size)
-            else (reader.message or buffer.create(0))
-        reader.message_opcode = nil
-        reader.message_size = 0
-        reader.message = nil
-        reader.message_large = nil
-        if not peer.failed then
-            deliver(peer, op, payload)
-        end
+        local payload = reader.message or EMPTY_BUFFER
+        local total = reader.message_size
+        reader.message_opcode, reader.message_size, reader.message = nil, 0, nil
+        deliver(peer, data_op, payload, total)
     end
     return not peer.failed
 end
@@ -727,21 +757,13 @@ local function beginPayload(peer: Peer, reader: Reader, size: number): boolean
         failProtocol(peer, "protocol", "message too large", 1009)
         return false
     end
-    reader.payload_size = size
-    reader.payload_offset = 0
-    if size > LARGE then
-        reader.payload_large = io.createBufferArray({
-            size = size,
-            limit = peer.max_message,
-        })
-        reader.payload = nil
-    else
-        reader.payload = buffer.create(size)
-        reader.payload_large = nil
-    end
+    reader.payload_size, reader.payload_offset = size, 0
+    reader.payload = if size > mem.MAX_SIZE
+        then io.createBufferArray({ limit = size })
+        elseif size > 0 then buffer.create(size)
+        else nil
     if reader.mask_in then
-        reader.phase = "mask"
-        reader.filled = 0
+        reader.phase, reader.filled = "mask", 0
         return true
     end
     reader.phase = "payload"
@@ -778,8 +800,7 @@ local function onHeader(peer: Peer, reader: Reader): boolean
         return beginPayload(peer, reader, short_length)
     end
     reader.extended_size = if short_length == 126 then 2 else 8
-    reader.phase = "length"
-    reader.filled = 0
+    reader.phase, reader.filled = "length", 0
     return true
 end
 
@@ -790,21 +811,26 @@ local function consume(peer: Peer, reader: Reader, buf: buffer, count: number): 
             return false
         end
         if reader.phase == "header" then
-            local take = math.min(2 - reader.filled, count - i)
-            for j = 0, take - 1 do
-                local byte = buffer.readu8(buf, i + j)
-                if reader.filled + j == 0 then
-                    reader.header_byte = byte
-                else
-                    reader.length_byte = byte
+            if reader.filled == 0 and count - i >= 2 then
+                reader.header_byte, reader.length_byte = buffer.readu8(buf, i), buffer.readu8(buf, i + 1)
+                i += 2
+            else
+                local take = math.min(2 - reader.filled, count - i)
+                for j = 0, take - 1 do
+                    local byte = buffer.readu8(buf, i + j)
+                    if reader.filled + j == 0 then
+                        reader.header_byte = byte
+                    else
+                        reader.length_byte = byte
+                    end
                 end
+                reader.filled += take
+                i += take
+                if reader.filled < 2 then
+                    return true
+                end
+                reader.filled = 0
             end
-            reader.filled += take
-            i += take
-            if reader.filled < 2 then
-                return true
-            end
-            reader.filled = 0
             if not onHeader(peer, reader) then
                 return false
             end
@@ -829,16 +855,20 @@ local function consume(peer: Peer, reader: Reader, buf: buffer, count: number): 
                 return false
             end
         elseif reader.phase == "mask" then
-            local take = math.min(4 - reader.filled, count - i)
-            for j = 0, take - 1 do
-                reader.mask[reader.filled + j + 1] = buffer.readu8(buf, i + j)
+            if reader.filled == 0 and count - i >= 4 then
+                reader.mask_key = buffer.readu32(buf, i)
+                i += 4
+            else
+                local take = math.min(4 - reader.filled, count - i)
+                buffer.copy(reader.mask_buf, reader.filled, buf, i, take)
+                reader.filled += take
+                i += take
+                if reader.filled < 4 then
+                    return true
+                end
+                reader.filled = 0
+                reader.mask_key = buffer.readu32(reader.mask_buf, 0)
             end
-            reader.filled += take
-            i += take
-            if reader.filled < 4 then
-                return true
-            end
-            reader.filled = 0
             reader.phase = "payload"
             if reader.payload_size == 0 and not onFrame(peer, reader) then
                 return false
@@ -846,30 +876,24 @@ local function consume(peer: Peer, reader: Reader, buf: buffer, count: number): 
         else
             local take = math.min(reader.payload_size - reader.payload_offset, count - i)
             if take > 0 then
-                if reader.mask_in then
-                    local tmp = reader.unmask :: buffer
-                    if buffer.len(tmp) < take then
-                        tmp = buffer.create(take)
-                        reader.unmask = tmp
+                local dest = reader.payload
+                if type(dest) == "buffer" then
+                    if reader.mask_in then
+                        maskCopy(dest, reader.payload_offset, buf, i, take, reader.mask_key, reader.payload_offset)
+                    else
+                        buffer.copy(dest, reader.payload_offset, buf, i, take)
                     end
-                    local key = reader.mask
-                    local offset = reader.payload_offset
-                    for j = 0, take - 1 do
-                        buffer.writeu8(tmp, j, bit32.bxor(buffer.readu8(buf, i + j), key[(offset + j) % 4 + 1]))
+                elseif dest then
+                    local src_buf, src_off = buf, i
+                    if reader.mask_in then
+                        src_buf, src_off = buffer.create(take), 0
+                        maskCopy(src_buf, 0, buf, i, take, reader.mask_key, reader.payload_offset)
                     end
-                    if reader.payload_large then
-                        if not writeIncoming(peer, reader.payload_large, tmp, 0, take) then
-                            return false
-                        end
-                    elseif reader.payload then
-                        buffer.copy(reader.payload, offset, tmp, 0, take)
-                    end
-                elseif reader.payload_large then
-                    if not writeIncoming(peer, reader.payload_large, buf, i, take) then
+                    local _, err = dest:append(src_buf, src_off, take)
+                    if err then
+                        failProtocol(peer, "protocol", err, 1009)
                         return false
                     end
-                elseif reader.payload then
-                    buffer.copy(reader.payload, reader.payload_offset, buf, i, take)
                 end
                 reader.payload_offset += take
                 i += take
@@ -924,7 +948,7 @@ end
 local function bindSocket(peer: Peer): Socket
     local socket = {} :: Socket
 
-    function socket.send(_: Socket, message: string | buffer)
+    function socket.send(_: Socket, message: Message)
         sendMessage(peer, message)
     end
 
@@ -944,8 +968,8 @@ local function createReader(mask_in: boolean): Reader
         mask_in = mask_in,
         phase = "header",
         filled = 0,
-        mask = { 0, 0, 0, 0 },
-        unmask = if mask_in then buffer.create(RECV_CHUNK) else nil,
+        mask_key = 0,
+        mask_buf = buffer.create(4),
         header_byte = 0,
         length_byte = 0,
         extended_size = 0,
@@ -955,11 +979,9 @@ local function createReader(mask_in: boolean): Reader
         payload_size = 0,
         payload_offset = 0,
         payload = nil,
-        payload_large = nil,
         message_opcode = nil,
         message_size = 0,
         message = nil,
-        message_large = nil,
     }
 end
 
@@ -1046,15 +1068,9 @@ function websocket.connect(url: string, options: ConnectOptions?): Socket
     local key = buffer.readstring(key_buf, 0, wrote)
 
     local expect_accept = acceptValue(key)
-    local head = upgradeHead(parsed, key, extra, host_handled, user_agent_handled, protocols)
+    local req_head = upgradeHead(parsed, key, extra, host_handled, user_agent_handled, protocols)
 
-    local tls_arg: session.TlsOptions? = nil
-    if parsed.tls or force_tls then
-        tls_arg = {
-            host = sni,
-            ca = ca,
-        } :: session.TlsOptions
-    end
+    local tls_arg: session.TlsOptions? = if parsed.tls or force_tls then { host = sni, ca = ca } else nil
     local conn = session.open(parsed, timeout_seconds, tls_arg)
     local peer, reader = createPeer(conn, {
         mask_out = true,
@@ -1066,8 +1082,8 @@ function websocket.connect(url: string, options: ConnectOptions?): Socket
     })
     local socket = peer.socket
 
-    local ok, result = pcall(function(): { info: Handshake, spill: buffer? }
-        conn:write(head)
+    local ok, upgrade = pcall(function(): { info: Handshake, spill: buffer? }
+        conn:write(req_head)
         local info, spill = readUpgrade(conn)
         return {
             info = info,
@@ -1079,19 +1095,18 @@ function websocket.connect(url: string, options: ConnectOptions?): Socket
         if conn:timedOut() then
             error("timed out", 0)
         end
-        error(result, 0)
+        error(upgrade, 0)
     end
-    local upgrade = result :: { info: Handshake, spill: buffer? }
     local info = upgrade.info
 
     local accepted = true
     if on_accept then
-        ok, result = pcall(on_accept, socket, info)
-        if not ok then
+        local accept_ok, accept_result = pcall(on_accept, socket, info)
+        if not accept_ok then
             conn:close()
             error("upgrade failed", 0)
         end
-        accepted = result == true
+        accepted = accept_result == true
     end
     if conn:timedOut() then
         conn:close()
@@ -1117,11 +1132,20 @@ local function hasToken(value: string?, token: string): boolean
         return false
     end
     local lower = string.lower(value)
-    local i = 0
-    while i < #lower do
+    if lower == token then
+        return true
+    end
+    local len, i = #lower, 0
+    while i < len do
         local comma = mem.findScalarPos(lower, i, 44) -- ','
-        local part = if comma then string.sub(lower, i + 1, comma) else string.sub(lower, i + 1)
-        if (string.match(part, "^%s*(.-)%s*$") or "") == token then
+        local s, e = i + 1, if comma then comma else len
+        while s <= e and (string.byte(lower, s) == 32 or string.byte(lower, s) == 9) do -- ' ', '\t'
+            s += 1
+        end
+        while e >= s and (string.byte(lower, e) == 32 or string.byte(lower, e) == 9) do -- ' ', '\t'
+            e -= 1
+        end
+        if e - s + 1 == #token and mem.eqlSlice(lower, s - 1, token, 0, #token) then
             return true
         end
         if not comma then

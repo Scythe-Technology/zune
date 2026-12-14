@@ -64,6 +64,29 @@ fn scanLuauCommands(
     }
 }
 
+fn nextDescription(content: []const u8, i: *usize) ?[]const u8 {
+    const at = std.mem.indexOf(u8, content[i.*..], LuauCommandEntry.DESCRIPTION_TAG) orelse return null;
+    const src = content[i.* + at + LuauCommandEntry.DESCRIPTION_TAG.len ..];
+    const end = std.mem.indexOfScalar(u8, src, '\n') orelse src.len;
+    i.* += at + LuauCommandEntry.DESCRIPTION_TAG.len + end;
+    return src[0..end];
+}
+
+fn writeDescriptionLine(line: []const u8, max_len: ?usize) void {
+    if (line.len > 0) {
+        if (line[0] == ' ') {
+            const text = line[1..];
+            if (max_len) |max|
+                if (text.len > max) {
+                    Zune.debug.print("{s}...\n", .{text[0..max]});
+                    return;
+                };
+            Zune.debug.print("{s}\n", .{text});
+        } else if (max_len != null)
+            Zune.debug.print("\n", .{});
+    } else Zune.debug.print("\n", .{});
+}
+
 fn Execute(allocator: std.mem.Allocator, args: []const []const u8) !void {
     var map: LuauCommandMap = .empty;
     defer map.deinit(allocator);
@@ -114,21 +137,12 @@ fn Execute(allocator: std.mem.Allocator, args: []const []const u8) !void {
                     content[start + LuauCommandEntry.EXAMPLE_TAG.len ..],
                 });
             }
-            if (std.mem.indexOf(u8, content, LuauCommandEntry.DESCRIPTION_TAG) != null) {
+            var i: usize = 0;
+            if (nextDescription(content, &i)) |first| {
                 Zune.debug.print("<bold>description:<clear> ", .{});
-                var i: usize = 0;
-                while (i < content.len) {
-                    if (std.mem.indexOf(u8, content[i..], LuauCommandEntry.DESCRIPTION_TAG)) |desc_start| {
-                        const desc_src = content[i + desc_start + LuauCommandEntry.DESCRIPTION_TAG.len ..];
-                        const next_line_start = std.mem.indexOfScalar(u8, desc_src, '\n') orelse desc_src.len;
-                        var desc_line = desc_src[0..next_line_start];
-                        if (desc_line.len > 0) {
-                            if (desc_line[0] == ' ')
-                                Zune.debug.print("{s}\n", .{desc_line[1..]});
-                        } else Zune.debug.print("\n", .{});
-                        i += desc_start + LuauCommandEntry.DESCRIPTION_TAG.len + next_line_start;
-                    } else break;
-                }
+                writeDescriptionLine(first, null);
+                while (nextDescription(content, &i)) |line|
+                    writeDescriptionLine(line, null);
             }
         } else {
             Zune.debug.print("<red>error:<clear> unknown command '{s}'\n", .{cmd_name});
@@ -201,15 +215,10 @@ fn Execute(allocator: std.mem.Allocator, args: []const []const u8) !void {
     var iter = map.iterator();
     while (iter.next()) |entry| {
         Zune.debug.print("  <bold><blue>{s}<clear>{s}", .{ entry.key_ptr.*, padding[0 .. (padding_len * 2) - entry.key_ptr.*.len] });
-        if (std.mem.indexOf(u8, entry.value_ptr.*.content, LuauCommandEntry.DESCRIPTION_TAG)) |desc_start| {
-            const desc_line = entry.value_ptr.*.content[desc_start + LuauCommandEntry.DESCRIPTION_TAG.len ..];
-            const desc_end = std.mem.indexOf(u8, desc_line, "\n") orelse desc_line.len;
-            const desc = desc_line[0..desc_end];
-            if (desc.len > 58) {
-                Zune.debug.print("{s}...\n", .{desc[0..58]});
-            } else {
-                Zune.debug.print("{s}\n", .{desc[0..]});
-            }
+        const content = entry.value_ptr.*.content;
+        var i: usize = 0;
+        if (nextDescription(content, &i)) |line| {
+            writeDescriptionLine(line, 64);
         } else Zune.debug.print("\n", .{});
     }
 

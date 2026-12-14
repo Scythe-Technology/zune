@@ -43,7 +43,79 @@ pub fn lookupAddresses(allocator: std.mem.Allocator, name: []const u8, port: u16
     return list.toOwnedSlice(allocator);
 }
 
+fn pushAddressList(L: *VM.lua.State, list: []const std.Io.net.IpAddress) !void {
+    if (list.len > std.math.maxInt(i32))
+        return L.Zerror("address list too large");
+    try L.createtable(@intCast(list.len), 0);
+    for (list, 1..) |address, i| {
+        try Socket.pushAddress(L, switch (address) {
+            .ip4 => .{
+                .ip = .initIp4(
+                    address.ip4.bytes,
+                    address.ip4.port,
+                ),
+            },
+            .ip6 => .{
+                .ip = .initIp6(
+                    address.ip6.bytes,
+                    address.ip6.port,
+                    address.ip6.flow,
+                    @intCast(address.ip6.scope()),
+                ),
+            },
+        });
+        try L.rawseti(-2, @intCast(i));
+    }
+}
+
 const Async = struct {
+    pub const Lookup = struct {
+        op: zio.ev.Work = undefined,
+        ref: Scheduler.ThreadRef,
+        name: []u8,
+        port: u16,
+        result: anyerror![]std.Io.net.IpAddress = &.{},
+
+        fn run(work: *zio.ev.Work) void {
+            const self: *Lookup = @ptrCast(@alignCast(work.userdata));
+            self.result = lookupAddresses(Zune.DEFAULT_ALLOCATOR, self.name, self.port);
+        }
+
+        pub fn callback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
+            const op: *zio.ev.Work = @alignCast(@fieldParentPtr("c", completion));
+            const self: *Lookup = @alignCast(@fieldParentPtr("op", op));
+            const scheduler: *Scheduler = @alignCast(@fieldParentPtr("loop", loop));
+
+            const L = self.ref.value;
+            defer {
+                if (self.result) |list| Zune.DEFAULT_ALLOCATOR.free(list) else |_| {}
+                Zune.DEFAULT_ALLOCATOR.free(self.name);
+                self.ref.deref();
+                scheduler.allocator().destroy(self);
+            }
+
+            if (L.status() != .Yield)
+                return;
+
+            op.getResult() catch |err|
+                return Scheduler.resumeStateError(L, null, err) catch {};
+
+            const list = self.result catch |err|
+                return Scheduler.resumeStateError(L, null, err) catch {};
+
+            pushAddressList(L, list) catch |err|
+                return Scheduler.resumeStateError(L, null, err) catch {};
+
+            _ = Scheduler.resumeState(L, null, 1) catch {};
+        }
+
+        pub fn start(self: *Lookup, scheduler: *Scheduler) void {
+            self.op = .init(run, self);
+            self.op.c.callback = callback;
+            scheduler.loop.add(&self.op.c);
+        }
+    };
+
     pub const Open = struct {
         op: Op = undefined,
         ref: Scheduler.ThreadRef,
@@ -123,37 +195,37 @@ pub fn lua_openSocket(L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_getAddressList(L: *VM.lua.State) !i32 {
-    const allocator = Scheduler.fromState(L).allocator();
     const name = L.Lcheckstring(1);
     const port = L.Lcheckunsigned(2);
     if (port > std.math.maxInt(u16))
         return L.Zerror("port out of range");
-    const list = try lookupAddresses(allocator, name, @intCast(port));
-    defer allocator.free(list);
-    if (list.len > std.math.maxInt(i32))
-        return L.Zerror("address list too large");
-    try L.createtable(@intCast(list.len), 0);
-    for (list, 1..) |address, i| {
-        try Socket.pushAddress(L, switch (address) {
-            .ip4 => .{
-                .ip = .initIp4(
-                    address.ip4.bytes,
-                    address.ip4.port,
-                ),
-            },
-            .ip6 => .{
-                .ip = .initIp6(
-                    address.ip6.bytes,
-                    address.ip6.port,
-                    address.ip6.flow,
-                    @intCast(address.ip6.scope()),
-                ),
-            },
-        });
-        try L.rawseti(-2, @intCast(i));
+
+    if (!L.isyieldable()) {
+        // [SYNC]
+        const allocator = Scheduler.fromState(L).allocator();
+        const list = try lookupAddresses(allocator, name, @intCast(port));
+        defer allocator.free(list);
+        try pushAddressList(L, list);
+        return 1;
     }
-    return 1;
+
+    // [ASYNC]
+    const scheduler = Scheduler.fromState(L);
+    const name_copy = try Zune.DEFAULT_ALLOCATOR.dupe(u8, name);
+    errdefer Zune.DEFAULT_ALLOCATOR.free(name_copy);
+
+    const lookup = try scheduler.allocator().create(Async.Lookup);
+    lookup.* = .{
+        .ref = .init(L),
+        .name = name_copy,
+        .port = @intCast(port),
+    };
+    lookup.start(scheduler);
+
+    return L.yield(0) catch unreachable;
 }
+
+pub const lua_http = @import("http.zig");
 
 pub const lua_forced_ADDRF = std.posix.AF;
 pub const lua_forced_SOCK = switch (builtin.os.tag) {

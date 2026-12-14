@@ -31,10 +31,27 @@ function fs.writeFile(path: string, content: string | buffer)
     file:close()
 end
 
-function fs.entries(path: string): { DirectoryEntry }
-    local dir = io.cwd():openDir(path, { iterate = true })
-    local entries = dir:entries()
-    dir:close()
+function fs.entries(target: string | Dir): { DirectoryEntry }
+    local dir: Dir
+    local owned = false
+    if type(target) == "string" then
+        dir = io.cwd():openDir(target, { iterate = true })
+        owned = true
+    else
+        dir = target
+    end
+    local entries: { DirectoryEntry } = {}
+    local iter = dir:iterate()
+    while true do
+        local entry = iter:next()
+        if not entry then
+            break
+        end
+        table.insert(entries, entry)
+    end
+    if owned then
+        dir:close()
+    end
     return entries
 end
 
@@ -44,6 +61,8 @@ type SafeDescriptorStat =
     }
     | {
         kind: DescriptorKind,
+        inode: number,
+        nlink: number,
         mode: number,
         block_size: number,
         changed_at: number,
@@ -149,7 +168,12 @@ function fs.move(src: string, dest: string, overwrite: boolean?)
 end
 
 local function copyDirectory(src_dir: any, src: string, dest_dir: any, dest: string, overwrite: boolean?)
-    for _, entry in src_dir:entries(src) do
+    local iter = src_dir:iterate()
+    while true do
+        local entry = iter:next()
+        if not entry then
+            break
+        end
         if entry.kind == "directory" then
             local sub_src_dir = src_dir:openDir(entry.name, {
                 iterate = true,

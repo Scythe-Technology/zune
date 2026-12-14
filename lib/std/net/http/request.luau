@@ -9,7 +9,7 @@ export type Request = {
     method: string,
     path: string,
     headers: { [string]: string },
-    body: buffer?,
+    body: (buffer | BufferArray)?,
 }
 
 export type ParserLimits = {
@@ -33,6 +33,7 @@ type ParserState = {
     chunk_remain: number?,
     chunk_len: number,
     chunk_buf: buffer?,
+    chunk_large: BufferArray?,
 }
 
 export type Parser = {
@@ -43,7 +44,7 @@ export type Parser = {
     uri: string?,
     protocol: ("HTTP/1.0" | "HTTP/1.1")?,
     headers: { [string]: string },
-    body: buffer?,
+    body: (buffer | BufferArray)?,
 
     spill: buffer?,
     max_body_size: number,
@@ -143,8 +144,7 @@ local function parseMethod(self: Parser, buf: buffer): boolean
 end
 
 local function parseUrl(self: Parser, buf: buffer): boolean
-    local pos = self.pos
-    local size = self.size
+    local pos, size = self.pos, self.size
     if pos >= size then
         return parse.needMore(self, buf, pos)
     end
@@ -217,6 +217,7 @@ local function freshState(): ParserState
         chunk_remain = nil,
         chunk_len = 0,
         chunk_buf = nil,
+        chunk_large = nil,
     }
 end
 
@@ -233,10 +234,7 @@ local request = {}
 
 function request.newParser(limits: ParserLimits?): Parser
     local opts = limits or {} :: ParserLimits
-    local body = opts.body
-    local headers = opts.headers
-    local header_bytes = opts.header_bytes
-    local uri = opts.uri
+    local body, headers, header_bytes, uri = opts.body, opts.headers, opts.header_bytes, opts.uri
     return {
         pos = 0,
         size = 0,
@@ -247,10 +245,10 @@ function request.newParser(limits: ParserLimits?): Parser
         headers = {},
         body = nil,
         spill = nil,
-        max_body_size = if body == nil then DEFAULT_BODY else body,
-        max_header_size = if header_bytes == nil then DEFAULT_HEADER_BYTES else header_bytes,
-        max_headers = if headers == nil then DEFAULT_HEADERS else headers,
-        max_uri_size = if uri == nil then DEFAULT_URI else uri,
+        max_body_size = if not body then DEFAULT_BODY else body,
+        max_header_size = if not header_bytes then DEFAULT_HEADER_BYTES else header_bytes,
+        max_headers = if not headers then DEFAULT_HEADERS else headers,
+        max_uri_size = if not uri then DEFAULT_URI else uri,
         state = freshState(),
     }
 end

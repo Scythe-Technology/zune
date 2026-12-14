@@ -24,6 +24,7 @@ pub const TypedData = struct {
 
     pub const Kind = union(enum) {
         void: void,
+        bool: void,
         i8: void,
         i16: void,
         i32: void,
@@ -42,6 +43,7 @@ pub const TypedData = struct {
         pub fn asType(self: Kind) type {
             return switch (self) {
                 .void => void,
+                .bool => u8,
                 .i8 => i8,
                 .i16 => i16,
                 .i32 => i32,

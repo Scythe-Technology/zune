@@ -691,6 +691,42 @@ describe("thread", function()
         worker:join()
     end)
 
+    test("tryReceive", function()
+        local lane = thread.createLane("try-receive-lane")
+        local ok, v1, v2 = lane:tryReceive()
+        expect(ok).toBe(false)
+        expect(v1).toBeNil()
+        expect(v2).toBeNil()
+
+        lane:send("hello", 42)
+        ok, v1, v2 = lane:tryReceive()
+        expect(ok).toBe(true)
+        expect(v1).toBe("hello")
+        expect(v2).toBe(42)
+
+        ok = lane:tryReceive()
+        expect(ok).toBe(false)
+
+        local bytecode = luau.compile([[
+            local got, msg = zune.thread.tryReceive()
+            zune.thread.send(got, msg)
+            local waited = zune.thread.receive()
+            zune.thread.send(waited)
+        ]])
+        local worker = thread.fromBytecode(bytecode, { chunk_name = "try-receive-worker" })
+        worker:start()
+        local w_got, w_msg = worker:receive()
+        expect(w_got).toBe(false)
+        expect(w_msg).toBeNil()
+
+        local empty = worker:tryReceive()
+        expect(empty).toBe(false)
+
+        worker:send("ping")
+        expect(worker:receive()).toBe("ping")
+        worker:join()
+    end)
+
     test("isThread", function()
         expect(thread.isThread).toBeFalsy()
     end)

@@ -61,11 +61,32 @@ pub fn lua_createHash(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+pub fn lua_timingSafeEql(L: *VM.lua.State) !i32 {
+    const a = try L.Zcheckvalue([]const u8, 1, null);
+    const b = try L.Zcheckvalue([]const u8, 2, null);
+
+    if (a.len != b.len) {
+        L.pushboolean(false);
+        return 1;
+    }
+
+    var acc: u8 = 0;
+    for (a, b) |x, y|
+        acc |= x ^ y;
+    L.pushboolean(std.crypto.timing_safe.eql([1]u8, .{acc}, .{0}));
+    return 1;
+}
+
 pub const lua_password = @import("password.zig");
 pub const lua_random = @import("random.zig");
 pub const lua_aead = @import("aead.zig");
 pub const lua_uuid = @import("uuid.zig");
 pub const lua_tls = @import("tls.zig");
+pub const lua_ed25519 = @import("ed25519.zig");
+pub const lua_x25519 = @import("x25519.zig");
+pub const lua_hkdf = @import("hkdf.zig");
+pub const lua_kem = @import("kem.zig");
+pub const lua_mldsa = @import("mldsa.zig");
 
 pub fn __setup(L: *VM.lua.State) !void {
     _ = L;

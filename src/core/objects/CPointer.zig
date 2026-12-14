@@ -100,6 +100,31 @@ pub fn newStaticPtr(L: *VM.lua.State, static_ptr: ?*anyopaque) !*CPointer {
     return ptr;
 }
 
+pub fn invalidatePtr(L: *VM.lua.State, raw: ?*anyopaque, unlink: bool) void {
+    if (comptime PlatformSupported() == null)
+        return;
+    if (raw == null)
+        return;
+    getCacheTable(L);
+    L.pushlightuserdata(raw);
+    if (L.rawget(-2) == .Userdata) {
+        if (CPointer.value(L, -1)) |cptr| {
+            cptr.owner = .none;
+            cptr.ptr = null;
+            cptr.size = 0;
+        }
+        L.pop(1);
+        if (unlink) {
+            L.pushlightuserdata(raw);
+            L.pushnil();
+            L.rawset(-3) catch {};
+        }
+    } else {
+        L.pop(1);
+    }
+    L.pop(1);
+}
+
 pub fn retain(ptr: *CPointer, L: *VM.lua.State) !void {
     if (ptr.local_ref != null) {
         ptr.retained = true;
@@ -165,28 +190,36 @@ pub fn lua_drop(ptr: *CPointer, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_offset(ptr: *CPointer, L: *VM.lua.State) !i32 {
-    const pos: i32 = try L.Zcheckvalue(i32, 2, null);
+    const pos: i54 = try L.Zcheckvalue(i54, 2, null);
     if (ptr.ptr == null) {
         if (pos < 0)
             return L.Zerror("negative offset on null pointer is not allowed");
         _ = try CPointer.newStaticPtr(L, @ptrFromInt(@as(usize, @intCast(pos))));
         return 1;
     }
-    if (ptr.size) |size|
-        if (size < pos)
+    if (ptr.size) |size| {
+        if (pos > 0 and size < @as(usize, @intCast(pos)))
             return L.Zerror("offset out of bounds");
+    }
 
     const static = try CPointer.newStaticPtr(
         L,
-        if (pos > 0)
-            @as([*]u8, @ptrCast(ptr.ptr)) + @as(u32, @intCast(pos))
+        if (pos >= 0)
+            @as([*]u8, @ptrCast(ptr.ptr)) + @as(usize, @intCast(pos))
         else
-            @as([*]u8, @ptrCast(ptr.ptr)) - @abs(pos),
+            @as([*]u8, @ptrCast(ptr.ptr)) - @as(usize, @intCast(-pos)),
     );
 
     if (ptr.size) |size|
-        static.size = if (pos < 0) size + @abs(pos) else size - @as(usize, @intCast(pos));
+        static.size = if (pos < 0) size + @as(usize, @intCast(-pos)) else size - @as(usize, @intCast(pos));
 
+    return 1;
+}
+
+pub fn lua_address(ptr: *CPointer, L: *VM.lua.State) !i32 {
+    const addr: usize = @intFromPtr(ptr.ptr);
+    const bytes: [@sizeOf(usize)]u8 = @bitCast(addr);
+    try L.Zpushbuffer(&bytes);
     return 1;
 }
 
@@ -254,7 +287,7 @@ pub fn lua_write(ptr: *CPointer, L: *VM.lua.State) !i32 {
             else => return L.Zerror("invalid type (expected buffer or userdata)"),
         }
     };
-    const len: usize = @intCast(try L.Zcheckvalue(i32, 5, null));
+    const len: usize = @truncate(try L.Zcheckvalue(u53, 5, null));
 
     if (ptr.size) |size| if (size < dest_offset + len) {
         L.pushnumber(0);
@@ -284,7 +317,7 @@ pub fn GenerateReadLuaMethod(comptime T: type) fn (ptr: *CPointer, L: *VM.lua.St
         fn inner(ptr: *CPointer, L: *VM.lua.State) !i32 {
             if (ptr.owner == .none or ptr.ptr == null)
                 return L.Zerror("unavailable address");
-            const pos: usize = @intCast(L.Loptinteger(2, 0));
+            const pos: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
             if (ptr.size) |size| if (size < len + pos)
                 return L.Zerror("access out of bounds");
@@ -320,7 +353,7 @@ pub fn GenerateWriteLuaMethod(comptime T: type) fn (ptr: *CPointer, L: *VM.lua.S
         fn inner(ptr: *CPointer, L: *VM.lua.State) !i32 {
             if (ptr.owner == .none or ptr.ptr == null)
                 return L.Zerror("unavailable address");
-            const pos: usize = @intCast(L.Loptinteger(2, 0));
+            const pos: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
             if (ptr.size) |size| if (size < len + pos)
                 return L.Zerror("access out of bounds");
@@ -409,7 +442,7 @@ pub fn lua_alignment(ptr: *CPointer, L: *VM.lua.State) !i32 {
 pub fn lua_span(ptr: *CPointer, L: *VM.lua.State) !i32 {
     if (ptr.owner == .none or ptr.ptr == null)
         return 0;
-    const src_offset: usize = try L.Zcheckvalue(?u32, 2, null) orelse 0;
+    const src_offset: usize = @truncate(try L.Zcheckvalue(?u53, 2, null) orelse 0);
 
     const target: [*c]u8 = @ptrCast(@alignCast(ptr.ptr));
 
