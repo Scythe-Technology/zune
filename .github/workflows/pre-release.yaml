@@ -119,7 +119,7 @@ jobs:
       run: zig build -Doptimize=ReleaseFast -Dtarget=${{ matrix.target }}
 
     - name: Pack Artifact
-      run: cd ./zig-out/bin && zip -r ../../${{ matrix.artifact }}.zip ./zune${{ matrix.ext }} ./lib ./types
+      run: cd ./zig-out/bin && zip -r ../../${{ matrix.artifact }}.zip ./zune${{ matrix.ext }} ./lib ./types ./LICENSE
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4

@@ -127,6 +127,7 @@ pub fn build(b: *std.Build) !void {
             .install_dir = .bin,
             .install_subdir = "types",
         });
+        b.installBinFile("NOTICE", "LICENSE");
     }
 
     const run_cmd = b.addRunArtifact(exe);
