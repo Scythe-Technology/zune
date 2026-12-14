@@ -44,7 +44,13 @@ zig fmt [file]
 6. Code Style: *N/A (Undecided)*.
 
 ## Submitting a PR
+
 When submitting a PR, please provide as much detail as possible for the changes when making feature additions. For **bug fixes** or **minor changes**, a brief description is sufficient or use `Fixes #<issue number>` or `Closes #<issue number>` in the PR description of the issue the **bug fix** is related to.
 
+## License
+
+Contributions are under the MIT license in `LICENSE.md`. Do not put a different license on a file. You do not need to add your name to the copyright line. Third-party notices belong in `NOTICE`.
+
 ## Thank you for contributing!
+
 If you have any questions or need help, join the [Sythivorium](https://discord.gg/zEc7muuYbX) server and ask in `#zune` channel.
