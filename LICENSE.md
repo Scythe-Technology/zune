@@ -36,4 +36,4 @@ This project includes third-party components with the following licenses:
 | [`tomlz`](https://github.com/Scythe-Technology/tomlz) | [MIT](https://github.com/Scythe-Technology/tomlz/blob/6271e83c367344cb28b6eb4ac0c4b22a189cf5ea/LICENCE) |
 | [`zig-zstd`](https://github.com/Scythe-Technology/zig-zstd) | [MIT](https://github.com/Scythe-Technology/zig-zstd/blob/dca74d57cf15063cfca0d23e4c893963da47d76e/LICENSE), [BSD-3-Clause](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE), [GPL-2.0](https://github.com/facebook/zstd/blob/v1.5.7/COPYING) |
 | [`tls.zig`](https://github.com/ianic/tls.zig) | [MIT](https://github.com/ianic/tls.zig/blob/bd22bcb73f423389441a1de80bf031ef1b623cce/LICENSE) |
-| [`wire`](https://github.com/Scythe-Technology/libwire) | [MIT](https://github.com/Scythe-Technology/libwire/blob/b25857e1326a6b227242a7cbe566071475db70fa/LICENSE) |
+| [`wire`](https://github.com/Scythe-Technology/libwire) | [MIT](https://github.com/Scythe-Technology/libwire/blob/20a8a2c5233cd818140b66f5b15019b13f01bdc1/LICENSE) |

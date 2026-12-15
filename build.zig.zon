@@ -44,8 +44,8 @@
             .hash = "tls-0.1.0-ER2e0l6qBgDEYo6RBkVZw5UrxOqtI6-OqLwyFJvEr3RK",
         },
         .wire = .{
-            .url = "git+https://github.com/Scythe-Technology/libwire#b25857e1326a6b227242a7cbe566071475db70fa",
-            .hash = "wire-0.0.5-BGToRV7_BwD-ZD_Spai0gkZAr6tAye5qIT-Kb7J53QZD",
+            .url = "git+https://github.com/Scythe-Technology/libwire#20a8a2c5233cd818140b66f5b15019b13f01bdc1",
+            .hash = "wire-0.0.6-BGToRd8ACABpiyFwR4OIf0LU-mzPPz4kxRIiR1FQjY0Q",
         },
     },
     .paths = .{""},
