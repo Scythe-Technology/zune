@@ -238,13 +238,14 @@ pub fn lua_read(ptr: *CPointer, L: *VM.lua.State) !i32 {
                 break :blk @ptrCast(@alignCast(buf.ptr));
             },
             .Userdata => {
-                const other = CPointer.value(L, 3) orelse return error.Fail;
+                const other = CPointer.value(L, 3) orelse
+                    return L.Zerror("invalid argument #3 (expected buffer or pointer, got userdata)");
                 if (other.owner == .none or other.ptr == null)
                     return L.Zerror("unavailable address");
                 dest_bounds = other.size;
                 break :blk @ptrCast(@alignCast(other.ptr));
             },
-            else => return L.Zerror("invalid type (expected buffer or userdata)"),
+            else => |t| return L.Zerrorf("invalid argument #3 (expected buffer or pointer, got {s})", .{VM.lapi.typename(t)}),
         }
     };
     const len: usize = @truncate(try L.Zcheckvalue(u53, 5, null));
@@ -278,13 +279,14 @@ pub fn lua_write(ptr: *CPointer, L: *VM.lua.State) !i32 {
                 break :blk @ptrCast(@alignCast(buf.ptr));
             },
             .Userdata => {
-                const other = CPointer.value(L, 3) orelse return error.Fail;
+                const other = CPointer.value(L, 3) orelse
+                    return L.Zerror("invalid argument #3 (expected buffer or pointer, got userdata)");
                 if (other.owner == .none or other.ptr == null)
                     return L.Zerror("unavailable address");
                 src_bounds = other.size;
                 break :blk @ptrCast(@alignCast(other.ptr));
             },
-            else => return L.Zerror("invalid type (expected buffer or userdata)"),
+            else => |t| return L.Zerrorf("invalid argument #3 (expected buffer or pointer, got {s})", .{VM.lapi.typename(t)}),
         }
     };
     const len: usize = @truncate(try L.Zcheckvalue(u53, 5, null));
@@ -361,16 +363,20 @@ pub fn GenerateWriteLuaMethod(comptime T: type) fn (ptr: *CPointer, L: *VM.lua.S
             const mem: []u8 = @as([*]u8, @ptrCast(@alignCast(ptr.ptr)))[pos .. pos + len];
 
             switch (ti) {
-                .int, .float => try Zune.standard.libraries.c.TypeConversion(T, mem, L, 3, 0),
+                .int, .float => Zune.standard.libraries.c.TypeConversion(T, mem, L, 3, 0) catch |err| switch (err) {
+                    error.InvalidArgType => return L.Zerrorf("invalid argument #3 (expected number/boolean/buffer, got {s})", .{VM.lapi.typename(L.typeOf(3))}),
+                    error.SmallBuffer => return L.Zerrorf("size mismatch for argument #3 (expected at least {d} bytes, got {d} bytes)", .{ len, L.tobuffer(3).?.len }),
+                },
                 .pointer => switch (L.typeOf(3)) {
                     .Userdata => {
-                        const lptr = CPointer.value(L, 3) orelse return error.Fail;
+                        const lptr = CPointer.value(L, 3) orelse
+                            return L.Zerror("invalid argument #3 (expected pointer, got userdata)");
                         if (lptr.owner == .none)
                             return L.Zerror("unavailable address");
                         var bytes: [@sizeOf(usize)]u8 = @bitCast(@as(usize, @intFromPtr(lptr.ptr)));
                         @memcpy(mem[0..@sizeOf(usize)], &bytes);
                     },
-                    else => return error.InvalidArgType,
+                    else => |t| return L.Zerrorf("invalid argument #3 (expected pointer, got {s})", .{VM.lapi.typename(t)}),
                 },
                 else => @compileError("Unsupported type"),
             }
