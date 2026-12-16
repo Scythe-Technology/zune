@@ -36,8 +36,11 @@ pub fn freeAlpnProtocols(allocator: std.mem.Allocator, protocols: [][]const u8) 
 }
 
 pub fn lua_handshake(self: *CryptoTls, L: *VM.lua.State) !i32 {
-    if (self.state != .handshake)
-        return L.Zerror("invalid state");
+    switch (self.state) {
+        .handshake => {},
+        .established => return L.Zerror("already established"),
+        .dead => return L.Zerror("dead state"),
+    }
 
     const recv_buf = Scripting.getControlledBuffer(L, []const u8, 2) catch |err| switch (err) {
         error.NoSpace => &.{},

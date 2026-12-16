@@ -44,7 +44,8 @@ fn GenerateMlDsa(comptime Algo: type) type {
             defer allocator.destroy(sk);
 
             if (key.len == Algo.SecretKey.encoded_length) {
-                sk.* = try Algo.SecretKey.fromBytes(key[0..Algo.SecretKey.encoded_length].*);
+                sk.* = Algo.SecretKey.fromBytes(key[0..Algo.SecretKey.encoded_length].*) catch
+                    return L.Zerror("invalid secret key");
             } else if (key.len == Algo.seed_length) {
                 sk.* = Algo.newKeyFromSeed(key[0..Algo.seed_length]).sk;
             } else {
@@ -54,7 +55,8 @@ fn GenerateMlDsa(comptime Algo: type) type {
             var noise: [Algo.noise_length]u8 = undefined;
             Zune.io().random(&noise);
 
-            var signer = try sk.signerWithContext(noise, context);
+            var signer = sk.signerWithContext(noise, context) catch
+                return L.Zerror("context exceeds maximum length of 255 bytes");
             signer.update(msg);
 
             const sig = signer.finalize();

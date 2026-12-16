@@ -60,11 +60,14 @@ pub fn lua_hash(L: *VM.lua.State) !i32 {
     var buf: [128]u8 = undefined;
     switch (algorithm) {
         .argon2 => |mode| {
-            const hash = try argon2.strHash(password, .{
+            const hash = argon2.strHash(password, .{
                 .allocator = allocator,
                 .params = .{ .m = cost, .t = cost2, .p = threads },
                 .mode = mode,
-            }, &buf, Zune.io());
+            }, &buf, Zune.io()) catch |err| switch (err) {
+                error.OutOfMemory => return err,
+                else => return L.Zerrorf("invalid argon2 parameters ({s})", .{@errorName(err)}),
+            };
             try L.pushlstring(hash);
         },
         .bcrypt => {

@@ -45,7 +45,8 @@ fn GenerateMlKem(comptime Algo: type) type {
 
             const pk = try allocator.create(Algo.PublicKey);
             defer allocator.destroy(pk);
-            pk.* = try Algo.PublicKey.fromBytes(pk_slice[0..Algo.PublicKey.encoded_length]);
+            pk.* = Algo.PublicKey.fromBytes(pk_slice[0..Algo.PublicKey.encoded_length]) catch
+                return L.Zerror("invalid public key");
 
             const res = if (seed) |s| blk: {
                 if (s.len != Algo.encaps_seed_length)
@@ -75,9 +76,11 @@ fn GenerateMlKem(comptime Algo: type) type {
 
             const sk = try allocator.create(Algo.SecretKey);
             defer allocator.destroy(sk);
-            sk.* = try Algo.SecretKey.fromBytes(sk_slice[0..Algo.SecretKey.encoded_length]);
+            sk.* = Algo.SecretKey.fromBytes(sk_slice[0..Algo.SecretKey.encoded_length]) catch
+                return L.Zerror("invalid secret key");
 
-            const shared = try sk.decaps(ct_slice[0..Algo.ciphertext_length]);
+            const shared = sk.decaps(ct_slice[0..Algo.ciphertext_length]) catch
+                return L.Zerror("invalid ciphertext");
             try L.Zpushbuffer(&shared);
             return 1;
         }
@@ -127,8 +130,10 @@ fn GenerateHybridKem(comptime Algo: type) type {
             const res = if (seed) |s| blk: {
                 if (s.len != Algo.encaps_seed_length)
                     return L.Zerrorf("seed must be {d} bytes", .{Algo.encaps_seed_length});
-                break :blk try pk.encapsDeterministic(s[0..Algo.encaps_seed_length]);
-            } else try pk.encaps(Zune.io());
+                break :blk pk.encapsDeterministic(s[0..Algo.encaps_seed_length]) catch
+                    return L.Zerror("invalid public key");
+            } else pk.encaps(Zune.io()) catch
+                return L.Zerror("invalid public key");
 
             try L.createtable(0, 2);
             {
@@ -150,7 +155,8 @@ fn GenerateHybridKem(comptime Algo: type) type {
                 return L.Zerrorf("secret key must be {d} bytes", .{Algo.SecretKey.encoded_length});
 
             const sk = Algo.SecretKey.fromBytes(sk_slice[0..Algo.SecretKey.encoded_length]);
-            const shared = try sk.decaps(ct_slice[0..ct_len]);
+            const shared = sk.decaps(ct_slice[0..ct_len]) catch
+                return L.Zerror("invalid ciphertext or secret key");
             try L.Zpushbuffer(&shared);
             return 1;
         }
