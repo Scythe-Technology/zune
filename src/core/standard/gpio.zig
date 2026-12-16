@@ -136,7 +136,7 @@ const linux = if (builtin.os.tag == .linux) struct {
         return buf[0..n];
     }
 
-    fn whole(L: *VM.lua.State, idx: i32) !?u32 {
+    fn whole(L: *VM.lua.State, idx: i32) !u32 {
         switch (L.typeOf(idx)) {
             .Number => {
                 const n = L.tointeger(idx).?;
@@ -342,11 +342,11 @@ const linux = if (builtin.os.tag == .linux) struct {
         defer file.close(Zune.io());
 
         const chip_info = readChipInfo(file) catch |err| return handleError(L, err);
-        if (offset.? >= chip_info.lines)
+        if (offset >= chip_info.lines)
             return L.Zerror("offset out of range");
 
         var info: LineInfo = std.mem.zeroes(LineInfo);
-        info.offset = offset.?;
+        info.offset = offset;
         ioctl(file.handle, get_lineinfo, &info) catch |err| return handleError(L, err);
 
         try L.Zpushvalue(.{
@@ -372,10 +372,9 @@ const linux = if (builtin.os.tag == .linux) struct {
         L.pop(1);
 
         const offset_type = try L.getfield(1, "offset");
-        const offset = if (offset_type.isnoneornil())
-            null
-        else
-            whole(L, -1) catch return L.Zerror("offset out of range");
+        if (offset_type.isnoneornil())
+            return L.Zerror("missing field 'offset'");
+        const offset = whole(L, -1) catch return L.Zerror("offset out of range");
         L.pop(1);
 
         const direction_type = try L.getfield(1, "direction");
@@ -414,7 +413,7 @@ const linux = if (builtin.os.tag == .linux) struct {
         }
         L.pop(1);
 
-        return .{ index, offset.?, output, consumer, initial };
+        return .{ index, offset, output, consumer, initial };
     }
 
     fn request(L: *VM.lua.State) !i32 {
