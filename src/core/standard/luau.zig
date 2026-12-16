@@ -25,7 +25,7 @@ pub fn lua_compile(L: *VM.lua.State) !i32 {
         debug_level: ?i32,
         optimization_level: ?i32,
         coverage_level: ?i32,
-        type_info_Level: ?i32,
+        type_info_level: ?i32,
         // vector_ctor: ?[:0]const u8,
         // vector_lib: ?[:0]const u8,
         // vector_type: ?[:0]const u8,
@@ -42,7 +42,7 @@ pub fn lua_compile(L: *VM.lua.State) !i32 {
         if (compileOpts.coverageLevel < 0 or compileOpts.coverageLevel > 2)
             return L.Zerror("invalid coverage level");
 
-        compileOpts.typeInfoLevel = opts.type_info_Level orelse compileOpts.typeInfoLevel;
+        compileOpts.typeInfoLevel = opts.type_info_level orelse compileOpts.typeInfoLevel;
         if (compileOpts.typeInfoLevel < 0 or compileOpts.typeInfoLevel > 1)
             return L.Zerror("invalid type info level");
 
