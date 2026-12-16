@@ -179,19 +179,19 @@ pub fn lua_consumeResults(L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_addFailed(L: *VM.lua.State) !i32 {
-    const amt = L.tounsigned(2) orelse 1;
+    const amt = L.tounsigned(1) orelse 1;
     results.failed += amt;
     return 0;
 }
 
 pub fn lua_addSkipped(L: *VM.lua.State) !i32 {
-    const amt = L.tounsigned(2) orelse 1;
+    const amt = L.tounsigned(1) orelse 1;
     results.skipped += amt;
     return 0;
 }
 
 pub fn lua_addCount(L: *VM.lua.State) !i32 {
-    const amt = L.tounsigned(2) orelse 1;
+    const amt = L.tounsigned(1) orelse 1;
     results.total += amt;
     return 0;
 }
