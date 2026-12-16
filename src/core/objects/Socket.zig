@@ -373,7 +373,8 @@ pub fn lua_sendToAddress(self: *Socket, L: *VM.lua.State) !i32 {
     if (port > std.math.maxInt(u16))
         return L.Zerror("port out of range");
 
-    const address = try zio.net.IpAddress.parseIp(address_ip, @intCast(port));
+    const address = zio.net.IpAddress.parseIp(address_ip, @intCast(port)) catch
+        return L.Zerrorf("invalid IP address '{s}'", .{address_ip});
 
     const buf = Scripting.getControlledBuffer(L, []const u8, 4) catch |err| switch (err) {
         error.NoSpace => {
@@ -623,7 +624,8 @@ pub fn lua_connectAddress(self: *Socket, L: *VM.lua.State) !i32 {
         return L.Zerror("port out of range");
     const timeout_ms = try getTimeoutMs(L, 4);
 
-    const address = try zio.net.IpAddress.parseIp(address_ip, @intCast(port));
+    const address = zio.net.IpAddress.parseIp(address_ip, @intCast(port)) catch
+        return L.Zerrorf("invalid IP address '{s}'", .{address_ip});
 
     const scheduler = Scheduler.fromState(L);
 
@@ -708,7 +710,7 @@ pub fn lua_listen(self: *Socket, L: *VM.lua.State) !i32 {
     }
     const backlog = L.Loptunsigned(2, 128);
     if (backlog > std.math.maxInt(u31))
-        return L.Zerror("too large");
+        return L.Zerror("backlog too large");
 
     if (!L.isyieldable()) {
         // [SYNC]
@@ -749,7 +751,8 @@ pub fn lua_bindAddress(self: *Socket, L: *VM.lua.State) !i32 {
     if (port > std.math.maxInt(u16))
         return L.Zerror("port out of range");
 
-    const address = try zio.net.IpAddress.parseIp(address_ip, @intCast(port));
+    const address = zio.net.IpAddress.parseIp(address_ip, @intCast(port)) catch
+        return L.Zerrorf("invalid IP address '{s}'", .{address_ip});
 
     if (!L.isyieldable()) {
         // [SYNC]
