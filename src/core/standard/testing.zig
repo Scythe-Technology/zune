@@ -13,8 +13,6 @@ const VM = luau.VM;
 
 pub const LIB_NAME = "testing";
 
-pub var REF_LEAK_CHECK = false;
-
 pub var COMPLETE_LUA: ?LuaCompleteHandler = null;
 
 pub const TestResult = struct {
@@ -40,12 +38,14 @@ pub fn running() bool {
     return results.start != null;
 }
 
-var REF_LEAKED_SOURCE = std.AutoHashMap(usize, struct {
+var REF_LEAKED_SOURCE: if (Zune.info.ref_leak_check) std.AutoHashMap(usize, struct {
     scope: []const u8,
     value: []const u8,
-}).init(Zune.DEFAULT_ALLOCATOR);
+}) else void = if (Zune.info.ref_leak_check) .init(Zune.DEFAULT_ALLOCATOR) else undefined;
 
 fn freeRefTrace(allocator: std.mem.Allocator, index: usize) void {
+    if (!Zune.info.ref_leak_check)
+        return;
     if (REF_LEAKED_SOURCE.get(index)) |source| {
         allocator.free(source.scope);
         allocator.free(source.value);
@@ -53,9 +53,9 @@ fn freeRefTrace(allocator: std.mem.Allocator, index: usize) void {
     }
 }
 
-fn isCachedCwdRef(index: usize) bool {
+fn ignoreIntentRef(index: usize) bool {
     const cached = Zune.standard.libraries.io.cachedCwdRegistryId() orelse return false;
-    return index == @as(usize, @intCast(cached));
+    return index == @as(usize, @intCast(cached)) or (COMPLETE_LUA != null and @as(usize, @intCast(COMPLETE_LUA.?.ref.id)) == index);
 }
 
 fn stepCheckLeakedReferences(L: *VM.lua.State) void {
@@ -67,7 +67,7 @@ fn stepCheckLeakedReferences(L: *VM.lua.State) void {
 
     for (1..references) |index| {
         const store_index = index - 1;
-        if (isCachedCwdRef(index)) {
+        if (ignoreIntentRef(index)) {
             freeRefTrace(allocator, store_index);
             continue;
         }
@@ -79,8 +79,8 @@ fn stepCheckLeakedReferences(L: *VM.lua.State) void {
     }
 }
 
-pub fn lua_stepCheckReferences(L: *VM.lua.State) !i32 {
-    if (!REF_LEAK_CHECK)
+pub fn impl_stepCheckReferences(L: *VM.lua.State) !i32 {
+    if (!Zune.info.ref_leak_check)
         return 0;
     const scope = L.Lcheckstring(1);
     const allocator = Scheduler.fromState(L).allocator();
@@ -91,7 +91,7 @@ pub fn lua_stepCheckReferences(L: *VM.lua.State) !i32 {
 
     for (1..references) |index| {
         const store_index = index - 1;
-        if (isCachedCwdRef(index)) {
+        if (ignoreIntentRef(index)) {
             freeRefTrace(allocator, store_index);
             continue;
         }
@@ -123,6 +123,14 @@ pub fn lua_stepCheckReferences(L: *VM.lua.State) !i32 {
     return 0;
 }
 
+pub fn lua_custom_stepCheckReferences(L: *VM.lua.State) !void {
+    if (!Zune.info.ref_leak_check) {
+        L.pushnil();
+        return;
+    }
+    try L.Zpushfunction(Scripting.toCFn(impl_stepCheckReferences), "stepCheckReferences");
+}
+
 pub fn consumeTestingResults(L: *VM.lua.State) !TestResult {
     defer results = .{};
     if (results.start == null)
@@ -141,26 +149,29 @@ pub fn consumeTestingResults(L: *VM.lua.State) !TestResult {
 
     stepCheckLeakedReferences(L);
 
-    var header = false;
-    if (REF_LEAKED_SOURCE.count() > 0) {
-        var iter = REF_LEAKED_SOURCE.iterator();
-        while (iter.next()) |entry| {
-            const idx = entry.key_ptr.*;
-            const source = entry.value_ptr.*;
-            const refIdx = idx + 1;
-            if (!header) {
-                header = true;
-                Zune.debug.print("\n", .{});
-                Zune.debug.print("<bold><blue>LEAK<clear> Runtime leaked references (Information may not be accurate)<clear>", .{});
-            }
-            Zune.debug.print("\n {s}<clear>", .{source.scope});
-            Zune.debug.print("\n  <bcyan>{}<clear> <dim>-<clear> {s}", .{ refIdx, source.value });
+    if (Zune.info.ref_leak_check) {
+        var header = false;
+        if (REF_LEAKED_SOURCE.count() > 0) {
+            var iter = REF_LEAKED_SOURCE.iterator();
+            while (iter.next()) |entry| {
+                const idx = entry.key_ptr.*;
+                const source = entry.value_ptr.*;
+                const refIdx = idx + 1;
+                if (!header) {
+                    header = true;
+                    Zune.debug.print("\n", .{});
+                    Zune.debug.print("<bold><blue>LEAK<clear> Runtime leaked references (Information may not be accurate)<clear>", .{});
+                }
+                Zune.debug.print("\n {s}<clear>", .{source.scope});
+                Zune.debug.print("\n  <bcyan>{}<clear> <dim>-<clear> {s}", .{ refIdx, source.value });
 
-            freeRefTrace(allocator, idx);
+                freeRefTrace(allocator, idx);
+            }
         }
+        REF_LEAKED_SOURCE.clearAndFree();
+        if (header)
+            Zune.debug.print("\n", .{});
     }
-    if (header)
-        Zune.debug.print("\n", .{});
 
     if (COMPLETE_LUA) |handler| {
         if (try Scripting.callSyncGlobalFunction(handler.state, handler.ref, results)) |res| switch (res) {
