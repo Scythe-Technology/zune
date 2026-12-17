@@ -25,26 +25,26 @@ pub fn lua_compile(L: *VM.lua.State) !i32 {
         debug_level: ?i32,
         optimization_level: ?i32,
         coverage_level: ?i32,
-        type_info_Level: ?i32,
+        type_info_level: ?i32,
         // vector_ctor: ?[:0]const u8,
         // vector_lib: ?[:0]const u8,
         // vector_type: ?[:0]const u8,
     }, 2, null)) |opts| {
         compileOpts.debugLevel = opts.debug_level orelse compileOpts.debugLevel;
         if (compileOpts.debugLevel < 0 or compileOpts.debugLevel > 2)
-            return L.Zerror("invalid debug level");
+            return L.Zerrorf("invalid debug level {d} (expected 0..2)", .{compileOpts.debugLevel});
 
         compileOpts.optimizationLevel = opts.optimization_level orelse compileOpts.optimizationLevel;
         if (compileOpts.optimizationLevel < 0 or compileOpts.optimizationLevel > 2)
-            return L.Zerror("invalid optimization level");
+            return L.Zerrorf("invalid optimization level {d} (expected 0..2)", .{compileOpts.optimizationLevel});
 
         compileOpts.coverageLevel = opts.coverage_level orelse compileOpts.coverageLevel;
         if (compileOpts.coverageLevel < 0 or compileOpts.coverageLevel > 2)
-            return L.Zerror("invalid coverage level");
+            return L.Zerrorf("invalid coverage level {d} (expected 0..2)", .{compileOpts.coverageLevel});
 
-        compileOpts.typeInfoLevel = opts.type_info_Level orelse compileOpts.typeInfoLevel;
+        compileOpts.typeInfoLevel = opts.type_info_level orelse compileOpts.typeInfoLevel;
         if (compileOpts.typeInfoLevel < 0 or compileOpts.typeInfoLevel > 1)
-            return L.Zerror("invalid type info level");
+            return L.Zerrorf("invalid type info level {d} (expected 0..1)", .{compileOpts.typeInfoLevel});
 
         // TODO: Enable after tests are added
         // compileOpts.vector_ctor = opts.vector_ctor orelse compileOpts.vector_ctor;
@@ -90,14 +90,20 @@ pub fn lua_load(L: *VM.lua.State) !i32 {
                 }
                 if (use_code_gen)
                     L.setsafeenv(-1, true);
-                try L.load(opts.chunk_name, bytecode, -1);
+                L.load(opts.chunk_name, bytecode, -1) catch {
+                    return L.Zerrorf("load error: {s}", .{L.tostring(-1) orelse "unknown error"});
+                };
                 break :jmp;
             },
             else => L.pop(1),
         }
-        try L.load(opts.chunk_name, bytecode, 0);
+        L.load(opts.chunk_name, bytecode, 0) catch {
+            return L.Zerrorf("load error: {s}", .{L.tostring(-1) orelse "unknown error"});
+        };
     } else {
-        try L.load("(load)", bytecode, 0);
+        L.load("(load)", bytecode, 0) catch {
+            return L.Zerrorf("load error: {s}", .{L.tostring(-1) orelse "unknown error"});
+        };
     }
 
     if (L.typeOf(-1) != .Function)
@@ -178,15 +184,27 @@ pub const lua_fflag = struct {
         switch (L.typeOf(2)) {
             .Boolean => {
                 const value = L.toboolean(2);
-                try luau.FFlags.SetByName(bool, name, value);
+                luau.FFlags.SetByName(bool, name, value) catch |err| switch (err) {
+                    error.UnknownFlag => {
+                        if (luau.FFlags.GetByName(i32, name) != null)
+                            return L.Zerrorf("invalid type for fflag '{s}' (expected number, got boolean)", .{name});
+                        return L.Zerrorf("unknown fflag '{s}'", .{name});
+                    },
+                };
                 return 0;
             },
             .Number => {
                 const value = L.tointeger(2) orelse unreachable;
-                try luau.FFlags.SetByName(i32, name, @intCast(value));
+                luau.FFlags.SetByName(i32, name, @intCast(value)) catch |err| switch (err) {
+                    error.UnknownFlag => {
+                        if (luau.FFlags.GetByName(bool, name) != null)
+                            return L.Zerrorf("invalid type for fflag '{s}' (expected boolean, got number)", .{name});
+                        return L.Zerrorf("unknown fflag '{s}'", .{name});
+                    },
+                };
                 return 0;
             },
-            else => return L.Zerror("invalid value type"),
+            else => |t| return L.Zerrorf("invalid argument #2 (expected boolean or number, got {s})", .{VM.lapi.typename(t)}),
         }
     }
 

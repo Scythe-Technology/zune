@@ -11,6 +11,16 @@ pub const Indent = enum(u2) { TwoSpaces, FourSpaces, Tabs };
 
 fn tostring(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !?[]const u8 {
     switch (L.typeOf(idx)) {
+        .Function => {
+            const ptr: *const anyopaque = L.topointer(idx) orelse return null;
+            var ar: VM.lua.Debug = .{ .ssbuf = undefined };
+            const target = L.absindex(idx) - @as(i32, @intCast(L.gettop())) - 1;
+            if (L.getinfo(target, "s", &ar)) {
+                if (ar.what == .lua and ar.linedefined != null and ar.source != null and std.mem.startsWith(u8, ar.source.?, "@"))
+                    return std.fmt.allocPrint(allocator, "function: 0x{x} ({s}:{d})", .{ @intFromPtr(ptr), ar.source.?[1..], ar.linedefined.? }) catch null;
+            }
+            return std.fmt.allocPrint(allocator, "function: 0x{x}", .{@intFromPtr(ptr)}) catch null;
+        },
         else => |t| {
             const ptr: *const anyopaque = L.topointer(idx) orelse return null;
             return std.fmt.allocPrint(allocator, "{s}: 0x{x}", .{ VM.lapi.typename(t), @intFromPtr(ptr) }) catch null;
@@ -123,7 +133,7 @@ fn writeSortedFields(
     depth: usize,
     map: ?*std.array_hash_map.Auto(usize, bool),
     max_depth: usize,
-) anyerror!void {
+) anyerror!bool {
     const KeyOrder = struct {
         L: *VM.lua.State,
         keys_index: i32,
@@ -183,7 +193,7 @@ fn writeSortedFields(
         count += 1;
     }
     if (count == 0)
-        return;
+        return false;
 
     const saved: i32 = @intCast(L.gettop());
     errdefer L.settop(saved);
@@ -213,6 +223,7 @@ fn writeSortedFields(
 
     std.mem.sort(i32, slots, KeyOrder{ .L = L, .keys_index = keys }, KeyOrder.less);
 
+    try writer.writeByte('\n');
     for (slots) |slot| {
         if (!try L.checkstack(2))
             return error.StackOverflow;
@@ -221,6 +232,7 @@ fn writeSortedFields(
         try writeField(L, writer, depth, map, max_depth);
     }
     L.settop(saved);
+    return true;
 }
 
 pub fn printValue(
@@ -286,19 +298,25 @@ pub fn printValue(
                 if (Zune.State.options.format.table_address) {
                     if (tostring(allocator, L, idx) catch try allocator.dupe(u8, "!ERR!")) |str| {
                         defer allocator.free(str);
-                        try Zune.debug.writerPrint(writer, "<dim><<{s}>> {{<clear>\n", .{str});
-                    } else try Zune.debug.writerPrint(writer, "<dim><<table>> {{<clear>\n", .{});
-                } else try Zune.debug.writerPrint(writer, "<dim>{{<clear>\n", .{});
+                        try Zune.debug.writerPrint(writer, "<dim><<{s}>> {{<clear>", .{str});
+                    } else try Zune.debug.writerPrint(writer, "<dim><<table>> {{<clear>", .{});
+                } else try Zune.debug.writerPrint(writer, "<dim>{{<clear>", .{});
+                var has_fields = false;
                 if (Zune.State.options.format.sorted)
-                    try writeSortedFields(L, allocator, writer, idx, depth, map, max_depth)
+                    has_fields = try writeSortedFields(L, allocator, writer, idx, depth, map, max_depth)
                 else {
                     if (!try L.checkstack(3))
                         return error.StackOverflow;
                     var i: i32 = L.rawiter(idx, 0);
+                    if (i >= 0) {
+                        has_fields = true;
+                        try writer.writeByte('\n');
+                    }
                     while (i >= 0) : (i = L.rawiter(idx, i))
                         try writeField(L, writer, depth, map, max_depth);
                 }
-                try writeIndent(writer, depth);
+                if (has_fields)
+                    try writeIndent(writer, depth);
                 try Zune.debug.writerPrint(writer, "<dim>}}<clear>", .{});
             },
             .Buffer => {
@@ -322,7 +340,7 @@ pub fn printValue(
                 try Zune.debug.writerPrint(writer, "<bmagenta><<vector ({s})>><clear>", .{VM.zapi.Ztolstringkc(L, idx, &buf)});
             },
             else => {
-                if (try writeMetamethod__tostring(L, writer, -1))
+                if (try writeMetamethod__tostring(L, writer, idx))
                     return;
                 if (tostring(allocator, L, idx) catch try allocator.dupe(u8, "!ERR!")) |str| {
                     defer allocator.free(str);

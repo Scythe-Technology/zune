@@ -90,7 +90,10 @@ pub fn lua_formatLocalTime(self: *Datetime, L: *VM.lua.State) !i32 {
     var allocating: std.Io.Writer.Allocating = .init(allocator);
     defer allocating.deinit();
 
-    try local.toString(format_str, &allocating.writer);
+    local.toString(format_str, &allocating.writer) catch |err| switch (err) {
+        error.WriteFailed => return error.OutOfMemory,
+        else => return L.Zerrorf("invalid format string '{s}' ({s})", .{ format_str, @errorName(err) }),
+    };
 
     try L.pushlstring(allocating.written());
 
@@ -110,7 +113,10 @@ pub fn lua_formatUniversalTime(self: *Datetime, L: *VM.lua.State) !i32 {
     var allocating: std.Io.Writer.Allocating = .init(allocator);
     defer allocating.deinit();
 
-    try utc.toString(format_str, &allocating.writer);
+    utc.toString(format_str, &allocating.writer) catch |err| switch (err) {
+        error.WriteFailed => return error.OutOfMemory,
+        else => return L.Zerrorf("invalid format string '{s}' ({s})", .{ format_str, @errorName(err) }),
+    };
 
     try L.pushlstring(allocating.written());
 

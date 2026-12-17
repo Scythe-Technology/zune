@@ -311,7 +311,7 @@ pub fn TypeConversion(
         .Number => switch (@typeInfo(T)) {
             .int => |i| {
                 if (i.bits > 32) {
-                    const value = L.tonumber(-1).?;
+                    const value = L.tonumber(index).?;
                     if (i.signedness == .unsigned) {
                         var bytes: [size]u8 = @bitCast(@as(
                             T,
@@ -323,13 +323,13 @@ pub fn TypeConversion(
                         @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
                     }
                 } else {
-                    const value = if (i.signedness == .signed) L.tointeger(-1).? else L.tounsigned(-1).?;
+                    const value = if (i.signedness == .signed) L.tointeger(index).? else L.tounsigned(index).?;
                     var bytes: [size]u8 = @bitCast(@as(T, @truncate(value)));
                     @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
                 }
             },
             .float => {
-                const value = L.tonumber(-1).?;
+                const value = L.tonumber(index).?;
                 var bytes: [size]u8 = @bitCast(@as(T, @floatCast(value)));
                 @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
             },
@@ -341,7 +341,7 @@ pub fn TypeConversion(
             @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
         },
         .Buffer => {
-            const buf = L.tobuffer(-1) orelse unreachable;
+            const buf = L.tobuffer(index) orelse unreachable;
             if (buf.len < @sizeOf(T))
                 return error.SmallBuffer;
             @memcpy(mem[offset .. offset + @sizeOf(T)], buf[0..@sizeOf(T)]);
@@ -381,11 +381,11 @@ const c_interface = struct {
                     .Buffer => {
                         const lua_buf = L.tobuffer(index).?;
                         if (lua_buf.len < size)
-                            return L.LerrorL("buffer too small", .{}) catch |e| std.debug.panic("{}", .{e});
+                            return L.LerrorL("size mismatch for argument #{d} (expected at least {d} bytes, got {d} bytes)", .{ index, size, lua_buf.len }) catch |e| std.debug.panic("{}", .{e});
                         return std.mem.bytesToValue(T, lua_buf[0..size]);
                     },
                     .Proto, .UpVal, .Deadkey, .All => unreachable,
-                    inline else => |e| L.LerrorL("invalid argument type (got {s})", .{comptime VM.lapi.typename(e)}) catch |err| std.debug.panic("{}", .{err}),
+                    inline else => |e| L.LerrorL("invalid argument #{d} (expected number/boolean/buffer, got {s})", .{ index, comptime VM.lapi.typename(e) }) catch |err| std.debug.panic("{}", .{err}),
                 }
             }
         }.inner;
@@ -437,7 +437,7 @@ const c_interface = struct {
             .Buffer => {
                 const lua_buf = L.tobuffer(index).?;
                 if (lua_buf.len < size)
-                    return L.LerrorL("buffer too small", .{}) catch |e| std.debug.panic("{}", .{e});
+                    return L.LerrorL("size mismatch for argument #{d} (expected at least {d} bytes, got {d} bytes)", .{ index, size, lua_buf.len }) catch |e| std.debug.panic("{}", .{e});
                 return std.mem.bytesToValue(Vec2_32, lua_buf[0..size]);
             },
             .Vector => {
@@ -445,7 +445,7 @@ const c_interface = struct {
                 return .{ .x = vec[0], .y = vec[1] };
             },
             .Proto, .UpVal, .Deadkey, .All => unreachable,
-            inline else => |e| L.LerrorL("invalid argument type (got {s})", .{comptime VM.lapi.typename(e)}) catch |err| std.debug.panic("{}", .{err}),
+            inline else => |e| L.LerrorL("invalid argument #{d} (expected vector/buffer, got {s})", .{ index, comptime VM.lapi.typename(e) }) catch |err| std.debug.panic("{}", .{err}),
         }
     }
 
@@ -456,7 +456,7 @@ const c_interface = struct {
             .Buffer => {
                 const lua_buf = L.tobuffer(index).?;
                 if (lua_buf.len < size)
-                    return L.LerrorL("buffer too small", .{}) catch |e| std.debug.panic("{}", .{e});
+                    return L.LerrorL("size mismatch for argument #{d} (expected at least {d} bytes, got {d} bytes)", .{ index, size, lua_buf.len }) catch |e| std.debug.panic("{}", .{e});
                 return std.mem.bytesToValue(Vec3_32, lua_buf[0..size]);
             },
             .Vector => {
@@ -464,7 +464,7 @@ const c_interface = struct {
                 return .{ .x = vec[0], .y = vec[1], .z = vec[2] };
             },
             .Proto, .UpVal, .Deadkey, .All => unreachable,
-            inline else => |e| L.LerrorL("invalid argument type (got {s})", .{comptime VM.lapi.typename(e)}) catch |err| std.debug.panic("{}", .{err}),
+            inline else => |e| L.LerrorL("invalid argument #{d} (expected vector/buffer, got {s})", .{ index, comptime VM.lapi.typename(e) }) catch |err| std.debug.panic("{}", .{err}),
         }
     }
 
@@ -516,12 +516,14 @@ fn getFunctionSymbol(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !
     while (try arr_iter.next()) |t| switch (t) {
         .Userdata => {
             const ctype = toCType(L, -1) orelse
-                return L.Zerrorf("function arg type must be a valid c type (got {s})", .{VM.lapi.typename(L.typeOf(-1))});
+                return L.Zerrorf("function arg #{d} must be a valid c type (got {s})", .{ order + 1, VM.lapi.typename(L.typeOf(-1)) });
+            if (ctype.kind == .void)
+                return L.Zerrorf("function arg #{d} cannot be void", .{order + 1});
 
             args[order] = ctype;
             order += 1;
         },
-        else => return L.Zerrorf("function arg must be a userdata (got {s})", .{VM.lapi.typename(t)}),
+        else => return L.Zerrorf("function arg #{d} must be a c type (got {s})", .{ order + 1, VM.lapi.typename(t) }),
     };
     return .{
         .returns = returns,
@@ -532,7 +534,11 @@ fn getFunctionSymbol(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !
 pub fn lua_struct(L: *VM.lua.State) !i32 {
     try L.Zchecktype(1, .Table);
 
-    const alignment: ?std.mem.Alignment = if (try L.Zcheckvalue(?u32, 2, null)) |a| .fromByteUnits(a) else null;
+    const alignment: ?std.mem.Alignment = if (try L.Zcheckvalue(?u32, 2, null)) |a| blk: {
+        if (a == 0 or !std.math.isPowerOfTwo(a))
+            return L.Zerrorf("invalid alignment {d} (must be a power of two)", .{a});
+        break :blk .fromByteUnits(a);
+    } else null;
 
     const allocator = Scheduler.fromState(L).allocator();
 
@@ -927,9 +933,10 @@ const CFunction = struct {
                         const idx: i32 = @intCast(i);
                         switch (L.typeOf(idx)) {
                             .Userdata => {
-                                const ptr = CPointer.value(L, idx) orelse return L.Zerrorf("userdata is not a Pointer", .{});
+                                const ptr = CPointer.value(L, idx) orelse
+                                    return L.Zerrorf("invalid argument #{d} (expected pointer, got userdata)", .{idx});
                                 if (ptr.owner == .none)
-                                    return L.Zerrorf("unavailable address", .{});
+                                    return L.Zerrorf("unavailable address at argument #{d}", .{idx});
                                 if (ptr.data.tag != arg.kind.pointer.tag)
                                     return L.Zerrorf("tag mismatch", .{});
                                 ptrs[order] = @ptrCast(@alignCast(ptr.ptr));
@@ -951,7 +958,7 @@ const CFunction = struct {
                             },
                             .Nil => ptrs[order] = @ptrFromInt(0),
                             .Proto, .UpVal, .Deadkey, .All => unreachable,
-                            inline else => |e| return L.Zerrorf("invalid argument type (got {s})", .{comptime VM.lapi.typename(e)}),
+                            inline else => |e| return L.Zerrorf("invalid argument #{d} (expected pointer/buffer/string/vector/nil, got {s})", .{ idx, comptime VM.lapi.typename(e) }),
                         }
                     },
                     .@"struct" => {
@@ -960,11 +967,11 @@ const CFunction = struct {
                         switch (L.typeOf(idx)) {
                             .Buffer => {},
                             .Proto, .UpVal, .Deadkey, .All => unreachable,
-                            inline else => |e| return L.Zerrorf("invalid argument type (expected buffer, got {s})", .{comptime VM.lapi.typename(e)}),
+                            inline else => |e| return L.Zerrorf("invalid argument #{d} (expected buffer, got {s})", .{ idx, comptime VM.lapi.typename(e) }),
                         }
                         const buf = L.tobuffer(idx).?;
                         if (buf.len != arg.type.size)
-                            return L.Zerrorf("invalid buffer size mismatch (expected {d} bytes, got {d} bytes)", .{ arg.type.size, buf.len });
+                            return L.Zerrorf("size mismatch for argument #{d} (expected {d} bytes, got {d} bytes)", .{ idx, arg.type.size, buf.len });
                         const mem: []u8 = @alignCast((arena_allocator.rawAlloc(arg.type.size, arg.type.alignment, @returnAddress()) orelse return L.Zerrorf("OutOfMemory", .{}))[0..arg.type.size]);
                         @memcpy(mem, buf);
                         ptrs[order] = @ptrCast(@alignCast(mem.ptr));
@@ -999,7 +1006,7 @@ const CFunction = struct {
 pub fn lua_fn(L: *VM.lua.State) !i32 {
     const src = CPointer.value(L, 3) orelse return L.Zerror("invalid pointer");
     switch (src.type) {
-        .allocated => return error.PointerNotCallable,
+        .allocated => return L.Zerror("pointer is not callable (expected static/symbol pointer)"),
         else => {},
     }
     const ptr: *anyopaque = src.ptr orelse return L.Zerror("unavailable address");
@@ -1055,7 +1062,7 @@ pub fn lua_ptr(L: *VM.lua.State) !i32 {
 pub fn lua_ptrFromAddress(L: *VM.lua.State) !i32 {
     const buf = L.Lcheckbuffer(1);
     if (buf.len < @sizeOf(usize))
-        return error.SmallBuffer;
+        return L.Zerrorf("size mismatch for argument #1 (expected at least {d} bytes, got {d} bytes)", .{ @sizeOf(usize), buf.len });
 
     const static_ptr: ?*anyopaque = @ptrFromInt(std.mem.bytesToValue(usize, buf[0..@sizeOf(usize)]));
 
@@ -1067,8 +1074,8 @@ pub fn lua_ptrFromAddress(L: *VM.lua.State) !i32 {
 pub fn lua_alloc(L: *VM.lua.State) !i32 {
     const len = try L.Zcheckvalue(u53, 1, null);
     const alignment = L.Loptunsigned(2, 1);
-    if (alignment == 0)
-        return L.Zerror("invalid alignment");
+    if (alignment == 0 or !std.math.isPowerOfTwo(alignment))
+        return L.Zerrorf("invalid alignment {d} (must be a power of two)", .{alignment});
     _ = try CPointer.allocBlockPtr(L, @truncate(len), .fromByteUnits(alignment));
     return 1;
 }
@@ -1090,6 +1097,37 @@ pub fn lua_getLuaState(L: *VM.lua.State) !i32 {
     }
     _ = try CPointer.newStaticPtr(L, @ptrCast(L));
     return 1;
+}
+
+const LUAU_API: luau.Api = luau.hostApi();
+pub fn lua_getLuaApi(L: *VM.lua.State) !i32 {
+    _ = try CPointer.newStaticPtr(L, @ptrCast(@constCast(&LUAU_API)));
+    return 1;
+}
+
+const LuaModuleLoader = *const fn (L: *VM.lua.State, api: *const luau.Api) callconv(.c) c_int;
+pub fn lua_loadLuaModule(L: *VM.lua.State) !i32 {
+    const src = CPointer.value(L, 1) orelse return L.Zerror("invalid pointer");
+    switch (src.type) {
+        .allocated => return L.Zerror("pointer is not callable (expected static/symbol pointer)"),
+        else => {},
+    }
+    if (src.owner == .none)
+        return L.Zerror("unavailable address");
+    const ptr: *anyopaque = src.ptr orelse return L.Zerror("unavailable address");
+
+    L.remove(1);
+
+    if (!try L.checkstack(VM.lua.config.MINSTACK))
+        return L.Zerror("stack overflow");
+
+    const loader: LuaModuleLoader = @ptrCast(@alignCast(ptr));
+    const result = loader(L, &LUAU_API);
+    if (result < 0)
+        return L.Zerror("failed to load lua module");
+    if (result > L.gettop())
+        return L.Zerror("invalid return count");
+    return @intCast(result);
 }
 
 pub fn lua_free(L: *VM.lua.State) !i32 {
@@ -1146,7 +1184,8 @@ pub fn lua_dupe(L: *VM.lua.State) !i32 {
             );
         },
         .Userdata => {
-            const ptr = CPointer.value(L, 1) orelse return error.Fail;
+            const ptr = CPointer.value(L, 1) orelse
+                return L.Zerror("invalid argument #1 (expected buffer, vector, or pointer, got userdata)");
             if (ptr.owner == .none or ptr.ptr == null)
                 return L.Zerror("unavailable address");
             const len = ptr.size orelse return L.Zerror("unknown sized pointer");
@@ -1157,7 +1196,7 @@ pub fn lua_dupe(L: *VM.lua.State) !i32 {
                 @as([*]u8, @ptrCast(@alignCast(ptr.ptr)))[0..len],
             );
         },
-        else => return L.Zerror("invalid type (expected buffer or userdata)"),
+        else => |t| return L.Zerrorf("invalid argument #1 (expected buffer, vector, or pointer, got {s})", .{VM.lapi.typename(t)}),
     }
     return 1;
 }

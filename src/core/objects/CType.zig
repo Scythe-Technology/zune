@@ -73,7 +73,7 @@ const Info = union(enum) {
 
 pub fn lua_newTag(self: *CType, L: *VM.lua.State) !i32 {
     if (self.type.kind != .pointer)
-        return L.Zerror("'tag' is only available for pointers");
+        return L.Zerror("'newTag' is only available for pointers");
     if (self.type.kind.pointer.tag != 0)
         return L.Zerror("cannot create tagged pointer from tagged pointer");
 
@@ -160,10 +160,11 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
                     continue;
                 const pos = i * datatype.type.size;
                 switch (datatype.kind) {
-                    .void => return error.InvalidArgType,
+                    .void => return L.Zerrorf("cannot assign void at index {d}", .{i + 1}),
                     .pointer => switch (L.typeOf(-1)) {
                         .Userdata => {
-                            const lptr = CPointer.value(L, -1) orelse return error.Failed;
+                            const lptr = CPointer.value(L, -1) orelse
+                                return L.Zerrorf("invalid type at index {d} (expected pointer, got userdata)", .{i + 1});
                             if (lptr.owner == .none)
                                 return L.Zerror("unavailable address");
                             if (lptr.data.tag != datatype.kind.pointer.tag)
@@ -171,7 +172,7 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
                             var bytes: [@sizeOf(usize)]u8 = @bitCast(@as(usize, @intFromPtr(lptr.ptr)));
                             @memcpy(mem[pos .. pos + @sizeOf(usize)], &bytes);
                         },
-                        else => return error.InvalidArgType,
+                        else => return L.Zerrorf("invalid type at index {d} (expected pointer, got {s})", .{ i + 1, VM.lapi.typename(L.typeOf(-1)) }),
                     },
                     .@"struct" => {
                         if (L.typeOf(-1) != .Buffer)
@@ -207,7 +208,10 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
                         },
                         else => return L.Zerrorf("invalid type at index {d} (expected vector/buffer, got {s})", .{ i + 1, VM.lapi.typename(L.typeOf(-1)) }),
                     },
-                    inline else => |_, tag| try Zune.standard.libraries.c.TypeConversion(@as(TypedData.Kind, tag).asType(), mem, L, -1, pos),
+                    inline else => |_, tag| Zune.standard.libraries.c.TypeConversion(@as(TypedData.Kind, tag).asType(), mem, L, -1, pos) catch |err| switch (err) {
+                        error.InvalidArgType => return L.Zerrorf("invalid type at index {d} (expected number/boolean/buffer, got {s})", .{ i + 1, VM.lapi.typename(L.typeOf(-1)) }),
+                        error.SmallBuffer => return L.Zerrorf("size mismatch at index {d} (expected at least {d} bytes, got {d} bytes)", .{ i + 1, datatype.type.size, L.tobuffer(-1).?.len }),
+                    },
                 }
             }
             L.pop(1);
@@ -227,10 +231,11 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
                     continue;
                 const pos = offsets[order];
                 switch (field_value.kind) {
-                    .void => return error.InvalidArgType,
+                    .void => return L.Zerrorf("cannot assign void for field '{s}'", .{field_name}),
                     .pointer => switch (L.typeOf(-1)) {
                         .Userdata => {
-                            const lptr = CPointer.value(L, -1) orelse return error.Failed;
+                            const lptr = CPointer.value(L, -1) orelse
+                                return L.Zerrorf("invalid type for field '{s}' (expected pointer, got userdata)", .{field_name});
                             if (lptr.owner == .none)
                                 return L.Zerror("unavailable address");
                             if (lptr.data.tag != field_value.kind.pointer.tag)
@@ -238,7 +243,7 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
                             var bytes: [@sizeOf(usize)]u8 = @bitCast(@as(usize, @intFromPtr(lptr.ptr)));
                             @memcpy(mem[pos .. pos + @sizeOf(usize)], &bytes);
                         },
-                        else => return error.InvalidArgType,
+                        else => return L.Zerrorf("invalid type for field '{s}' (expected pointer, got {s})", .{ field_name, VM.lapi.typename(L.typeOf(-1)) }),
                     },
                     .@"struct" => {
                         if (L.typeOf(-1) != .Buffer)
@@ -274,7 +279,10 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
                         },
                         else => return L.Zerrorf("invalid type for field '{s}' (expected vector/buffer, got {s})", .{ field_name, VM.lapi.typename(L.typeOf(-1)) }),
                     },
-                    inline else => |_, tag| try Zune.standard.libraries.c.TypeConversion(@as(TypedData.Kind, tag).asType(), mem, L, -1, pos),
+                    inline else => |_, tag| Zune.standard.libraries.c.TypeConversion(@as(TypedData.Kind, tag).asType(), mem, L, -1, pos) catch |err| switch (err) {
+                        error.InvalidArgType => return L.Zerrorf("invalid type for field '{s}' (expected number/boolean/buffer, got {s})", .{ field_name, VM.lapi.typename(L.typeOf(-1)) }),
+                        error.SmallBuffer => return L.Zerrorf("size mismatch for field '{s}' (expected at least {d} bytes, got {d} bytes)", .{ field_name, field_value.type.size, L.tobuffer(-1).?.len }),
+                    },
                 }
             }
             L.pop(1);

@@ -42,10 +42,10 @@ pub fn lua_scalarmult(L: *VM.lua.State) !i32 {
     if (pk.len != X25519.public_length)
         return L.Zerror("public key must be 32 bytes");
 
-    const shared = try X25519.scalarmult(
+    const shared = X25519.scalarmult(
         sk[0..X25519.secret_length].*,
         pk[0..X25519.public_length].*,
-    );
+    ) catch return L.Zerror("invalid public key");
     try L.Zpushbuffer(&shared);
     return 1;
 }

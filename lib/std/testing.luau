@@ -138,7 +138,10 @@ local function runTest(fn: () -> (), info: TestInfo)
             end
         end
 
-        zune.testing.stepCheckReferences(` -- {scope}`)
+        local internal_check: ((string) -> ())? = (zune.testing :: any).stepCheckReferences
+        if internal_check then
+            internal_check(` -- {scope}`)
+        end
     end
 
     local delayed_thread: thread?
@@ -683,6 +686,9 @@ end
 zune.testing.onComplete(function(result)
     local writer = io.createWriter(zune.io.stderr)
 
+    local start = result.start :: number
+    local finish = result.finish :: number
+
     writer:writeAll(`\n {ansi.bold}Tests{ansi.reset}: `)
     if result.failed > 0 then
         writer:writeAll(`{ansi.red}{result.failed} failed{ansi.reset}, `)
@@ -691,7 +697,7 @@ zune.testing.onComplete(function(result)
         writer:writeAll(`{ansi.yellow}{result.skipped} skipped{ansi.reset}, `)
     end
     writer:writeAll(`{result.total} total\n`)
-    writer:writeAll(` {ansi.bold}Time{ansi.reset}: {math.ceil((result.finish - result.start) * 1000) // 1000} s\n`)
+    writer:writeAll(` {ansi.bold}Time{ansi.reset}: {math.ceil((finish - start) * 1000) // 1000} s\n`)
 
     return true -- let zune handle the rest (exit code)
 end)

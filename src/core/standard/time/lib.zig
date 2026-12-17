@@ -37,9 +37,10 @@ pub fn PlatformSupported() ?Zune.PlatformSupportKind {
 
 pub const lua_date = struct {
     pub fn lua_now(L: *VM.lua.State) !i32 {
+        const datetime = try time.Datetime.now(Zune.io(), null);
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
         self.* = .{
-            .datetime = try time.Datetime.now(Zune.io(), null),
+            .datetime = datetime,
             .timezone = null,
         };
         return 1;
@@ -50,7 +51,15 @@ pub const lua_date = struct {
         const date_string = L.Lcheckstring(1);
 
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
-        try parse.parse(self, allocator, date_string);
+        self.timezone = null;
+        errdefer if (self.timezone) |*tz| {
+            tz.deinit();
+            self.timezone = null;
+        };
+        parse.parse(self, allocator, date_string) catch |err| switch (err) {
+            error.OutOfMemory => return err,
+            else => return L.Zerrorf("invalid date string '{s}' ({s})", .{ date_string, @errorName(err) }),
+        };
 
         return 1;
     }
@@ -58,9 +67,11 @@ pub const lua_date = struct {
     pub fn lua_fromUnixTimestamp(L: *VM.lua.State) !i32 {
         const timestamp = L.Lchecknumber(1);
 
+        const datetime = time.Datetime.fromUnix(@intFromFloat(timestamp), .second, null) catch |err|
+            return L.Zerrorf("unix timestamp out of range ({s})", .{@errorName(err)});
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
         self.* = .{
-            .datetime = try time.Datetime.fromUnix(@intFromFloat(timestamp), .second, null),
+            .datetime = datetime,
             .timezone = null,
         };
         return 1;
@@ -69,9 +80,11 @@ pub const lua_date = struct {
     pub fn lua_fromUnixTimestampMillis(L: *VM.lua.State) !i32 {
         const timestamp = L.Lchecknumber(1);
 
+        const datetime = time.Datetime.fromUnix(@intFromFloat(timestamp), .millisecond, null) catch |err|
+            return L.Zerrorf("unix timestamp out of range ({s})", .{@errorName(err)});
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
         self.* = .{
-            .datetime = try time.Datetime.fromUnix(@intFromFloat(timestamp), .millisecond, null),
+            .datetime = datetime,
             .timezone = null,
         };
         return 1;
@@ -86,17 +99,20 @@ pub const lua_date = struct {
         const second = L.Loptinteger(6, 0);
         const millisecond = L.Loptinteger(7, 0);
 
+        const datetime = time.Datetime.fromFields(.{
+            .year = @intCast(year),
+            .month = @intCast(month),
+            .day = @intCast(day),
+            .hour = @intCast(hour),
+            .minute = @intCast(minute),
+            .second = @intCast(second),
+            .nanosecond = @intCast(millisecond * std.time.ns_per_ms),
+        }) catch |err|
+            return L.Zerrorf("invalid date/time fields ({s})", .{@errorName(err)});
+
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
         self.* = .{
-            .datetime = try time.Datetime.fromFields(.{
-                .year = @intCast(year),
-                .month = @intCast(month),
-                .day = @intCast(day),
-                .hour = @intCast(hour),
-                .minute = @intCast(minute),
-                .second = @intCast(second),
-                .nanosecond = @intCast(millisecond * std.time.ns_per_ms),
-            }),
+            .datetime = datetime,
             .timezone = null,
         };
         return 1;
@@ -114,12 +130,14 @@ pub const lua_date = struct {
         const allocator = Scheduler.fromState(L).allocator();
 
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
+        self.timezone = null;
         self.timezone = try time.Timezone.tzLocal(Zune.io(), allocator);
         errdefer {
             self.timezone.?.deinit();
             self.timezone = null;
         }
-        self.datetime = try time.Datetime.fromFields(.{
+
+        self.datetime = time.Datetime.fromFields(.{
             .year = @intCast(year),
             .month = @intCast(month),
             .day = @intCast(day),
@@ -128,16 +146,19 @@ pub const lua_date = struct {
             .second = @intCast(second),
             .nanosecond = @intCast(millisecond * std.time.ns_per_ms),
             .tz_options = if (self.timezone) |*tz| .{ .tz = tz } else null,
-        });
+        }) catch |err|
+            return L.Zerrorf("invalid date/time fields ({s})", .{@errorName(err)});
         return 1;
     }
 
     pub fn lua_fromIsoDate(L: *VM.lua.State) !i32 {
         const iso_date = L.Lcheckstring(1);
 
+        const datetime = time.Datetime.fromISO8601(iso_date) catch |err|
+            return L.Zerrorf("invalid ISO 8601 date '{s}' ({s})", .{ iso_date, @errorName(err) });
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
         self.* = .{
-            .datetime = try time.Datetime.fromISO8601(iso_date),
+            .datetime = datetime,
             .timezone = null,
         };
         return 1;

@@ -23,6 +23,7 @@ pub fn build(b: *std.Build) !void {
     const rt_test_filter = b.option([]const u8, "rt-test-filter", "test to filter");
 
     const api_dump = b.option(bool, "api-dump", "Enable API dump") orelse false;
+    const ref_leak_check = b.option(bool, "ref-leak-check", "Enable reference leak check") orelse false;
 
     const packed_optimize = switch (optimize) {
         .fast => .small,
@@ -59,6 +60,7 @@ pub fn build(b: *std.Build) !void {
 
     const zune_info = b.addOptions();
     zune_info.addOption(bool, "api_dump", api_dump);
+    zune_info.addOption(bool, "ref_leak_check", ref_leak_check);
     zune_info.addOption(std.SemanticVersion, "version", version);
     zune_info.addOption(?[]const u8, "commit_hash", commit_hash);
 

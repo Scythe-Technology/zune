@@ -400,7 +400,7 @@ pub fn lua_openFile(self: *Dir, L: *VM.lua.State) !i32 {
             mode = .read_only;
         } else if (has_write != null) {
             mode = .write_only;
-        } else return L.Zerror("invalid mode");
+        } else return L.Zerrorf("invalid mode '{s}' (expected 'r', 'w', or 'rw')", .{m});
     }
 
     const scheduler = Scheduler.fromState(L);

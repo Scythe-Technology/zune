@@ -234,7 +234,7 @@ pub fn lua_count(L: *VM.lua.State) !i32 {
 
     for (kind) |c| {
         if (out > 4)
-            return L.Zerror("too many kinds");
+            return L.Zerror("too many kinds (maximum 4)");
         switch (c) {
             's' => {
                 out += 1;
@@ -252,7 +252,7 @@ pub fn lua_count(L: *VM.lua.State) !i32 {
                 out += 1;
                 L.pushnumber(@floatFromInt(if (!Scheduler.loopDone(&scheduler.loop)) @as(usize, 1) else @as(usize, 0)));
             },
-            else => return L.Zerror("invalid kind"),
+            else => return L.Zerrorf("invalid kind '{c}' (expected 's', 'd', 'w', or 't')", .{c}),
         }
     }
 

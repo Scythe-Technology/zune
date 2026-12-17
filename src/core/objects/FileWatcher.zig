@@ -93,7 +93,10 @@ pub fn lua_add(self: *FileWatcher, L: *VM.lua.State) !i32 {
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
     const recursive = try L.Zcheckvalue(?bool, 3, null);
 
-    try self.watcher.add(Scheduler.fromState(L).allocator(), path, .{ .recursive = recursive orelse false });
+    self.watcher.add(Scheduler.fromState(L).allocator(), path, .{ .recursive = recursive orelse false }) catch |err| switch (err) {
+        error.AlreadyWatching => return L.Zerror("already watching"),
+        else => return err,
+    };
 
     return 0;
 }
@@ -102,7 +105,11 @@ pub fn lua_remove(self: *FileWatcher, L: *VM.lua.State) !i32 {
     if (self.closed)
         return L.Zerror("stopped");
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
-    try self.watcher.remove(Scheduler.fromState(L).allocator(), path);
+    self.watcher.remove(Scheduler.fromState(L).allocator(), path) catch |err| {
+        if (err == error.NotWatching)
+            return L.Zerror("not watching");
+        return err;
+    };
     return 0;
 }
 

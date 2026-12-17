@@ -817,6 +817,43 @@ fn acceptPause(controller: *Controller, frame: Ipc.Frame) void {
     context.force_pause.store(true, .release);
 }
 
+fn drainHookCommands(controller: *Controller, allocator: std.mem.Allocator) !void {
+    const session = controller.session;
+    while (true) {
+        const head = (try session.peekHead()) orelse return;
+        {
+            const opcode = std.enums.fromInt(Ipc.Opcode, head.opcode) orelse return;
+            const prefix = head.prefix[0..head.prefix_len];
+            switch (opcode) {
+                .set_exception_breakpoints => {},
+                .memory_snapshot => {
+                    if (head.payload_len == 9 and prefix.len >= 9 and isBaselineMemory(prefix[0..9]))
+                        return;
+                    const runtime_id = targetRuntimeId(prefix) orelse return;
+                    if (runtime_id == 0)
+                        return;
+                },
+                .@"continue", .step, .step_over, .step_out, .step_instruction, .stack_trace, .variables, .exception, .set_value, .read_memory, .write_memory, .evaluate => {
+                    const runtime_id = targetRuntimeId(prefix) orelse return;
+                    if (runtime_id == 0)
+                        return;
+                },
+                else => return,
+            }
+        }
+        const frame = (try session.tryRead(allocator)) orelse return;
+        defer frame.deinit(allocator);
+        const opcode = requestOpcode(session, frame) orelse continue;
+        switch (opcode) {
+            .@"continue", .step, .step_over, .step_out, .step_instruction, .stack_trace, .variables, .exception, .set_value, .read_memory, .write_memory, .evaluate, .memory_snapshot => {
+                sendWorkerCommand(controller, frame.request_id, frame);
+            },
+            .set_exception_breakpoints => handleSetExceptionBreakpoints(session, frame.request_id, frame.payload),
+            else => unreachable,
+        }
+    }
+}
+
 fn pollPause(L: *VM.lua.State, ar: *VM.lua.c.lua_Debug) bool {
     const context = Scheduler.fromState(L).debug orelse return false;
     if (context.state.load(.acquire) != .running)
@@ -832,6 +869,16 @@ fn pollPause(L: *VM.lua.State, ar: *VM.lua.c.lua_Debug) bool {
     const seq = controller.session.inbox_seq.load(.acquire);
     if (seq == context.seen_inbox)
         return false;
+
+    if (context.runtime_id == 0) {
+        drainHookCommands(controller, context.allocator) catch |err| {
+            controller.ipc_error = err;
+            controller.abortPaused();
+            context.state.store(.dead, .release);
+            L.curr_status = @backingInt(VM.lua.Status.Break);
+            return true;
+        };
+    }
 
     const taken = (controller.session.takePause(context.allocator, context.runtime_id) catch |err| {
         controller.ipc_error = err;

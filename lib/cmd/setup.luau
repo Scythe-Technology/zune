@@ -168,6 +168,15 @@ local function install(cwd: Dir, editor: Editor, definition_path: string, docume
     print(`Saved configuration to '{editor.path}'`)
 end
 
+local OPTIONS = "<nvim | zed | vscode | emacs>"
+
+local editor_name = process.args[2]
+local editor = if editor_name then EDITORS[string.lower(editor_name)] else nil
+if not editor then
+    fail("usage", `setup {OPTIONS}`)
+    return
+end
+
 local exe_path = process.getExePath()
 local exe_dir = fs.path.dirname(exe_path)
 if not exe_dir then
@@ -202,22 +211,5 @@ if fs.statFile(dir, fs.path.join("types", "zune.d.json")).kind ~= "file" then
     return
 end
 dir:close()
-
-print(`setting up zune in {types_dir}`)
-
-local OPTIONS = "<nvim | zed | vscode | emacs>"
-
-local editor_name = process.args[2]
-if not editor_name then
-    print("setup complete, configuration: <none>")
-    print(`  For editor configuration -> setup {OPTIONS}`)
-    return
-end
-
-local editor = EDITORS[string.lower(editor_name)]
-if not editor then
-    fail("usage", `setup {OPTIONS}`)
-    return
-end
 
 install(io.cwd(), editor, definition_path, documentation_path)

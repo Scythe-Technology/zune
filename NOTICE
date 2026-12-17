@@ -36,7 +36,7 @@ Same license as zune.
 
 --------------------------------------------------------------------------------
 luau 0.0.0+750
-https://github.com/Scythe-Technology/zig-luau/tree/80cbf4f4b09fec23fc35335fa71455f7b89969f1
+https://github.com/Scythe-Technology/zig-luau/tree/27ce8a3ff84b225e992023a18e6bc762665ea403
 
 LICENSE
 
@@ -682,8 +682,8 @@ Copyright (c) 2024 Igor Anić
 Same license as zune.
 
 --------------------------------------------------------------------------------
-wire 0.0.5
-https://github.com/Scythe-Technology/libwire/tree/b25857e1326a6b227242a7cbe566071475db70fa
+wire 0.0.8
+https://github.com/Scythe-Technology/libwire/tree/4876a2d15d9e18d80c6d99b08e12740f4b422b03
 
 LICENSE
 

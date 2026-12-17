@@ -402,6 +402,31 @@ pub const Session = struct {
         return frame;
     }
 
+    pub const Head = struct {
+        opcode: u8,
+        payload_len: usize,
+        prefix: [9]u8,
+        prefix_len: usize,
+    };
+
+    pub fn peekHead(self: *Session) !?Head {
+        self.inbox_mutex.lockUncancelable(Zune.io());
+        defer self.inbox_mutex.unlock(Zune.io());
+        const total = (try self.lockedFrame()) orelse return null;
+        const bytes = self.inbox.items[self.inbox_at..][0..total];
+        const payload = bytes[HEADER_BYTES..];
+        const prefix_len = @min(payload.len, 9);
+
+        var prefix: [9]u8 = @splat(0);
+        @memcpy(prefix[0..prefix_len], payload[0..prefix_len]);
+        return .{
+            .opcode = bytes[0],
+            .payload_len = payload.len,
+            .prefix = prefix,
+            .prefix_len = prefix_len,
+        };
+    }
+
     pub fn tryRead(self: *Session, allocator: std.mem.Allocator) !?Frame {
         self.inbox_mutex.lockUncancelable(Zune.io());
         defer self.inbox_mutex.unlock(Zune.io());

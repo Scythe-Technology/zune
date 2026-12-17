@@ -30,10 +30,13 @@ pub fn lua_sign(L: *VM.lua.State) !i32 {
     const key = try L.Zcheckvalue([]const u8, 2, null);
 
     const kp = if (key.len == Ed25519.SecretKey.encoded_length) blk: {
-        const sk = try Ed25519.SecretKey.fromBytes(key[0..Ed25519.SecretKey.encoded_length].*);
-        break :blk try Ed25519.KeyPair.fromSecretKey(sk);
+        const sk = Ed25519.SecretKey.fromBytes(key[0..Ed25519.SecretKey.encoded_length].*) catch
+            return L.Zerror("invalid secret key");
+        break :blk Ed25519.KeyPair.fromSecretKey(sk) catch
+            return L.Zerror("invalid secret key");
     } else if (key.len == Ed25519.KeyPair.seed_length) blk: {
-        break :blk try Ed25519.KeyPair.generateDeterministic(key[0..Ed25519.KeyPair.seed_length].*);
+        break :blk Ed25519.KeyPair.generateDeterministic(key[0..Ed25519.KeyPair.seed_length].*) catch
+            return L.Zerror("invalid secret key");
     } else return L.Zerror("secret key must be 32 or 64 bytes");
 
     const sig = try kp.sign(msg, null);

@@ -14,21 +14,25 @@ const Regex = Zune.objects.Regex;
 pub const LIB_NAME = "regex";
 
 pub fn lua_create(L: *VM.lua.State) !i32 {
-    const flags = L.tolstring(2) orelse "";
+    const pattern = try L.Zcheckvalue([]const u8, 1, null);
+    const flags = try L.Zcheckvalue(?[]const u8, 2, null) orelse "";
 
-    if (flags.len > 2)
-        return L.Zerror("too many flags provided");
+    if (flags.len > 3)
+        return L.Zerror("too many flags provided (maximum 3)");
 
     var flag: u32 = 0;
     for (flags) |f| switch (f) {
         'i' => flag |= pcre2.Options.CASELESS,
         'm' => flag |= pcre2.Options.MULTILINE,
         'u' => flag |= pcre2.Options.UTF,
-        else => return L.Zerrorf("unknown flag: {c}", .{f}),
+        else => return L.Zerrorf("unknown flag: '{c}' (expected 'i', 'm', or 'u')", .{f}),
     };
 
     var pos: usize = 0;
-    const r = try pcre2.compile(try L.Zcheckvalue([]const u8, 1, null), flag, &pos);
+    const r = pcre2.compile(pattern, flag, &pos) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return L.Zerrorf("invalid regex pattern at byte {d}: {s}", .{ pos, @errorName(err) }),
+    };
     _ = try Regex.create(L, r);
     return 1;
 }
