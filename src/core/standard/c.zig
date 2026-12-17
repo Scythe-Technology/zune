@@ -534,7 +534,11 @@ fn getFunctionSymbol(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !
 pub fn lua_struct(L: *VM.lua.State) !i32 {
     try L.Zchecktype(1, .Table);
 
-    const alignment: ?std.mem.Alignment = if (try L.Zcheckvalue(?u32, 2, null)) |a| .fromByteUnits(a) else null;
+    const alignment: ?std.mem.Alignment = if (try L.Zcheckvalue(?u32, 2, null)) |a| blk: {
+        if (a == 0 or !std.math.isPowerOfTwo(a))
+            return L.Zerrorf("invalid alignment {d} (must be a power of two)", .{a});
+        break :blk .fromByteUnits(a);
+    } else null;
 
     const allocator = Scheduler.fromState(L).allocator();
 
@@ -1070,8 +1074,8 @@ pub fn lua_ptrFromAddress(L: *VM.lua.State) !i32 {
 pub fn lua_alloc(L: *VM.lua.State) !i32 {
     const len = try L.Zcheckvalue(u53, 1, null);
     const alignment = L.Loptunsigned(2, 1);
-    if (alignment == 0)
-        return L.Zerror("invalid alignment");
+    if (alignment == 0 or !std.math.isPowerOfTwo(alignment))
+        return L.Zerrorf("invalid alignment {d} (must be a power of two)", .{alignment});
     _ = try CPointer.allocBlockPtr(L, @truncate(len), .fromByteUnits(alignment));
     return 1;
 }

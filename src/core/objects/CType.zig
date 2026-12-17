@@ -73,7 +73,7 @@ const Info = union(enum) {
 
 pub fn lua_newTag(self: *CType, L: *VM.lua.State) !i32 {
     if (self.type.kind != .pointer)
-        return L.Zerror("'tag' is only available for pointers");
+        return L.Zerror("'newTag' is only available for pointers");
     if (self.type.kind.pointer.tag != 0)
         return L.Zerror("cannot create tagged pointer from tagged pointer");
 

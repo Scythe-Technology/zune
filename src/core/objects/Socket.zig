@@ -430,7 +430,9 @@ pub fn lua_sendToUnix(self: *Socket, L: *VM.lua.State) !i32 {
 
     const path = try L.Zcheckvalue([:0]const u8, 2, "invalid path");
 
-    const address = try zio.net.UnixAddress.init(path);
+    const address = zio.net.UnixAddress.init(path) catch |err| switch (err) {
+        error.NameTooLong => return L.Zerror("unix socket path too long"),
+    };
 
     const buf = Scripting.getControlledBuffer(L, []const u8, 3) catch |err| switch (err) {
         error.NoSpace => {
@@ -670,7 +672,9 @@ pub fn lua_connectUnix(self: *Socket, L: *VM.lua.State) !i32 {
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
     const timeout_ms = try getTimeoutMs(L, 3);
 
-    const address = try zio.net.UnixAddress.init(path);
+    const address = zio.net.UnixAddress.init(path) catch |err| switch (err) {
+        error.NameTooLong => return L.Zerror("unix socket path too long"),
+    };
 
     const scheduler = Scheduler.fromState(L);
 
@@ -796,7 +800,9 @@ pub fn lua_bindUnix(self: *Socket, L: *VM.lua.State) !i32 {
 
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
 
-    const address = try zio.net.UnixAddress.init(path);
+    const address = zio.net.UnixAddress.init(path) catch |err| switch (err) {
+        error.NameTooLong => return L.Zerror("unix socket path too long"),
+    };
 
     if (!L.isyieldable()) {
         // [SYNC]

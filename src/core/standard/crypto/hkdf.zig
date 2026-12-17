@@ -47,7 +47,7 @@ pub fn lua_expand(L: *VM.lua.State) !i32 {
             if (prk.len != HkdfSha256.prk_length)
                 return L.Zerror("prk must be 32 bytes");
             if (length > 255 * HkdfSha256.prk_length)
-                return L.Zerror("length exceeds maximum");
+                return L.Zerrorf("length exceeds maximum of {d} bytes", .{255 * HkdfSha256.prk_length});
             const out = try L.newbuffer(length);
             HkdfSha256.expand(out, info, prk[0..HkdfSha256.prk_length].*);
         },
@@ -55,7 +55,7 @@ pub fn lua_expand(L: *VM.lua.State) !i32 {
             if (prk.len != HkdfSha512.prk_length)
                 return L.Zerror("prk must be 64 bytes");
             if (length > 255 * HkdfSha512.prk_length)
-                return L.Zerror("length exceeds maximum");
+                return L.Zerrorf("length exceeds maximum of {d} bytes", .{255 * HkdfSha512.prk_length});
             const out = try L.newbuffer(length);
             HkdfSha512.expand(out, info, prk[0..HkdfSha512.prk_length].*);
         },

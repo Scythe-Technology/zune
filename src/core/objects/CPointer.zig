@@ -431,6 +431,8 @@ pub fn lua_alignment(ptr: *CPointer, L: *VM.lua.State) !i32 {
         return L.Zerror("unavailable address");
 
     const len: usize = alignment;
+    if (len == 0 or !std.math.isPowerOfTwo(len))
+        return L.Zerrorf("invalid alignment {d} (must be a power of two)", .{len});
 
     switch (ptr.type) {
         .allocated => return L.Zerror("alignment already known"),

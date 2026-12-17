@@ -32,19 +32,19 @@ pub fn lua_compile(L: *VM.lua.State) !i32 {
     }, 2, null)) |opts| {
         compileOpts.debugLevel = opts.debug_level orelse compileOpts.debugLevel;
         if (compileOpts.debugLevel < 0 or compileOpts.debugLevel > 2)
-            return L.Zerror("invalid debug level");
+            return L.Zerrorf("invalid debug level {d} (expected 0..2)", .{compileOpts.debugLevel});
 
         compileOpts.optimizationLevel = opts.optimization_level orelse compileOpts.optimizationLevel;
         if (compileOpts.optimizationLevel < 0 or compileOpts.optimizationLevel > 2)
-            return L.Zerror("invalid optimization level");
+            return L.Zerrorf("invalid optimization level {d} (expected 0..2)", .{compileOpts.optimizationLevel});
 
         compileOpts.coverageLevel = opts.coverage_level orelse compileOpts.coverageLevel;
         if (compileOpts.coverageLevel < 0 or compileOpts.coverageLevel > 2)
-            return L.Zerror("invalid coverage level");
+            return L.Zerrorf("invalid coverage level {d} (expected 0..2)", .{compileOpts.coverageLevel});
 
         compileOpts.typeInfoLevel = opts.type_info_level orelse compileOpts.typeInfoLevel;
         if (compileOpts.typeInfoLevel < 0 or compileOpts.typeInfoLevel > 1)
-            return L.Zerror("invalid type info level");
+            return L.Zerrorf("invalid type info level {d} (expected 0..1)", .{compileOpts.typeInfoLevel});
 
         // TODO: Enable after tests are added
         // compileOpts.vector_ctor = opts.vector_ctor orelse compileOpts.vector_ctor;
