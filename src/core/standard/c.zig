@@ -1099,6 +1099,37 @@ pub fn lua_getLuaState(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+const LUAU_API: luau.Api = luau.hostApi();
+pub fn lua_getLuaApi(L: *VM.lua.State) !i32 {
+    _ = try CPointer.newStaticPtr(L, @ptrCast(@constCast(&LUAU_API)));
+    return 1;
+}
+
+const LuaModuleLoader = *const fn (L: *VM.lua.State, api: *const luau.Api) callconv(.c) c_int;
+pub fn lua_loadLuaModule(L: *VM.lua.State) !i32 {
+    const src = CPointer.value(L, 1) orelse return L.Zerror("invalid pointer");
+    switch (src.type) {
+        .allocated => return L.Zerror("pointer is not callable (expected static/symbol pointer)"),
+        else => {},
+    }
+    if (src.owner == .none)
+        return L.Zerror("unavailable address");
+    const ptr: *anyopaque = src.ptr orelse return L.Zerror("unavailable address");
+
+    L.remove(1);
+
+    if (!try L.checkstack(VM.lua.config.MINSTACK))
+        return L.Zerror("stack overflow");
+
+    const loader: LuaModuleLoader = @ptrCast(@alignCast(ptr));
+    const result = loader(L, &LUAU_API);
+    if (result < 0)
+        return L.Zerror("failed to load lua module");
+    if (result > L.gettop())
+        return L.Zerror("invalid return count");
+    return @intCast(result);
+}
+
 pub fn lua_free(L: *VM.lua.State) !i32 {
     const ptr = CPointer.value(L, 1) orelse return L.Zerror("invalid pointer");
     if (ptr.owner == .none)
