@@ -105,9 +105,10 @@ pub fn lua_remove(self: *FileWatcher, L: *VM.lua.State) !i32 {
     if (self.closed)
         return L.Zerror("stopped");
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
-    self.watcher.remove(Scheduler.fromState(L).allocator(), path) catch |err| switch (err) {
-        error.NotWatching => return L.Zerror("not watching"),
-        else => return err,
+    self.watcher.remove(Scheduler.fromState(L).allocator(), path) catch |err| {
+        if (err == error.NotWatching)
+            return L.Zerror("not watching");
+        return err;
     };
     return 0;
 }
