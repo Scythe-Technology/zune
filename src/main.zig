@@ -193,6 +193,10 @@ pub fn init(environ: std.process.Environ) !void {
     standard.libraries.io.terminal.setOutputMode() catch debug.print("<blue>setup error<clear> failed to set output codepoint\n", .{});
 }
 
+pub fn deinit() void {
+    standard.libraries.io.terminal.restoreOutputMode() catch {};
+}
+
 pub fn loadConfigurationFromToml(comptime T: type, target: *T, allocator: std.mem.Allocator, table: toml.Table) void {
     const ti = @typeInfo(T);
     std.debug.assert(ti == .@"struct");
@@ -470,6 +474,7 @@ pub fn main(i: std.process.Init.Minimal) !void {
     };
 
     try init(i.environ);
+    defer deinit();
 
     const allocator = DEFAULT_ALLOCATOR;
 

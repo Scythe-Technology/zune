@@ -195,7 +195,10 @@ pub fn saveSettings() !void {
         if (WinApi.GetConsoleMode(state.stdout_file.handle, &settings.stdout_mode) == .FALSE) return error.Fail;
         state.current_settings.stdout_mode = settings.stdout_mode;
         // stdout codepoint
-        settings.codepoint = WinApi.GetConsoleOutputCP();
+        settings.codepoint = if (state.current_settings.codepoint != 0)
+            state.current_settings.codepoint
+        else
+            WinApi.GetConsoleOutputCP();
         state.current_settings.codepoint = settings.codepoint;
 
         state.settings = settings;
@@ -204,7 +207,7 @@ pub fn saveSettings() !void {
 
 pub fn setOutputMode() !void {
     if (builtin.os.tag == .windows) {
-        if (!(state.stdout_istty orelse false))
+        if (!isStdOutTty() and !isStdErrTty())
             return;
         const CP_UTF8 = 65001;
         state.current_settings.codepoint = WinApi.GetConsoleOutputCP();
@@ -214,10 +217,11 @@ pub fn setOutputMode() !void {
 
 pub fn restoreOutputMode() !void {
     if (builtin.os.tag == .windows) {
-        if (!(state.stdout_istty orelse false))
+        if (!isStdOutTty() and !isStdErrTty())
             return;
         if (state.current_settings.codepoint != 0) {
             _ = WinApi.SetConsoleOutputCP(state.current_settings.codepoint);
+            state.current_settings.codepoint = 0;
         }
     }
 }
