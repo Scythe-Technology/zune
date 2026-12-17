@@ -109,8 +109,10 @@ pub fn build(b: *std.Build) !void {
         };
     }
 
-    exe.link_function_sections = true;
-    exe.link_data_sections = true;
+    if (target.result.ofmt != .coff) {
+        exe.link_function_sections = true;
+        exe.link_data_sections = true;
+    }
     exe.link_gc_sections = true;
 
     exe.stack_size = if (optimize == .debug) 64 * 1024 * 1024 else 16 * 1024 * 1024;
