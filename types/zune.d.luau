@@ -33,23 +33,11 @@ type YamlOutput = string | {
 export type _zune_serde_json = {
     encode: (value: any, config: SerdeEncodeConfig?) -> string,
     decode: (json: string | buffer, offset: number?, count: number?, config: SerdeJsonDecodeConfig?) -> any,
-    indents: {
-        none: number,
-        two_spaces: number,
-        four_spaces: number,
-        tabs: number, 
-    },
     null: any, 
 }
 export type _zune_serde_json5 = {
     encode: (value: any, config: SerdeEncodeConfig?) -> string,
     decode: (json: string | buffer, offset: number?, count: number?, config: SerdeJsonDecodeConfig?) -> any,
-    indents: {
-        none: number,
-        two_spaces: number,
-        four_spaces: number,
-        tabs: number, 
-    },
     null: any, 
 }
 export type _zune_serde_toml = {
@@ -92,9 +80,7 @@ export type _zune_serde_zlib = {
 export type _zune_serde_zstd = {
     calcSize: (len: number) -> number,
     compress: (dest: buffer, destOffset: number, src: string | buffer, srcOffset: number, count: number?, level: number?) -> number,
-    decompress: (dest: buffer, destOffset: number, src: string | buffer, srcOffset: number, count: number?) -> number,
-    createCompressor: (output: BufferArray, level: number?) -> DeflateStream,
-    createDecompressor: (input: BufferArray) -> InflateStream, 
+    decompress: (dest: buffer, destOffset: number, src: string | buffer, srcOffset: number, count: number?) -> number, 
 }
 export type _zune_serde_lz4 = {
     calcSize: (len: number) -> number,
@@ -118,9 +104,9 @@ export type _zune_serde = {
     lz4: _zune_serde_lz4, 
 }
 --[[ c ]]
-export type DynamicLibrary = {
-    getSymbol: (self: DynamicLibrary, symbol: string) -> CPointer?, 
-}
+declare extern type DynamicLibrary with
+    getSymbol: (self: DynamicLibrary, symbol: string) -> CPointer? 
+end
 declare extern type CType with
     size: (self: CType) -> number
     alignment: (self: CType) -> number
@@ -171,11 +157,11 @@ declare extern type CPointer with
     tag: 
         & ((self: CPointer) -> number)
         & ((self: CPointer, tag: number) -> CPointer)
-    drop: (self: CPointer) -> CPointer
+    drop: (self: CPointer) -> CPointer?
     offset: (self: CPointer, offset: number) -> CPointer
     address: (self: CPointer) -> buffer
     read: (self: CPointer, srcOffset: number, dest: buffer | CPointer, destOffset: number, count: number) -> buffer
-    write: (self: CPointer, destOffset: number, src: buffer | CPointer, srcOffset: number, count: number) -> ()
+    write: (self: CPointer, destOffset: number, src: buffer | CPointer, srcOffset: number, count: number) -> (number, string?)
     readi8: (self: CPointer, offset: number?) -> number
     readi16: (self: CPointer, offset: number?) -> number
     readi32: (self: CPointer, offset: number?) -> number
@@ -214,6 +200,8 @@ export type _zune_c = {
     ptr: (src: CPointer) -> CPointer,
     ptrFromAddress: (src: buffer) -> CPointer,
     getLuaState: (mainthread: boolean?) -> CPointer,
+    getLuaApi: () -> CPointer,
+    loadLuaModule: (srcPtr: CPointer, ...any) -> ...any,
     alloc: (size: number, alignment: number?) -> CPointer,
     create: (type: AnyCType) -> CPointer,
     free: (src: CPointer) -> (),
@@ -385,7 +373,7 @@ declare extern type FileWatcher with
     add: (self: FileWatcher, path: string, recursive: boolean?) -> ()
     remove: (self: FileWatcher, path: string) -> ()
     drain: (self: FileWatcher) -> ()
-    next: (self: FileWatcher) -> (string, FileWatchEvent)
+    next: (self: FileWatcher) -> (string?, FileWatchEvent?)
     stop: (self: FileWatcher) -> () 
 end
 export type _zune_fs = {
@@ -413,7 +401,7 @@ declare extern type CryptoTls with
     encrypt: (self: CryptoTls, cleartext: string | buffer, cleartextOffset: number?, cleartextCount: number?, ciphertext: buffer, ciphertextOffset: number?, ciphertextCount: number?) -> (number, number)
     decrypt: (self: CryptoTls, ciphertext: string | buffer, ciphertextOffset: number?, ciphertextCount: number?, cleartext: buffer, cleartextOffset: number?, cleartextCount: number?) -> (number, number, boolean)
     alpn: (self: CryptoTls) -> string?
-    close: (self: CryptoTls, ciphertext: string | buffer, ciphertextOffset: number?, ciphertextCount: number?) -> () 
+    close: (self: CryptoTls, ciphertext: buffer, ciphertextOffset: number?, ciphertextCount: number?) -> number 
 end
 declare extern type TlsCertBundle with
 
@@ -433,6 +421,8 @@ export type CryptoHashAlgorithms =
     | "sha3_256"
     | "sha3_384"
     | "sha3_512"
+    | "sha3_shake128"
+    | "sha3_shake256"
     | "blake2b128"
     | "blake2b160"
     | "blake2b256"
@@ -491,7 +481,7 @@ export type _zune_crypto_random = {
     nextInteger: 
         & (() -> number)
         & ((min: number, max: number) -> number),
-    nextBoolean: () -> boolean,
+    boolean: () -> boolean,
     fill: (buffer: buffer, offset: number, length: number) -> (), 
 }
 export type _zune_crypto_aead = {
@@ -505,12 +495,58 @@ export type _zune_crypto_aead = {
             decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
         }, 
     },
+    aes_gcm_siv: {
+        Aes128GcmSiv: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes256GcmSiv: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        }, 
+    },
+    aes_ccm: {
+        Aes128Ccm0: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes128Ccm8: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes128Ccm16: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes256Ccm0: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes256Ccm8: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes256Ccm16: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        }, 
+    },
     aes_ocb: {
         Aes128Ocb: {
             encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
             decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
         },
         Aes256Ocb: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        }, 
+    },
+    aes_siv: {
+        Aes128Siv: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        },
+        Aes256Siv: {
             encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
             decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
         }, 
@@ -561,6 +597,12 @@ export type _zune_crypto_aead = {
             decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
         },
         Aegis256_256: {
+            encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
+            decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
+        }, 
+    },
+    ascon: {
+        AsconAead128: {
             encrypt: (data: Input, key: Input, nonce: Input, ad: Input?) -> EncryptedData,
             decrypt: (cipher: Input, tag: Input, key: Input, nonce: Input, ad: Input?) -> string, 
         }, 
@@ -710,23 +752,14 @@ export type TimeDictionary = {
     second: number,
     millisecond: number, 
 }
-declare extern type DateTime with
-    timestamp: number
-    timestamp_millis: number
-    toLocalTime: (self: DateTime) -> TimeDictionary
-    toUniversalTime: (self: DateTime) -> TimeDictionary
-    toIsoDate: (self: DateTime) -> string
-    formatLocalTime: (self: DateTime, format: string) -> string
-    formatUniversalTime: (self: DateTime, format: string) -> string 
-end
 export type _zune_time_date = {
     now: () -> DateTime,
     parse: (date: string) -> DateTime,
     fromIsoDate: (date: string) -> DateTime,
     fromUnixTimestamp: (timestamp: number) -> DateTime,
     fromUnixTimestampMillis: (timestamp: number) -> DateTime,
-    fromLocalTime: (year: number, month: number, day: number, hour: number, minute: number, second: number, millisecond: number) -> DateTime,
-    fromUniversalTime: (year: number, month: number, day: number, hour: number, minute: number, second: number, millisecond: number) -> DateTime, 
+    fromLocalTime: (year: number?, month: number?, day: number?, hour: number?, minute: number?, second: number?, millisecond: number?) -> DateTime,
+    fromUniversalTime: (year: number?, month: number?, day: number?, hour: number?, minute: number?, second: number?, millisecond: number?) -> DateTime, 
 }
 export type _zune_time_instant = {
     now: () -> buffer,
@@ -739,6 +772,15 @@ export type _zune_time_process = {
 export type _zune_time_thread = {
     now: () -> number, 
 }
+declare extern type DateTime with
+    timestamp: number
+    timestamp_millis: number
+    toLocalTime: (self: DateTime) -> TimeDictionary
+    toUniversalTime: (self: DateTime) -> TimeDictionary
+    toIsoDate: (self: DateTime) -> string
+    formatLocalTime: (self: DateTime, format: string) -> string
+    formatUniversalTime: (self: DateTime, format: string) -> string 
+end
 export type _zune_time = {
     date: _zune_time_date,
     instant: _zune_time_instant,
@@ -820,7 +862,8 @@ export type _zune_ascii = {
 --[[ regex ]]
 export type RegexMatch = {
     string: string,
-    index: number, 
+    index: number,
+    name: string?, 
 }
 declare extern type Regex with
     match: (self: Regex, input: string | buffer) -> {RegexMatch}?
@@ -878,14 +921,13 @@ export type _zune_random = {
 }
 --[[ testing ]]
 export type TestingResults = {
-    start: number,
-    finish: number,
+    start: number?,
+    finish: number?,
     failed: number,
     skipped: number,
     total: number, 
 }
 export type _zune_testing = {
-    stepCheckReferences: (scope: string) -> (),
     consumeResults: () -> TestingResults,
     addFailed: (amt: number?) -> (),
     addSkipped: (amt: number?) -> (),
@@ -898,7 +940,7 @@ export type LuauCompileOptions = {
     debug_level: number?,
     optimization_level: number?,
     coverage_level: number?,
-    type_info_level: number?, 
+    type_info_Level: number?, 
 }
 export type LuauLoadOptions = {
     env: {
@@ -924,7 +966,8 @@ export type Location = {
 export type ParseResult = {
     errors: {{
         message: string,
-        location: Location, 
+        span_start: vector,
+        span_stop: vector, 
     }}?,
     root: {any},
     eof: {
@@ -937,7 +980,8 @@ export type ParseResult = {
     hotcomments: {{
         header: boolean,
         content: string,
-        location: Location, 
+        span_start: vector,
+        span_stop: vector, 
     }}, 
 }
 export type LuauFFlagBoolean = {
@@ -1037,7 +1081,7 @@ export type NetworkVec = {string | buffer | number}
 declare extern type Socket with
     open: boolean
     send: (self: Socket, src: string | buffer, srcOffset: number?, count: number?, timeout: number?) -> (number, string?)
-    sendVec: (self: Socket, src: {string | buffer | NetworkVec}, srcOffset: number?, count: number?, timeout: number?) -> (number, string?)
+    sendVec: (self: Socket, src: {string | buffer | NetworkVec}, timeout: number?) -> (number, string?)
     sendToAddress: (self: Socket, address: string, port: number, src: string | buffer, srcOffset: number?, count: number?, timeout: number?) -> (number, string?)
     sendToUnix: (self: Socket, unix: string, src: string | buffer, srcOffset: number?, count: number?, timeout: number?) -> (number, string?)
     recv: (self: Socket, dest: buffer, destOffset: number?, count: number?, timeout: number?) -> (number, string?)
@@ -1058,7 +1102,7 @@ declare extern type Socket with
     getReceiveBufferSize: (self: Socket) -> number
     shutdown: (self: Socket, how: "send" | "receive" | "both") -> ()
     close: (self: Socket) -> ()
-    address: (self: Socket) -> NetworkAddress
+    address: (self: Socket) -> NetworkAddress?
     localAddress: (self: Socket) -> NetworkAddress
     peerAddress: (self: Socket) -> NetworkAddress 
 end
@@ -1184,7 +1228,7 @@ export type _zune_net_IPPROTO = {
 }
 export type _zune_net_http = {
     parseRequestHead: (buf: buffer | string, offset: number, count: number, maxUri: number, maxHeaders: number, maxHeaderSize: number) -> (number?, string?, string?, boolean?, boolean?, {[string]: string}?, number?, boolean?),
-    parseResponseHead: (buf: buffer | string, offset: number, count: number, maxHeaders: number, maxHeaderSize: number) -> (number?, any, string?, {[string]: string}?, number?, boolean?), 
+    parseResponseHead: (buf: buffer | string, offset: number, count: number, maxHeaders: number, maxHeaderSize: number) -> (number?, (number | string)?, string?, {[string]: string}?, number?, boolean?), 
 }
 export type _zune_net = {
     ADDRF: _zune_net_ADDRF,
@@ -1217,7 +1261,8 @@ declare extern type BufferArray with
     write: (self: BufferArray, src: buffer | string, srcOffset: number?, count: number?) -> (number, string?)
     writePositional: (self: BufferArray, offset: number, src: buffer | string, srcOffset: number?, count: number?) -> (number, string?)
     dropFront: (self: BufferArray, n: number) -> ()
-    clear: (self: BufferArray) -> () 
+    clear: (self: BufferArray) -> ()
+    dupe: (self: BufferArray) -> BufferArray 
 end
 export type _zune_io_terminal = {
     isTty: () -> boolean,
@@ -1304,6 +1349,7 @@ export type ZuneConfiguration = {
             fs: boolean,
             c: boolean,
             gpio: boolean,
+            hash: boolean,
             net: boolean,
             time: boolean,
             thread: boolean, 
@@ -1348,7 +1394,7 @@ export type _zune_fmt = {
 }
 --[[ require ]]
 export type _zune_require = {
-    navigate: (path: string | buffer, from: (string | buffer)?, config: number | any) -> string,
+    navigate: (path: string | buffer, from: (string | buffer)?, config: (number | any)?) -> string,
     getCached: (resolvedPath: string) -> any?, 
 }
 --[[ mem ]]
@@ -1356,7 +1402,7 @@ export type MemWritableSlice = buffer | CPointer | FileMemoryMap
 export type MemReadableSlice = string | buffer | CPointer | FileMemoryMap
 export type _zune_mem = {
     MAX_SIZE: number,
-    len: (src: MemReadableSlice) -> number?,
+    len: (src: MemReadableSlice) -> number,
     copy: (dest: MemWritableSlice, destOffset: number, src: MemReadableSlice, srcOffset: number, count: number?) -> (),
     slice: (src: MemReadableSlice, offset: number, count: number?) -> buffer,
     sliceCopy: (src: MemReadableSlice, offset: number, count: number?) -> buffer,
