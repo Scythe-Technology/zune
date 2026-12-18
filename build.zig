@@ -72,6 +72,10 @@ pub fn build(b: *std.Build) !void {
             .debug, .safe => null,
             .fast, .small => true and !(perf_profiling orelse false),
         },
+        .unwind_tables = switch (optimize) {
+            .debug, .safe => null,
+            .fast, .small => if (target.result.ofmt != .coff and !(perf_profiling orelse false)) .none else null,
+        },
         .omit_frame_pointer = if (perf_profiling) |p| !p else null,
     });
 
@@ -104,7 +108,6 @@ pub fn build(b: *std.Build) !void {
     if (target.result.ofmt != .macho and target.result.os.tag != .windows) {
         exe.lto = switch (optimize) {
             .debug => null,
-            .small => .thin,
             else => .full,
         };
     }
