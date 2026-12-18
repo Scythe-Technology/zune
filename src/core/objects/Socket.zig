@@ -489,7 +489,7 @@ pub fn lua_recv(self: *Socket, L: *VM.lua.State) !i32 {
         },
         else => return err,
     };
-    const timeout_ms = try getTimeoutMs(L, 4);
+    const timeout_ms = try getTimeoutMs(L, 5);
 
     const scheduler = Scheduler.fromState(L);
 
