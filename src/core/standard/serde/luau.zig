@@ -275,7 +275,7 @@ fn writeMapSorted(
         L.pop(2);
     }
 
-    std.mem.sort(Entry, entries.items, {}, Entry.before);
+    std.sort.pdq(Entry, entries.items, {}, Entry.before);
 
     const nested = std.math.add(u32, depth, 1) catch return L.Zerror("table is too deep");
     try writer.writeByte('{');

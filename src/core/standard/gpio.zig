@@ -240,7 +240,7 @@ const linux = if (builtin.os.tag == .linux) struct {
             try list.append(allocator, index);
         }
 
-        std.mem.sort(u32, list.items, {}, std.sort.asc(u32));
+        std.sort.pdq(u32, list.items, {}, std.sort.asc(u32));
         return list.toOwnedSlice(allocator);
     }
 

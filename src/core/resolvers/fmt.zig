@@ -221,7 +221,7 @@ fn writeSortedFields(
     for (slots, 1..) |*slot, index|
         slot.* = @intCast(index);
 
-    std.mem.sort(i32, slots, KeyOrder{ .L = L, .keys_index = keys }, KeyOrder.less);
+    std.sort.pdq(i32, slots, KeyOrder{ .L = L, .keys_index = keys }, KeyOrder.less);
 
     try writer.writeByte('\n');
     for (slots) |slot| {
