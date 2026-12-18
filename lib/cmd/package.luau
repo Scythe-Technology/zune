@@ -1,10 +1,10 @@
 --!strict
 --- @description Install, fetch, and build from package.luau.
 --- @description
---- @description   package install [--yes] [--target <arch>-<os>[-<abi>]] [<options>]
+--- @description   package install [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [<options>]
 --- @description   package add <url>
 --- @description   package why [hash]
---- @description   package build [--yes] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]
+--- @description   package build [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]
 --- @description   package clean [--unused] [--cache] [--cache-system] [--env] [--reset]
 --- @description
 
@@ -17,10 +17,10 @@ local pkg_tui = require("@zune/package/tui")
 local ansi = require("@zune/ansi").auto()
 
 local USAGE = table.concat({
-    `{ansi.red}usage{ansi.reset}: package install [--yes] [--target <arch>-<os>[-<abi>]] [<options>]`,
+    `{ansi.red}usage{ansi.reset}: package install [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [<options>]`,
     "       package add <url>",
     "       package why [hash]",
-    "       package build [--yes] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]",
+    "       package build [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]",
     "       package clean [--unused] [--cache] [--cache-system] [--env] [--reset]",
 }, "\n")
 
@@ -99,6 +99,7 @@ local function main()
 
     local options: pkg.Options = {
         yes = false,
+        vendor = false,
         target = nil,
         zune_bin = nil,
         out = nil,
@@ -116,6 +117,8 @@ local function main()
         local arg = args[i]
         if arg == "--yes" then
             options.yes = true
+        elseif arg == "--vendor" and (sub == "install" or sub == "build") then
+            options.vendor = true
         elseif arg == "--target" then
             i += 1
             options.target = args[i]

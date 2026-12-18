@@ -118,6 +118,7 @@ export type Context = {
     target: string,
     zune_bin: string?,
     yes: boolean,
+    vendor: boolean,
 
     reporter: Reporter?,
 
@@ -512,6 +513,7 @@ export type Options = {
     target: string?,
     zune_bin: string?,
     yes: boolean?,
+    vendor: boolean?,
     reporter: Reporter?,
     out: string?,
     debug: boolean?,
@@ -2932,7 +2934,7 @@ local function placeFixed(ctx: Context, pkg: Package)
     end
 end
 
-local function importStd(root: string): string
+local function importStd(root: string, vendor: boolean): string
     local dest = fs.path.join(root, ".zune", "std")
     local existing = "none"
     local found, stat = pcall(function()
@@ -2941,7 +2943,7 @@ local function importStd(root: string): string
     if found then
         existing = stat.kind
     end
-    if existing ~= "none" then
+    if existing ~= "none" and (not vendor or existing ~= "sym_link") then
         return dest
     end
     local source = runtime.getStd()
@@ -2949,15 +2951,22 @@ local function importStd(root: string): string
         runtime.getStdPath()
         error("could not find the standard library", 0)
     end
+    if existing == "sym_link" then
+        if not pcall(fs.deleteFile, dest) then
+            fs.deleteDir(dest, false)
+        end
+    end
     local parent = fs.path.dirname(dest)
     if parent then
         slot.ensureDir(parent)
     end
-    local linked = pcall(function()
-        fs.symlink(source, dest)
-    end)
-    if linked then
-        return dest
+    if not vendor then
+        local linked = pcall(function()
+            fs.symlink(source, dest)
+        end)
+        if linked then
+            return dest
+        end
     end
     fs.copy(source, dest, true)
     return dest
@@ -3452,6 +3461,7 @@ local function makeContext(options: Options?): Context
         target = target,
         zune_bin = nil,
         yes = opts.yes == true,
+        vendor = opts.vendor == true,
         reporter = opts.reporter,
         edges = {},
         known = {},
@@ -3509,7 +3519,7 @@ local function setup(ctx: Context, with_steps: boolean, ignore_config_status: bo
         for _, node in pkg.scheduled do
             if node.kind == "std" then
                 if not std_dir then
-                    std_dir = importStd(ctx.root_dir)
+                    std_dir = importStd(ctx.root_dir, ctx.vendor)
                 end
                 node.state.dir = std_dir
             end
