@@ -1604,10 +1604,10 @@ fn writeMemorySnapshot(session: *Ipc.Session, L: *VM.lua.State, writer: *std.Io.
             heap_after,
             if (heap_after <= heap_before) heap_before - heap_after else 0,
         });
-        inline for (0..luau.VM.lua.config.MEMORY_CATEGORIES) |category| {
+        for (0..luau.VM.lua.config.MEMORY_CATEGORIES) |category| {
             if (category > 0)
                 try writer.writeByte(',');
-            try writer.print("{d}", .{L.totalbytes(category)});
+            try writer.print("{d}", .{L.totalbytes(@intCast(category))});
         }
         try writer.writeAll("]}");
     }
