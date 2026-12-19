@@ -163,7 +163,7 @@ pub fn lua_retain(ptr: *CPointer, L: *VM.lua.State) !i32 {
 
 pub fn lua_release(ptr: *CPointer, L: *VM.lua.State) !i32 {
     ptr.retained = false;
-    if (ptr.owner == .runtime) {
+    if (ptr.owner != .none) {
         if (ptr.local_ref) |ref|
             L.unref(ref);
         ptr.local_ref = null;

@@ -545,12 +545,12 @@ const AstSerializer = struct {
         if (split == trivia.len)
             return .{ trivia, &.{} };
 
+        defer self.allocator.free(trivia);
+
         const trailing = try self.allocator.alloc(Trivia, trivia.len - split);
         errdefer self.allocator.free(trailing);
         const leading = try self.allocator.alloc(Trivia, split);
         errdefer self.allocator.free(leading);
-
-        defer self.allocator.free(trivia);
 
         @memcpy(leading, trivia[0..split]);
         @memcpy(trailing, trivia[split..]);

@@ -493,6 +493,7 @@ pub const LuaValue = union(enum) {
                 if (map.get(ptr)) |_|
                     return error.CyclicReference;
                 try map.put(allocator, ptr, true);
+                defer _ = map.swapRemove(ptr);
 
                 var keys: std.ArrayList(LuaValue) = .empty;
                 errdefer keys.deinit(allocator);
@@ -517,7 +518,10 @@ pub const LuaValue = union(enum) {
                 }
 
                 const keys_slice = try keys.toOwnedSlice(allocator);
-                errdefer allocator.free(keys_slice);
+                errdefer {
+                    for (keys_slice) |v| v.deinit(allocator);
+                    allocator.free(keys_slice);
+                }
                 const values_slice = try values.toOwnedSlice(allocator);
                 return .{
                     .table = .{
