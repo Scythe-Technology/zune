@@ -70,7 +70,8 @@ pub fn removeSuffix(path: []const u8) []const u8 {
 }
 
 pub fn getLuaurcPath(buf: []u8, path: []const u8) []const u8 {
-    std.debug.assert(buf.len >= path.len + 8);
+    const END = fs.path.sep_str ++ ".luaurc";
+    std.debug.assert(buf.len >= path.len + END.len);
     var written: usize = 0;
     if (path.len > 0) {
         @memcpy(buf[0..path.len], path);
@@ -80,7 +81,6 @@ pub fn getLuaurcPath(buf: []u8, path: []const u8) []const u8 {
             else => {},
         }
     }
-    const END = fs.path.sep_str ++ ".luaurc";
     @memcpy(buf[written .. written + END.len], END);
     const out = buf[0 .. written + END.len];
     if (comptime builtin.os.tag == .windows)
@@ -89,7 +89,8 @@ pub fn getLuaurcPath(buf: []u8, path: []const u8) []const u8 {
 }
 
 pub fn getConfigLuauPath(buf: []u8, path: []const u8) []const u8 {
-    std.debug.assert(buf.len >= path.len + 12);
+    const END = fs.path.sep_str ++ ".config.luau";
+    std.debug.assert(buf.len >= path.len + END.len);
     var written: usize = 0;
     if (path.len > 0) {
         @memcpy(buf[0..path.len], path);
@@ -99,7 +100,6 @@ pub fn getConfigLuauPath(buf: []u8, path: []const u8) []const u8 {
             else => {},
         }
     }
-    const END = fs.path.sep_str ++ ".config.luau";
     @memcpy(buf[written .. written + END.len], END);
     const out = buf[0 .. written + END.len];
     if (comptime builtin.os.tag == .windows)
@@ -116,7 +116,7 @@ pub const MAX_CONFIG_EXT_LEN = blk: {
     var max_len: comptime_int = 0;
     for (CONFIGS) |ext|
         max_len = @max(max_len, ext.len);
-    break :blk max_len;
+    break :blk max_len + fs.path.sep_str.len;
 };
 
 fn joinPathScalar(out: []u8, scalar: u8, path: []const u8) []u8 {
@@ -264,10 +264,12 @@ pub fn navigate(allocator: std.mem.Allocator, context: anytype, from: []const u8
     const path_allocator = PATH_ALLOCATOR.allocator();
 
     const chunk_size = @max(from.len, path.len);
-    const chunk_buf: []u8 = try path_allocator.alloc(u8, (chunk_size * 2) + 10);
+    const buf_len = chunk_size + 2 + MAX_CONFIG_EXT_LEN;
+    const path_buf_len = chunk_size + 2;
+    const chunk_buf: []u8 = try path_allocator.alloc(u8, buf_len + path_buf_len);
 
-    const buf = chunk_buf[0 .. chunk_size + 8];
-    const path_buf = chunk_buf[chunk_size + 8 ..][0 .. chunk_size + 2];
+    const buf = chunk_buf[0..buf_len];
+    const path_buf = chunk_buf[buf_len..][0..path_buf_len];
 
     switch (path_type) {
         .Aliased => {

@@ -148,7 +148,6 @@ pub const Parser = struct {
         pub fn char(self: Token) u8 {
             return switch (self) {
                 .Character => |c| c,
-                .String => |s| s[0],
                 else => 0,
             };
         }

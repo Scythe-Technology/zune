@@ -52,7 +52,7 @@ pub inline fn decodeWtf8RuneMultibyte(p: []const u8, comptime zero: u21) u21 {
             return cp;
         },
         4 => {
-            if ((p[2] & 0xC0) != 0x80) return zero;
+            if ((p[2] & 0xC0) != 0x80 or (p[3] & 0xC0) != 0x80) return zero;
             const cp = (@as(u21, p[0] & 0x07) << 18) | (@as(u21, p[1] & 0x3F) << 12) | (@as(u21, p[2] & 0x3F) << 6) | (@as(u21, p[3] & 0x3F));
             if (cp < 0x10000 or cp > 0x10FFFF) return zero;
             return cp;
@@ -76,6 +76,11 @@ pub fn wtf8ByteSequenceLength(first_byte: u8) u3 {
         0b1111_0000...0b1111_0111 => 4,
         else => 1,
     };
+}
+
+inline fn safeWtf8Len(slice: []const u8, index: u32) u3 {
+    const len = wtf8ByteSequenceLength(slice[index]);
+    return if (index + len <= slice.len) len else 1;
 }
 
 const Brace = struct {
@@ -204,7 +209,7 @@ inline fn globMatchImpl(state: *State, glob: []const u8, glob_start: u32, path: 
                         }
 
                         state.wildcard.glob_index = state.glob_index;
-                        state.wildcard.path_index = state.path_index + if (state.path_index < path.len) wtf8ByteSequenceLength(path[state.path_index]) else 1;
+                        state.wildcard.path_index = state.path_index + if (state.path_index < path.len) safeWtf8Len(path, state.path_index) else 1;
                         state.wildcard.brace_depth = state.brace_depth;
 
                         var in_globstar = false;
@@ -243,7 +248,7 @@ inline fn globMatchImpl(state: *State, glob: []const u8, glob_start: u32, path: 
                     '?' => if (state.path_index < path.len) {
                         if (!isSeparator(path[state.path_index])) {
                             state.glob_index += 1;
-                            state.path_index += wtf8ByteSequenceLength(path[state.path_index]);
+                            state.path_index += safeWtf8Len(path, state.path_index);
                             continue;
                         }
                         break :fallthrough;
@@ -261,9 +266,13 @@ inline fn globMatchImpl(state: *State, glob: []const u8, glob_start: u32, path: 
                         var is_match = false;
 
                         // length of the unicode char in the path
-                        const len = wtf8ByteSequenceLength(path[state.path_index]);
+                        const seq_len = wtf8ByteSequenceLength(path[state.path_index]);
+                        const len: u3 = if (state.path_index + seq_len <= path.len) seq_len else 1;
                         // source unicode char to match against the target
-                        const c = decodeWtf8Rune(path[state.path_index..][0..len], 0xFFFD);
+                        const c: u21 = if (len == seq_len)
+                            decodeWtf8Rune(path[state.path_index..][0..len], 0xFFFD)
+                        else
+                            0xFFFD;
 
                         while (state.glob_index < glob.len and (first or glob[state.glob_index] != ']')) {
                             // Get low ( ͡° ͜ʖ ͡°), and unescape it
@@ -338,7 +347,9 @@ inline fn globMatchImpl(state: *State, glob: []const u8, glob_start: u32, path: 
                 const is_match = if (cc == '/')
                     isSeparator(path[state.path_index])
                 else if (cc_len > 1)
-                    state.path_index + cc_len <= path.len and std.mem.eql(u8, path[state.path_index..][0..cc_len], glob[state.glob_index..][0..cc_len])
+                    state.glob_index + cc_len <= glob.len and
+                        state.path_index + cc_len <= path.len and
+                        std.mem.eql(u8, path[state.path_index..][0..cc_len], glob[state.glob_index..][0..cc_len])
                 else
                     path[state.path_index] == cc;
 
@@ -502,11 +513,13 @@ inline fn getUnicode(c: *u32, clen: *u8, glob: []const u8, glob_index: *u32) boo
                 't' => '\t',
                 else => |cc| brk: {
                     const len = wtf8ByteSequenceLength(cc);
-                    clen.* = len;
                     if (len == 1) {
+                        clen.* = 1;
                         break :brk cc;
                     }
-
+                    if (glob_index.* + len > glob.len)
+                        return false; // Invalid pattern!
+                    clen.* = len;
                     break :brk @intCast(decodeWtf8Rune(glob[glob_index.*..][0..len], 0xFFFD));
                 },
             };
@@ -514,6 +527,8 @@ inline fn getUnicode(c: *u32, clen: *u8, glob: []const u8, glob_index: *u32) boo
         // multi-byte sequences
         else => {
             const len = wtf8ByteSequenceLength(@truncate(c.*));
+            if (glob_index.* + len > glob.len)
+                return false; // Invalid pattern!
             clen.* = len;
 
             c.* = decodeWtf8Rune(glob[glob_index.*..][0..len], 0xFFFD);
