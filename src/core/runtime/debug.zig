@@ -546,6 +546,7 @@ pub fn dumpErrorTrace(L: *VM.lua.State, err: anyerror, forceDetailed: bool) void
                     else => jmp: {
                         if (!(L.checkstack(2) catch |e| std.debug.panic("{}", .{e}))) {
                             print("StackOverflow\n", .{});
+                            break :jmp;
                         }
                         const TL = L.newthread() catch |e| std.debug.panic("{}", .{e});
                         defer L.pop(1); // drop: thread
