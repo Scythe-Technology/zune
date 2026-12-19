@@ -56,6 +56,7 @@ pub fn allocBlockPtr(L: *VM.lua.State, size: usize, alignment: std.mem.Alignment
 
     getCacheTable(L);
     const ptr = L.newuserdatataggedwithmetatable(CPointer, OBJECT_TAG) catch |err| {
+        L.pop(1);
         allocator.rawFree(mem[0..alloc_size], alignment, @returnAddress());
         return err;
     };
@@ -72,6 +73,8 @@ pub fn allocBlockPtr(L: *VM.lua.State, size: usize, alignment: std.mem.Alignment
     L.pushlightuserdata(@ptrCast(@alignCast(mem)));
     L.pushvalue(-2);
     try L.rawset(-4);
+
+    L.remove(-2);
 
     try ptr.retain(L);
 
@@ -280,7 +283,12 @@ pub fn lua_read(ptr: *CPointer, L: *VM.lua.State) !i32 {
 
     const src: [*]u8 = @ptrCast(@alignCast(ptr.ptr));
 
-    @memcpy(dest[dest_offset .. dest_offset + len], src[src_offset .. src_offset + len]);
+    const dst = dest[dest_offset .. dest_offset + len];
+    const src_slice = src[src_offset .. src_offset + len];
+    if (@intFromPtr(dst.ptr) < @intFromPtr(src_slice.ptr))
+        std.mem.copyForwards(u8, dst, src_slice)
+    else if (@intFromPtr(dst.ptr) > @intFromPtr(src_slice.ptr))
+        std.mem.copyBackwards(u8, dst, src_slice);
 
     L.pushvalue(3);
     return 1;
@@ -326,8 +334,12 @@ pub fn lua_write(ptr: *CPointer, L: *VM.lua.State) !i32 {
     };
 
     const dest: [*]u8 = @ptrCast(@alignCast(ptr.ptr));
+    const dst = dest[dest_offset .. dest_offset + len];
     const input = src[src_offset .. src_offset + len];
-    @memcpy(dest[dest_offset .. dest_offset + len], input);
+    if (@intFromPtr(dst.ptr) < @intFromPtr(input.ptr))
+        std.mem.copyForwards(u8, dst, input)
+    else if (@intFromPtr(dst.ptr) > @intFromPtr(input.ptr))
+        std.mem.copyBackwards(u8, dst, input);
 
     L.pushnumber(@floatFromInt(input.len));
     return 1;

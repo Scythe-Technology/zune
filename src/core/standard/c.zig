@@ -579,7 +579,8 @@ pub fn lua_struct(L: *VM.lua.State) !i32 {
     var iter: Scripting.ArrayIterator = .{ .L = L, .idx = 1 };
     while (try iter.next()) |t| switch (t) {
         .Table => {
-            if (L.rawiter(-1, 0) < 0)
+            const next = L.rawiter(-1, 0);
+            if (next < 0)
                 return L.Zerror("struct field contains no field type");
 
             if (L.typeOf(-2) != .String)
@@ -600,7 +601,7 @@ pub fn lua_struct(L: *VM.lua.State) !i32 {
 
             L.pop(2);
 
-            if (L.rawiter(-1, 1) >= 0)
+            if (L.rawiter(-1, next) >= 0)
                 return L.Zerror("struct field contains more than one field type");
 
             order += 1;

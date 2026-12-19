@@ -82,7 +82,10 @@ pub fn lua_newTag(self: *CType, L: *VM.lua.State) !i32 {
     const unique = try L.Zcheckvalue([]const u8, 2, null);
     const dupe = try allocator.dupe(u8, unique);
 
-    const result = try Zune.standard.libraries.c.TAGGED_POINTERS.getOrPut(Zune.DEFAULT_ALLOCATOR, dupe);
+    const result = Zune.standard.libraries.c.TAGGED_POINTERS.getOrPut(Zune.DEFAULT_ALLOCATOR, dupe) catch |err| {
+        allocator.free(dupe);
+        return err;
+    };
     if (result.found_existing) {
         allocator.free(dupe);
     }
