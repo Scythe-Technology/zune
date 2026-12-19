@@ -724,7 +724,7 @@ pub fn callSyncGlobalFunction(L: *VM.lua.State, ref: Reference, arg: anytype) !?
         L.xpush(ML, -2);
         if (comptime @TypeOf(arg) != void)
             try ML.Zpushvalue(arg);
-        if (ML.pcall(if (comptime @TypeOf(arg) != void) 1 else 0, 0, 0).check()) |_| {
+        if (ML.pcall(if (comptime @TypeOf(arg) != void) 1 else 0, 1, 0).check()) |_| {
             var res: SyncResult = .none;
             if (ML.gettop() > 0) switch (ML.typeOf(-1)) {
                 .Boolean => res = .{ .boolean = ML.toboolean(-1) },

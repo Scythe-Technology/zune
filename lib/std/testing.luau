@@ -699,7 +699,7 @@ zune.testing.onComplete(function(result)
     writer:writeAll(`{result.total} total\n`)
     writer:writeAll(` {ansi.bold}Time{ansi.reset}: {math.ceil((finish - start) * 1000) // 1000} s\n`)
 
-    return true -- let zune handle the rest (exit code)
+    return false -- let zune handle the rest (exit code)
 end)
 
 return testing
