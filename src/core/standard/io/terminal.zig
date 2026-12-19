@@ -279,8 +279,9 @@ pub fn setNormalMode() !void {
     if (!state.stdin_istty.? or !state.stdout_istty.?)
         return;
     try saveSettings();
-    state.mode = .Virtual;
-    errdefer state.mode = .Plain;
+    const prev_mode = state.mode;
+    state.mode = .Plain;
+    errdefer state.mode = prev_mode;
     if (builtin.os.tag == .windows) {
         // https://learn.microsoft.com/en-us/windows/console/setconsolemode
         const before_stdin_mode = state.current_settings.stdin_mode;
