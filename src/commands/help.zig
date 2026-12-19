@@ -133,9 +133,9 @@ fn Execute(allocator: std.mem.Allocator, args: []const []const u8) !void {
             Zune.debug.print("<bold>usage:<clear> zune {s}\n", .{entry.key_ptr.*});
             const content = entry.value_ptr.*.content;
             if (std.mem.indexOf(u8, content, LuauCommandEntry.EXAMPLE_TAG)) |start| {
-                Zune.debug.print("<bold>example:<clear> {s}\n", .{
-                    content[start + LuauCommandEntry.EXAMPLE_TAG.len ..],
-                });
+                const src = content[start + LuauCommandEntry.EXAMPLE_TAG.len ..];
+                const end = std.mem.indexOfScalar(u8, src, '\n') orelse src.len;
+                Zune.debug.print("<bold>example:<clear> {s}\n", .{src[0..end]});
             }
             var i: usize = 0;
             if (nextDescription(content, &i)) |first| {
