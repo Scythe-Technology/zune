@@ -309,6 +309,6 @@ pub const KernE = enum(u32) {
     _,
 
     pub fn from(err: std.c.kern_return_t) KernE {
-        return @as(KernE, @enumFromInt(@as(u32, @truncate(@as(usize, @intCast(err))))));
+        return @fromBackingInt(@as(u32, @bitCast(err)));
     }
 };

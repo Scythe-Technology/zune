@@ -87,25 +87,23 @@ pub fn lua_getKernelVersion(L: *VM.lua.State) !i32 {
         },
         // whole Darwin family
         .driverkit, .ios, .macos, .tvos, .visionos, .watchos => {
-            var version: [256:0]u8 = undefined;
-            var len: usize = @sizeOf(@TypeOf(version));
+            var version: [256]u8 = undefined;
+            var len: usize = version.len;
             switch (std.posix.errno(std.posix.system.sysctlbyname("kern.osrelease", &version, &len, null, 0))) {
                 .SUCCESS => {},
                 else => return error.UnknownKernelVersion,
             }
-            const b: [*:0]u8 = &version;
-            const str: []const u8 = std.mem.span(b);
+            const str = std.mem.sliceTo(version[0..@min(len, version.len)], 0);
             try L.pushfstring("Darwin {s}", .{str});
         },
         .freebsd => {
-            var version: [256:0]u8 = undefined;
-            var len: usize = @sizeOf(@TypeOf(version));
+            var version: [256]u8 = undefined;
+            var len: usize = version.len;
             switch (std.posix.errno(std.posix.system.sysctlbyname("kern.osrelease", &version, &len, null, 0))) {
                 .SUCCESS => {},
                 else => return error.UnknownKernelVersion,
             }
-            const b: [*:0]u8 = &version;
-            const str: []const u8 = std.mem.span(b);
+            const str = std.mem.sliceTo(version[0..@min(len, version.len)], 0);
             try L.pushfstring("FreeBSD {s}", .{str});
         },
         .openbsd => {
@@ -122,14 +120,13 @@ pub fn lua_getKernelVersion(L: *VM.lua.State) !i32 {
             try L.pushfstring("OpenBSD {s}", .{str});
         },
         .netbsd => {
-            var version: [256:0]u8 = undefined;
-            var len: usize = @sizeOf(@TypeOf(version));
+            var version: [256]u8 = undefined;
+            var len: usize = version.len;
             switch (std.posix.errno(std.posix.system.sysctlbyname("kern.osrelease", &version, &len, null, 0))) {
                 .SUCCESS => {},
                 else => return error.UnknownKernelVersion,
             }
-            const b: [*:0]u8 = &version;
-            const str: []const u8 = std.mem.span(b);
+            const str = std.mem.sliceTo(version[0..@min(len, version.len)], 0);
             try L.pushfstring("NetBSD {s}", .{str});
         },
         .linux => {

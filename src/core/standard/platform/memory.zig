@@ -18,7 +18,7 @@ pub fn getTotalSystemMemory() SystemMemoryError!u64 {
             if (std.os.linux.errno(result) != .SUCCESS) {
                 return error.UnknownTotalSystemMemory;
             }
-            return info.totalram * info.mem_unit;
+            return @as(u64, info.totalram) * info.mem_unit;
         },
         .freebsd => {
             var physmem: c_ulong = undefined;
@@ -104,7 +104,7 @@ pub fn getFreeMemory() SystemMemoryError!u64 {
             if (std.os.linux.errno(result) != .SUCCESS) {
                 return error.UnknownFreeSystemMemory;
             }
-            return info.freeram * info.mem_unit;
+            return @as(u64, info.freeram) * info.mem_unit;
         },
         .freebsd => {
             var free: c_int = undefined;
