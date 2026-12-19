@@ -38,6 +38,7 @@ pub fn build(b: *std.Build) !void {
         .target = target,
         .optimize = fast_optimize,
         .Analysis = false,
+        .Inliner = false,
         .sanitize_c = .off,
     });
     const dep_zio = b.dependency("zio", .{ .target = target, .optimize = fast_optimize });
@@ -48,7 +49,13 @@ pub fn build(b: *std.Build) !void {
     const dep_wire = b.dependency("wire", .{ .target = target, .optimize = fast_optimize });
     const dep_datetime = b.dependency("datetime", .{ .target = target, .optimize = packed_optimize });
     const dep_lz4 = b.dependency("lz4", .{ .target = target, .optimize = packed_optimize });
-    const dep_zstd = b.dependency("zstd", .{ .target = target, .optimize = packed_optimize });
+    const dep_zstd = b.dependency("zstd", .{
+        .target = target,
+        .optimize = packed_optimize,
+        .dictbuilder = false,
+        .@"legacy-support" = 0,
+        .@"strip-error-strings" = true,
+    });
     const dep_pcre2 = b.dependency("pcre2", .{ .target = target, .optimize = packed_optimize });
 
     const version = try getPackageVersion(b);
