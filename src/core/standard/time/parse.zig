@@ -40,7 +40,7 @@ const MonthMap = std.StaticStringMap(Month).initComptime(.{
 // eg, "Wed, 21 Oct 2015 07:28:00 GMT"
 pub fn parseModified(self: *Datetime, allocator: std.mem.Allocator, timestring: []const u8) !void {
     const value = std.mem.trim(u8, timestring, " ");
-    if (value.len < 29)
+    if (value.len < 28)
         return error.InvalidFormat;
 
     var reader: std.Io.Reader = .fixed(value);
@@ -57,7 +57,7 @@ pub fn parseModified(self: *Datetime, allocator: std.mem.Allocator, timestring: 
 
     reader.toss(1);
 
-    const month = @intFromEnum(MonthMap.get(lower_month) orelse return error.InvalidFormat) + 1;
+    const month = @backingInt(MonthMap.get(lower_month) orelse return error.InvalidFormat) + 1;
     const year = std.fmt.parseInt(u16, try reader.take(4), 10) catch return error.InvalidFormat;
     reader.toss(1);
     const hour = std.fmt.parseInt(u8, try reader.take(2), 10) catch return error.InvalidFormat;
@@ -107,7 +107,7 @@ pub fn parseModified(self: *Datetime, allocator: std.mem.Allocator, timestring: 
 // eg, "21 Oct 2015 07:28:00 GMT"
 pub fn parseModifiedShort(self: *Datetime, allocator: std.mem.Allocator, timestring: []const u8) !void {
     const value = std.mem.trim(u8, timestring, " ");
-    if (value.len < 24)
+    if (value.len < 23)
         return error.InvalidFormat;
 
     var reader: std.Io.Reader = .fixed(value);
@@ -123,7 +123,7 @@ pub fn parseModifiedShort(self: *Datetime, allocator: std.mem.Allocator, timestr
 
     reader.toss(1);
 
-    const month = @intFromEnum(MonthMap.get(lower_month) orelse return error.InvalidFormat) + 1;
+    const month = @backingInt(MonthMap.get(lower_month) orelse return error.InvalidFormat) + 1;
     const year = std.fmt.parseInt(u16, try reader.take(4), 10) catch return error.InvalidFormat;
     reader.toss(1);
     const hour = std.fmt.parseInt(u8, try reader.take(2), 10) catch return error.InvalidFormat;
@@ -172,7 +172,7 @@ pub fn parseModifiedShort(self: *Datetime, allocator: std.mem.Allocator, timestr
 pub fn parse(self: *Datetime, allocator: std.mem.Allocator, str: []const u8) !void {
     const trimmed = std.mem.trimStart(u8, std.mem.trimEnd(u8, str, " "), " ");
     if ((std.mem.indexOfScalar(u8, trimmed, '-') orelse 9) > 8) {
-        if (str.len < 29)
+        if (trimmed.len < 28 or trimmed[3] != ',')
             return parseModifiedShort(self, allocator, trimmed);
         return parseModified(self, allocator, trimmed);
     } else {
