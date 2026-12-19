@@ -153,14 +153,17 @@ fn parseHeadersTable(
         };
 
         var j = colon_pos + 1;
-        if (j + 1 < size and buf[j] == ' ' and buf[j + 1] != ' ' and buf[j + 1] != '\t') {
+        if (j + 1 < line_limit and buf[j] == ' ' and buf[j + 1] != ' ' and buf[j + 1] != '\t') {
             j += 1;
         } else {
-            while (j < size and (buf[j] == ' ' or buf[j] == '\t'))
+            while (j < line_limit and (buf[j] == ' ' or buf[j] == '\t'))
                 j += 1;
         }
-        if (j >= size)
+        if (j >= line_limit) {
+            if (j - pos >= max_line)
+                return .{ .err = "header too large" };
             return .need_more;
+        }
 
         const value_start = j;
         var value_end: ?usize = null;
@@ -257,6 +260,9 @@ fn parseHeadersTable(
 
         pos = val_end + 2;
     }
+
+    if (cl_val != .none and te_val != .none)
+        return .{ .err = "conflicting content length and transfer encoding" };
 
     switch (cl_val) {
         .single => |v| {
