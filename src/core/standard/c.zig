@@ -35,8 +35,8 @@ pub fn PlatformSupported() ?Zune.PlatformSupportKind {
 
 const Hash = std.crypto.hash.sha3.Sha3_256;
 
-pub threadlocal var TAGGED_POINTERS: std.array_hash_map.String(bool) = undefined;
-pub threadlocal var CACHED_WIRE_COMPILATON: std.hash_map.StringHashMapUnmanaged(*CallableFunction) = undefined;
+pub threadlocal var TAGGED_POINTERS: std.array_hash_map.String(bool) = .empty;
+pub threadlocal var CACHED_WIRE_COMPILATON: std.hash_map.StringHashMapUnmanaged(*CallableFunction) = .empty;
 
 pub threadlocal var CALLING_STATE: ?*VM.lua.State = null;
 
@@ -92,15 +92,19 @@ const CallableFunction = struct {
 
     hash: ?[]const u8,
 
+    pub fn freeResources(self: *CallableFunction, allocator: std.mem.Allocator) void {
+        self.sym.free(allocator);
+        if (self.pointers) |ptrs|
+            allocator.free(ptrs);
+    }
+
     pub fn deinit(self: *CallableFunction) void {
         const allocator = Zune.DEFAULT_ALLOCATOR;
-        self.sym.free(allocator);
+        self.freeResources(allocator);
         if (self.hash) |hash| {
             _ = CACHED_WIRE_COMPILATON.fetchRemove(hash);
             allocator.free(hash);
         }
-        if (self.pointers) |ptrs|
-            allocator.free(ptrs);
         allocator.destroy(self);
     }
 
@@ -119,33 +123,51 @@ const CallableFunction = struct {
     }
 };
 
-fn hashFunctionSignature(out: *[Hash.digest_length]u8, returns: CType.TypedData, args: []const CType.TypedData) void {
-    const size_len = @sizeOf(usize) + 6;
+fn hashTypedData(hash: *Hash, td: CType.TypedData) void {
+    const size_len = @sizeOf(usize) + 8;
     var buffer: [size_len]u8 = undefined;
 
-    var hash = Hash.init(.{});
-
-    std.mem.writeInt(u8, buffer[0..1], @backingInt(returns.kind), .little);
-    std.mem.writeInt(u8, buffer[1..2], @backingInt(returns.type.class), .little);
-    std.mem.writeInt(u32, buffer[2..6], @backingInt(returns.type.alignment), .little);
-    std.mem.writeInt(usize, buffer[6..size_len], returns.type.size, .little);
+    std.mem.writeInt(u8, buffer[0..1], @backingInt(td.kind), .little);
+    std.mem.writeInt(u8, buffer[1..2], @backingInt(td.type.class), .little);
+    std.mem.writeInt(u8, buffer[2..3], @backingInt(td.type.eightbytes), .little);
+    std.mem.writeInt(u8, buffer[3..4], @intFromBool(td.type.signed), .little);
+    std.mem.writeInt(u32, buffer[4..8], @backingInt(td.type.alignment), .little);
+    std.mem.writeInt(usize, buffer[8..size_len], td.type.size, .little);
     hash.update(buffer[0..size_len]);
-    if (returns.kind == .pointer and returns.kind.pointer.tag != 0) {
-        std.mem.writeInt(u32, buffer[0..4], returns.kind.pointer.tag, .little);
+
+    if (td.kind == .pointer and td.kind.pointer.tag != 0) {
+        std.mem.writeInt(u32, buffer[0..4], td.kind.pointer.tag, .little);
         hash.update(buffer[0..4]);
     }
 
-    for (args) |arg| {
-        std.mem.writeInt(u8, buffer[0..1], @backingInt(arg.kind), .little);
-        std.mem.writeInt(u8, buffer[1..2], @backingInt(arg.type.class), .little);
-        std.mem.writeInt(u32, buffer[2..6], @backingInt(arg.type.alignment), .little);
-        std.mem.writeInt(usize, buffer[6..size_len], arg.type.size, .little);
-        hash.update(buffer[0..size_len]);
-        if (arg.kind == .pointer and arg.kind.pointer.tag != 0) {
-            std.mem.writeInt(u32, buffer[0..4], arg.kind.pointer.tag, .little);
-            hash.update(buffer[0..4]);
+    inline for (.{ td.type.offsets, td.type.field_sizes }) |maybe_slice| {
+        if (maybe_slice) |slice| {
+            buffer[0] = 1;
+            std.mem.writeInt(usize, buffer[1 .. 1 + @sizeOf(usize)], slice.len, .little);
+            hash.update(buffer[0 .. 1 + @sizeOf(usize)]);
+            for (slice) |val| {
+                std.mem.writeInt(usize, buffer[0..@sizeOf(usize)], val, .little);
+                hash.update(buffer[0..@sizeOf(usize)]);
+            }
+        } else {
+            buffer[0] = 0;
+            hash.update(buffer[0..1]);
         }
     }
+}
+
+fn hashFunctionSignature(out: *[Hash.digest_length]u8, returns: CType.TypedData, args: []const CType.TypedData) void {
+    var len_buf: [@sizeOf(usize)]u8 = undefined;
+    var hash = Hash.init(.{});
+
+    hashTypedData(&hash, returns);
+
+    std.mem.writeInt(usize, &len_buf, args.len, .little);
+    hash.update(&len_buf);
+
+    for (args) |arg|
+        hashTypedData(&hash, arg);
+
     hash.final(out);
 }
 
@@ -251,20 +273,18 @@ fn fetchCallableFunction(returns: CType.TypedData, args: []const CType.TypedData
         return entry.value_ptr.*;
     }
 
-    var code = try compileCallableFunction(returns, args);
-    errdefer code.deinit();
-
     const code_ptr = try allocator.create(CallableFunction);
     errdefer allocator.destroy(code_ptr);
+
+    code_ptr.* = try compileCallableFunction(returns, args);
+    errdefer code_ptr.freeResources(allocator);
 
     const hash_key = try allocator.dupe(u8, &hash);
     errdefer allocator.free(hash_key);
 
-    code.hash = hash_key;
-    code_ptr.* = code;
-
     try CACHED_WIRE_COMPILATON.put(allocator, hash_key, code_ptr);
 
+    code_ptr.hash = hash_key;
     code_ptr.ref();
 
     return code_ptr;
@@ -296,6 +316,14 @@ fn toCType(L: *VM.lua.State, idx: i32) ?CType.TypedData {
     }
 }
 
+fn floatToInt64(comptime T: type, value: f64) ?T {
+    return switch (T) {
+        u64 => if (value >= 0 and value < 0x1p64) @intFromFloat(value) else null,
+        i64 => if (value >= -0x1p63 and value < 0x1p63) @intFromFloat(value) else null,
+        else => @compileError("Unsupported type"),
+    };
+}
+
 pub fn TypeConversion(
     comptime T: type,
     mem: []u8,
@@ -312,16 +340,9 @@ pub fn TypeConversion(
             .int => |i| {
                 if (i.bits > 32) {
                     const value = L.tonumber(index).?;
-                    if (i.signedness == .unsigned) {
-                        var bytes: [size]u8 = @bitCast(@as(
-                            T,
-                            @truncate(@as(u64, @bitCast(@as(i64, @intFromFloat(value))))),
-                        ));
-                        @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
-                    } else {
-                        var bytes: [size]u8 = @bitCast(@as(T, @truncate(@as(i64, @intFromFloat(value)))));
-                        @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
-                    }
+                    const int_val = floatToInt64(T, value) orelse return error.InvalidArgType;
+                    var bytes: [size]u8 = @bitCast(int_val);
+                    @memcpy(mem[offset .. offset + @sizeOf(T)], &bytes);
                 } else {
                     const value = if (i.signedness == .signed) L.tointeger(index).? else L.tounsigned(index).?;
                     var bytes: [size]u8 = @bitCast(@as(T, @truncate(value)));
@@ -363,10 +384,8 @@ const c_interface = struct {
                         .int => |i| {
                             if (i.bits > 32) {
                                 const value = L.tonumber(index).?;
-                                if (i.signedness == .unsigned)
-                                    return @truncate(@as(u64, @bitCast(@as(i64, @intFromFloat(value)))))
-                                else
-                                    return @truncate(@as(i64, @intFromFloat(value)));
+                                return floatToInt64(T, value) orelse
+                                    (L.LerrorL("number out of range for argument #{d}", .{index}) catch |e| std.debug.panic("{}", .{e}));
                             } else {
                                 const value = if (i.signedness == .signed) L.tointeger(index).? else L.tounsigned(index).?;
                                 return @truncate(value);
@@ -403,8 +422,10 @@ const c_interface = struct {
                     1...4 => {
                         if (isFloat)
                             L.pushnumber(@floatCast(value))
+                        else if (ti.int.signedness == .signed)
+                            L.pushinteger(@intCast(value))
                         else
-                            L.pushinteger(@intCast(value));
+                            L.pushunsigned(@intCast(value));
                     },
                     8 => {
                         if (isFloat)
@@ -513,18 +534,22 @@ fn getFunctionSymbol(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !
 
     var order: usize = 0;
     var arr_iter: Scripting.ArrayIterator = .{ .L = L, .idx = idx + 1 };
-    while (try arr_iter.next()) |t| switch (t) {
-        .Userdata => {
-            const ctype = toCType(L, -1) orelse
-                return L.Zerrorf("function arg #{d} must be a valid c type (got {s})", .{ order + 1, VM.lapi.typename(L.typeOf(-1)) });
-            if (ctype.kind == .void)
-                return L.Zerrorf("function arg #{d} cannot be void", .{order + 1});
+    while (try arr_iter.next()) |t| {
+        if (@as(usize, @intCast(arr_iter.iter)) != order + 1)
+            return L.Zerrorf("function arg #{d} must be a c type (got nil)", .{order + 1});
+        switch (t) {
+            .Userdata => {
+                const ctype = toCType(L, -1) orelse
+                    return L.Zerrorf("function arg #{d} must be a valid c type (got {s})", .{ order + 1, VM.lapi.typename(L.typeOf(-1)) });
+                if (ctype.kind == .void)
+                    return L.Zerrorf("function arg #{d} cannot be void", .{order + 1});
 
-            args[order] = ctype;
-            order += 1;
-        },
-        else => return L.Zerrorf("function arg #{d} must be a c type (got {s})", .{ order + 1, VM.lapi.typename(t) }),
-    };
+                args[order] = ctype;
+                order += 1;
+            },
+            else => return L.Zerrorf("function arg #{d} must be a c type (got {s})", .{ order + 1, VM.lapi.typename(t) }),
+        }
+    }
     return .{
         .returns = returns,
         .args = args,
@@ -583,15 +608,15 @@ pub fn lua_struct(L: *VM.lua.State) !i32 {
         else => return L.Zerrorf("struct field must be a table (got {s})", .{VM.lapi.typename(t)}),
     };
 
-    const data = try L.newuserdatataggedwithmetatable(CType, CType.OBJECT_TAG);
-
     const types = try allocator.alloc(wire.Type, struct_map.values().len);
     defer allocator.free(types);
     for (struct_map.values(), 0..) |entry, i|
         types[i] = entry.type;
 
     const wr: wire.Type = try .@"struct"(allocator, types, alignment);
+    errdefer wr.free(allocator);
 
+    const data = try L.newuserdatataggedwithmetatable(CType, CType.OBJECT_TAG);
     data.* = .{
         .type = .{
             .type = wr,
@@ -617,7 +642,7 @@ fn ReturnTypeConversion(
     comptime T: type,
     ret_ptr: *anyopaque,
     L: *VM.lua.State,
-) void {
+) !void {
     const size = @sizeOf(T);
     const mem = @as([*]u8, @ptrCast(@alignCast(ret_ptr)))[0..size];
     switch (L.typeOf(-1)) {
@@ -625,16 +650,10 @@ fn ReturnTypeConversion(
             .int => |i| {
                 if (i.bits > 32) {
                     const value = L.tonumber(-1).?;
-                    if (i.signedness == .unsigned) {
-                        var bytes: [size]u8 = @bitCast(@as(
-                            T,
-                            @truncate(@as(u64, @bitCast(@as(i64, @intFromFloat(value))))),
-                        ));
-                        @memcpy(mem, &bytes);
-                    } else {
-                        var bytes: [size]u8 = @bitCast(@as(T, @truncate(@as(i64, @intFromFloat(value)))));
-                        @memcpy(mem, &bytes);
-                    }
+                    const int_val = floatToInt64(T, value) orelse
+                        return try L.LerrorL("number out of range for return type '{s}'", .{@typeName(T)});
+                    var bytes: [size]u8 = @bitCast(int_val);
+                    @memcpy(mem, &bytes);
                 } else {
                     const value = if (i.signedness == .signed) L.tointeger(-1).? else L.tounsigned(-1).?;
                     var bytes: [size]u8 = @bitCast(@as(T, @truncate(value)));
@@ -801,7 +820,7 @@ fn closureInner(call_info: *const LuaClosure.CallInfo, extern_args: ?[]const *an
                 },
                 else => try L.LerrorL("invalid return type (expected vector/buffer for vector3_32)", .{}),
             },
-            inline else => |_, tag| ReturnTypeConversion(@as(CType.TypedData.Kind, tag).asType(), ret.?, L),
+            inline else => |_, tag| try ReturnTypeConversion(@as(CType.TypedData.Kind, tag).asType(), ret.?, L),
         }
     }
 }
@@ -833,7 +852,7 @@ pub fn lua_closure(L: *VM.lua.State) !i32 {
         arg_types[i] = arg.type;
 
     const call_ptr = try allocator.create(LuaClosure.CallInfo);
-    errdefer allocator.destroy(call_ptr);
+    errdefer if (!handled) allocator.destroy(call_ptr);
 
     call_ptr.* = .{
         .args = @intCast(symbol.args.len),
@@ -854,8 +873,6 @@ pub fn lua_closure(L: *VM.lua.State) !i32 {
         @ptrCast(@alignCast(call_ptr)),
     );
 
-    call_ptr.ref = .init(L, 3);
-
     const data = try L.newuserdatadtor(LuaClosure, LuaClosure.__dtor);
     handled = true;
     data.* = .{
@@ -868,6 +885,7 @@ pub fn lua_closure(L: *VM.lua.State) !i32 {
             },
         },
     };
+    call_ptr.ref = .init(L, 3);
 
     try L.createtable(0, 2);
 
@@ -1017,16 +1035,17 @@ pub fn lua_fn(L: *VM.lua.State) !i32 {
     defer allocator.free(symbol.args);
 
     const code = try fetchCallableFunction(symbol.returns, symbol.args);
-    errdefer code.unref();
+    var owned = false;
+    errdefer if (!owned) code.unref();
 
     const data = try L.newuserdatadtor(CFunction, CFunction.__dtor);
-    L.pushvalue(3);
-
+    owned = true;
     data.* = .{
         .callable = @ptrCast(@alignCast(code.getSymbol())),
         .code = code,
         .ptr = ptr,
     };
+    L.pushvalue(3);
 
     try L.pushcclosure(Scripting.toCFn(CFunction.fn_inner), "c_fn", 2);
 
@@ -1052,9 +1071,9 @@ pub fn lua_tagName(L: *VM.lua.State) !i32 {
 pub fn lua_ptr(L: *VM.lua.State) !i32 {
     const ref_ptr = CPointer.value(L, 1) orelse return L.Zerror("invalid pointer");
 
-    const ptr = try CPointer.allocBlockPtr(L, @sizeOf(*anyopaque), .fromByteUnits(@alignOf(*anyopaque)));
+    const ptr = try CPointer.allocBlockPtr(L, @sizeOf(?*anyopaque), .fromByteUnits(@alignOf(?*anyopaque)));
 
-    @as(**anyopaque, @ptrCast(@alignCast(ptr.ptr))).* = @ptrCast(@alignCast(ref_ptr.ptr));
+    @as(*?*anyopaque, @ptrCast(@alignCast(ptr.ptr))).* = ref_ptr.ptr;
 
     return 1;
 }
@@ -1213,7 +1232,14 @@ pub fn deinit(L: *VM.lua.State) void {
     for (TAGGED_POINTERS.keys()) |key|
         Zune.DEFAULT_ALLOCATOR.free(key);
     TAGGED_POINTERS.deinit(Zune.DEFAULT_ALLOCATOR);
+    TAGGED_POINTERS = .empty;
+    var iter = CACHED_WIRE_COMPILATON.iterator();
+    while (iter.next()) |entry| {
+        Zune.DEFAULT_ALLOCATOR.free(entry.key_ptr.*);
+        entry.value_ptr.*.hash = null;
+    }
     CACHED_WIRE_COMPILATON.deinit(Zune.DEFAULT_ALLOCATOR);
+    CACHED_WIRE_COMPILATON = .empty;
     JIT_POOL.deinit();
 }
 
