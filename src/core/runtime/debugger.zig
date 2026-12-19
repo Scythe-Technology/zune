@@ -505,7 +505,7 @@ fn ipcWaitRun(session: *Ipc.Session, L: *VM.lua.State, allocator: std.mem.Alloca
                     session.sendError(request_id, .invalid_payload, "run payload must be empty");
                     continue;
                 }
-                session.state = .running;
+                session.state.store(.running, .release);
                 session.sendAck(request_id);
                 return;
             },
@@ -520,7 +520,7 @@ fn ipcSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
     const controller = controllerFor(L) orelse return;
     const session = controller.session;
     controller.publishEvents();
-    if (session.state != .running)
+    if (session.state.load(.acquire) != .running)
         return;
 
     const allocator = scheduler.allocator();
@@ -559,7 +559,7 @@ fn ipcSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
 
 fn ipcRunSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
     const session = RUN_IPC_SESSION orelse return;
-    if (session.state != .running)
+    if (session.state.load(.acquire) != .running)
         return;
 
     const allocator = scheduler.allocator();
@@ -598,8 +598,8 @@ fn promptMain(controller: *Controller, context: *Debug.Context, L: *VM.lua.State
     var allocating: std.Io.Writer.Allocating = .init(allocator);
     defer allocating.deinit();
     try pausedJson(L, &allocating.writer, kind, debug_info);
-    std.debug.assert(session.mode == .debug and session.state == .running);
-    session.state = .paused;
+    std.debug.assert(session.mode == .debug and session.state.load(.acquire) == .running);
+    session.state.store(.paused, .release);
     session.send(.paused, 0, allocating.written());
 
     while (true) {
@@ -618,7 +618,7 @@ fn promptMain(controller: *Controller, context: *Debug.Context, L: *VM.lua.State
                 }
                 const reply = runtimeCommand(controller, L, kind, debug_info, frame.opcode, frame.payload);
                 if (reply == .continued)
-                    session.state = .running;
+                    session.state.store(.running, .release);
                 sendCommandReply(session, context, context.pause_id.load(.acquire), frame.request_id, reply);
                 if (reply == .continued)
                     return;
@@ -1667,10 +1667,11 @@ fn isBaselineMemory(payload: []const u8) bool {
 
 fn writeMemorySnapshot(session: *Ipc.Session, L: *VM.lua.State, writer: *std.Io.Writer, flags: Ipc.MemoryFlags) !void {
     const scheduler = Scheduler.fromState(L);
-    const state = if (session.state != .configured and scheduler.debug != null)
+    const session_state = session.state.load(.acquire);
+    const state = if (session_state != .configured and scheduler.debug != null)
         @tagName(scheduler.debug.?.state.load(.acquire))
     else
-        @tagName(session.state);
+        @tagName(session_state);
     const process_memory = try Ipc.processMemory();
     const heap_before = luauHeapBytes(L);
     var heap_after = heap_before;
