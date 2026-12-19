@@ -246,8 +246,15 @@ function abc() end
                         attr_close = {
                             trailing_trivia = {},
                             text = "]",
-                            leading_trivia = {},
-                            position = vector.create(32, 6),
+                            leading_trivia = {
+                                {
+                                    span_start = vector.create(32, 6),
+                                    text = ")",
+                                    span_stop = vector.create(33, 6),
+                                    tag = "whitespace",
+                                },
+                            },
+                            position = vector.create(33, 6),
                         },
                         attr_open = {
                             trailing_trivia = {},
@@ -372,8 +379,8 @@ function abc() end
                     text = "function",
                     leading_trivia = {
                         {
-                            span_start = vector.create(33, 6),
-                            text = "]\n",
+                            span_start = vector.create(34, 6),
+                            text = "\n",
                             span_stop = vector.create(0, 7),
                             tag = "whitespace",
                         },
