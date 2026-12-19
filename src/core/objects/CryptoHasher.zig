@@ -52,6 +52,15 @@ pub const Algorithm = enum {
         break :len largest;
     };
 
+    pub const LargestDigestLength = len: {
+        var largest = 0;
+        for (@typeInfo(Algorithm).@"enum".field_values) |field_value| {
+            const value: Algorithm = @fromBackingInt(@intCast(field_value));
+            largest = @max(largest, value.digest_length());
+        }
+        break :len largest;
+    };
+
     pub fn block_length(self: Algorithm) usize {
         return switch (self) {
             inline else => |algo| @field(algo.hasher(), "block_length"),
@@ -76,16 +85,7 @@ pub const Algorithm = enum {
         };
     }
 
-    pub fn quickHash(self: Algorithm, value: []const u8, out: []u8) void {
-        switch (self) {
-            inline else => |algo| {
-                const Hasher = algo.hasher();
-                Hasher.hash(value, out[0..@field(Hasher, "digest_length")], .{});
-            },
-        }
-    }
-
-    pub fn update(self: Algorithm, state: []u8, value: []const u8) void {
+    pub noinline fn update(self: Algorithm, state: []u8, value: []const u8) void {
         switch (self) {
             inline else => |algo| {
                 algo.hasher().update(@ptrCast(@alignCast(state.ptr)), value);
@@ -93,7 +93,7 @@ pub const Algorithm = enum {
         }
     }
 
-    pub fn final(self: Algorithm, state: []u8, buf: []u8) void {
+    pub noinline fn final(self: Algorithm, state: []u8, buf: []u8) void {
         switch (self) {
             inline else => |algo| {
                 const Hasher = algo.hasher();
@@ -102,7 +102,7 @@ pub const Algorithm = enum {
         }
     }
 
-    pub fn init(self: Algorithm, state: []u8) void {
+    pub noinline fn init(self: Algorithm, state: []u8) void {
         return switch (self) {
             inline else => |algo| {
                 const state_ptr: *algo.hasher() = @ptrCast(@alignCast(state.ptr));
@@ -146,11 +146,7 @@ pub fn lua_update(self: *CryptoHasher, L: *VM.lua.State) !i32 {
         return L.Zerror("hasher already used");
     const value = try L.Zcheckvalue([]const u8, 2, null);
 
-    switch (self.algorithm) {
-        inline else => |algo| {
-            algo.update(self.state, value);
-        },
-    }
+    self.algorithm.update(self.state, value);
 
     return 0;
 }
@@ -169,43 +165,43 @@ pub fn lua_digest(self: *CryptoHasher, L: *VM.lua.State) !i32 {
         DigestEncodingMap.get(name) orelse return L.Zerrorf("invalid encoding: {s}", .{name})
     else
         null;
-    switch (self.algorithm) {
-        inline else => |algo| {
-            const Hasher = algo.hasher();
-            const digest_length = @field(Hasher, "digest_length");
-            const block_length = @field(Hasher, "block_length");
-            var buf: [digest_length]u8 = undefined;
 
-            algo.final(self.state, &buf);
+    const digest_length = self.algorithm.digest_length();
+    var raw_buf: [Algorithm.LargestDigestLength]u8 = undefined;
+    const buf = raw_buf[0..digest_length];
 
-            if (self.extra) |e| {
-                var ohash = Hasher.init(.{});
-                ohash.update(e[0..block_length]);
-                ohash.update(&buf);
-                ohash.final(&buf);
-                self.used = true;
-            } else {
-                algo.init(self.state);
-            }
+    self.algorithm.final(self.state, buf);
 
-            if (encoding) |enc| {
-                switch (enc) {
-                    .hex => {
-                        const hex = std.fmt.bytesToHex(&buf, .lower);
-                        try L.pushlstring(&hex);
-                    },
-                    .base64 => {
-                        const allocator = Scheduler.fromState(L).allocator();
-                        const base64_buf = try allocator.alloc(u8, std.base64.standard.Encoder.calcSize(buf.len));
-                        defer allocator.free(base64_buf);
-                        try L.pushlstring(std.base64.standard.Encoder.encode(base64_buf, &buf));
-                    },
-                    .binary => try L.Zpushbuffer(&buf),
+    if (self.extra) |e| {
+        self.algorithm.init(self.state);
+        self.algorithm.update(self.state, e[0..self.algorithm.block_length()]);
+        self.algorithm.update(self.state, buf);
+        self.algorithm.final(self.state, buf);
+        self.used = true;
+    } else {
+        self.algorithm.init(self.state);
+    }
+
+    if (encoding) |enc| {
+        switch (enc) {
+            .hex => {
+                // Based on std.fmt.bytesToHex
+                var hex_buf: [Algorithm.LargestDigestLength * 2]u8 = undefined;
+                const hex_chars = "0123456789abcdef";
+                for (buf, 0..) |b, i| {
+                    hex_buf[i * 2] = hex_chars[b >> 4];
+                    hex_buf[i * 2 + 1] = hex_chars[b & 0x0f];
                 }
-            } else {
-                try L.Zpushbuffer(&buf);
-            }
-        },
+                try L.pushlstring(hex_buf[0 .. buf.len * 2]);
+            },
+            .base64 => {
+                var base64_buf: [std.base64.standard.Encoder.calcSize(Algorithm.LargestDigestLength)]u8 = undefined;
+                try L.pushlstring(std.base64.standard.Encoder.encode(&base64_buf, buf));
+            },
+            .binary => try L.Zpushbuffer(buf),
+        }
+    } else {
+        try L.Zpushbuffer(buf);
     }
     return 1;
 }

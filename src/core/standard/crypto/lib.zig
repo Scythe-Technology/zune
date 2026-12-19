@@ -36,7 +36,9 @@ pub fn lua_createHash(L: *VM.lua.State) !i32 {
         var i_key_pad: [op_block_len]u8 = undefined;
 
         if (s.len > block_length) {
-            algo.quickHash(s, scratch[0..digest_length]);
+            algo.update(state, s);
+            algo.final(state, scratch[0..digest_length]);
+            algo.init(state);
             @memset(scratch[digest_length..block_length], 0);
         } else if (s.len < block_length) {
             @memcpy(scratch[0..s.len], s);
