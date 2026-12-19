@@ -241,7 +241,7 @@ pub fn lua_count(L: *VM.lua.State) !i32 {
     var out: i32 = 0;
 
     for (kind) |c| {
-        if (out > 4)
+        if (out >= 4)
             return L.Zerror("too many kinds (maximum 4)");
         switch (c) {
             's' => {
