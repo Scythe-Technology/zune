@@ -111,7 +111,9 @@ fn readAlpnProtocols(allocator: std.mem.Allocator, L: *VM.lua.State, idx: i32) !
         const proto = L.tostring(-1).?;
         if (proto.len == 0 or proto.len > 255)
             return L.Zerror("alpn protocol length must be between 1 and 255 bytes");
-        try list.append(allocator, try allocator.dupe(u8, proto));
+        const duped = try allocator.dupe(u8, proto);
+        errdefer allocator.free(duped);
+        try list.append(allocator, duped);
     }
 
     L.pop(1);

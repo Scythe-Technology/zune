@@ -157,9 +157,10 @@ pub fn lua_close(self: *CryptoTls, L: *VM.lua.State) !i32 {
     };
 
     var conn = self.state.established;
-    self.state = .dead;
 
     const result = try conn.close(ciphertext_buf);
+    self.state = .dead;
+
     L.pushnumber(@floatFromInt(result.len));
     return 1;
 }
