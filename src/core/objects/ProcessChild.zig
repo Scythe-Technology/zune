@@ -67,7 +67,12 @@ pub fn lua_direct_stderr(self: *Child, res: *VM.lobject.TValue) void {
 
 pub fn lua_direct_pid(self: *Child, res: *VM.lobject.TValue) void {
     res.setnvalue(@floatFromInt(switch (comptime builtin.os.tag) {
-        .windows => @intFromPtr(self.child.id),
+        .windows => if (self.child.id) |handle| blk: {
+            const WinApi = struct {
+                extern "kernel32" fn GetProcessId(Process: std.os.windows.HANDLE) callconv(.winapi) std.os.windows.DWORD;
+            };
+            break :blk WinApi.GetProcessId(handle);
+        } else 0,
         .wasi => 0,
         else => self.child.id orelse 0,
     }));
