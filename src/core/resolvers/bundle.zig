@@ -319,7 +319,9 @@ pub const Map = struct {
         const bytes = try self.allocator.alloc(u8, @intCast(file.size));
         errdefer self.allocator.free(bytes);
 
-        _ = try Flate.decompressInto(bytes, file.data, container);
+        const written = try Flate.decompressInto(bytes, file.data, container);
+        if (written != bytes.len)
+            return error.CorruptBundle;
 
         return bytes;
     }
@@ -459,11 +461,11 @@ pub fn open(allocator: std.mem.Allocator, bundled: Bundled) !Map {
         owned.deinit(allocator);
     }
 
-    const end = bundled.offset + bundled.size;
+    const end = std.math.add(u64, bundled.offset, bundled.size) catch return error.CorruptBundle;
     var pos: u64 = bundled.offset;
 
     var prefix: [11]u8 = undefined;
-    if (pos + prefix.len > end)
+    if (end - pos < prefix.len)
         return error.CorruptBundle;
 
     const prefix_n = try file.readPositionalAll(Zune.io(), &prefix, pos);
@@ -472,10 +474,12 @@ pub fn open(allocator: std.mem.Allocator, bundled: Bundled) !Map {
     pos += prefix.len;
 
     const state: PackedState = @bitCast(std.mem.readVarInt(u40, prefix[0..5], .big));
+    if (std.enums.fromInt(Zune.Resolvers.Fmt.Indent, state.format.indent) == null)
+        return error.CorruptBundle;
     const features: Features = @bitCast(std.mem.readInt(u32, prefix[5..9], .big));
 
     const home_len = std.mem.readInt(u16, prefix[9..11], .big);
-    if (pos + home_len > end)
+    if (end - pos < home_len)
         return error.CorruptBundle;
 
     const home_dir: []const u8 = if (home_len == 0) &.{} else blk: {
@@ -498,17 +502,20 @@ pub fn open(allocator: std.mem.Allocator, bundled: Bundled) !Map {
 
     for (0..bundled.sections) |index| {
         var header_bytes: [7]u8 = undefined;
-        if (pos + @as(u64, header_bytes.len) > end)
+        if (end - pos < header_bytes.len)
             return error.CorruptBundle;
         const header_n = try file.readPositionalAll(Zune.io(), &header_bytes, pos);
         if (header_n != header_bytes.len)
             return error.CorruptBundle;
         pos += @as(u64, header_bytes.len);
 
-        const header: Section.Header = @bitCast(std.mem.readVarInt(u56, &header_bytes, .big));
+        const raw = std.mem.readVarInt(u56, &header_bytes, .big);
+        if (std.enums.fromInt(Section.Compression, @as(u3, @truncate(raw >> @bitOffsetOf(Section.Header, "compression")))) == null)
+            return error.CorruptBundle;
+        const header: Section.Header = @bitCast(raw);
         const name_len: u64 = header.name_size;
         const body_len: u64 = header.size;
-        if (pos + name_len + 1 > end)
+        if (end - pos < name_len + 1)
             return error.CorruptBundle;
 
         const name: []const u8 = if (header.name_size == 0) &.{} else blk: {
@@ -531,7 +538,7 @@ pub fn open(allocator: std.mem.Allocator, bundled: Bundled) !Map {
             return error.CorruptBundle;
         pos += 1;
 
-        if (pos + body_len > end)
+        if (end - pos < body_len)
             return error.CorruptBundle;
         const data_offset = pos;
         pos += body_len;
