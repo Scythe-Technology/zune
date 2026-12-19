@@ -34,8 +34,8 @@ const Error = std.mem.Allocator.Error || error{
 const MAX_DEPTH: usize = 256;
 
 const charset = "0123456789abcdef";
-fn escapeString(writer: *std.Io.Writer, str: []const u8) !void {
-    const multi = std.mem.indexOfScalar(u8, str, '\n') != null;
+fn escapeStringImpl(writer: *std.Io.Writer, str: []const u8, allow_multi: bool) !void {
+    const multi = allow_multi and std.mem.indexOfScalar(u8, str, '\n') != null;
     try writer.writeByte('"');
 
     if (str.len == 0) {
@@ -46,9 +46,9 @@ fn escapeString(writer: *std.Io.Writer, str: []const u8) !void {
     if (multi)
         try writer.writeAll("\"\"");
 
-    if (str[0] == '\n')
+    if (multi and str[0] == '\n')
         try writer.writeByte(str[0])
-    else if (str.len > 1 and str[0] == '\r' and str[1] == '\n')
+    else if (multi and str.len > 1 and str[0] == '\r' and str[1] == '\n')
         try writer.writeAll("\r\n");
 
     for (str) |c| switch (c) {
@@ -68,11 +68,17 @@ fn escapeString(writer: *std.Io.Writer, str: []const u8) !void {
                 },
             }
         },
+        '\n' => if (multi) try writer.writeByte('\n') else try writer.writeAll("\\n"),
+        '\r' => if (multi) try writer.writeByte('\r') else try writer.writeAll("\\r"),
         else => try writer.writeByte(c),
     };
     try writer.writeByte('"');
     if (multi)
         try writer.writeAll("\"\"");
+}
+
+fn escapeString(writer: *std.Io.Writer, str: []const u8) !void {
+    return escapeStringImpl(writer, str, true);
 }
 
 const EncodeInfo = struct {
@@ -87,7 +93,7 @@ fn createIndex(allocator: std.mem.Allocator, all: []const u8, key: []const u8) !
     if (!Parser.isPlainText(key)) {
         var allocating: std.Io.Writer.Allocating = try .initCapacity(allocator, key.len + 2);
         defer allocating.deinit();
-        try escapeString(&allocating.writer, key);
+        try escapeStringImpl(&allocating.writer, key, false);
         if (all.len == 0)
             return try allocator.dupe(u8, allocating.written());
         return try std.mem.join(allocator, ".", &[_][]const u8{
@@ -137,20 +143,6 @@ fn encodeArrayPartial(L: *VM.lua.State, allocator: std.mem.Allocator, arraySize:
                 if (size != arraySize)
                     try writer.writeAll(", ");
             },
-            .Table => {},
-            else => |t| return L.Zerrorf("unsupported value type (got {s})", .{(VM.lapi.typename(t))}),
-        }
-        L.pop(2);
-    }
-
-    i = L.rawiter(-1, 0);
-    while (i >= 0) : (i = L.rawiter(-1, i)) {
-        switch (L.typeOf(-2)) {
-            .Number => {},
-            else => |t| return L.Zerrorf("invalid key type (expected number, got {s})", .{(VM.lapi.typename(t))}),
-        }
-        switch (L.typeOf(-1)) {
-            .String, .Number, .Boolean => {},
             .Table => {
                 size += 1;
                 const tablePtr = L.topointer(-1).?;
@@ -194,7 +186,7 @@ fn encodeArrayPartial(L: *VM.lua.State, allocator: std.mem.Allocator, arraySize:
                         try writer.writeAll(", ");
                 }
             },
-            else => unreachable, // checked first loop above
+            else => |t| return L.Zerrorf("unsupported value type (got {s})", .{(VM.lapi.typename(t))}),
         }
         L.pop(2);
     }
@@ -419,6 +411,11 @@ fn decodeGenerateName(L: *VM.lua.State, name: []const u8, comptime includeLast: 
             } else if (ttype != .Table) return Error.InvalidTable else {
                 L.remove(-2);
                 L.remove(-2);
+            }
+            p += Parser.nextNonCharacter(name[p..], &WHITESPACE);
+            if (p < name.len and name[p] == '.') {
+                p += 1;
+                p += Parser.nextNonCharacter(name[p..], &WHITESPACE);
             }
             last_pos = p;
         },
@@ -821,7 +818,8 @@ fn decode(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !void {
                 L.pushvalue(-1);
                 try L.rawseti(-3, @intCast(array_size + 1));
 
-                pos += 2;
+                pos += 2 + last + 2;
+                scan = pos;
                 continue;
             }
 
@@ -833,7 +831,8 @@ fn decode(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !void {
             info.pos = pos + 1;
             try decodeGenerateName(L, table_name, true);
 
-            pos += 1;
+            pos += 1 + last + 1;
+            scan = pos;
         },
         else => pos += 1,
     };

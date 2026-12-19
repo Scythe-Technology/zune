@@ -11,6 +11,26 @@ const VM = luau.VM;
 
 const json = @import("json.zig");
 
+fn needsKeyQuote(str: []const u8) bool {
+    if (str.len == 0)
+        return true;
+    if (std.mem.indexOfNone(u8, str, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != null)
+        return true;
+    if (std.ascii.eqlIgnoreCase(str, "true") or
+        std.ascii.eqlIgnoreCase(str, "false") or
+        std.ascii.eqlIgnoreCase(str, "null") or
+        std.ascii.eqlIgnoreCase(str, "yes") or
+        std.ascii.eqlIgnoreCase(str, "no") or
+        std.ascii.eqlIgnoreCase(str, "on") or
+        std.ascii.eqlIgnoreCase(str, "off"))
+        return true;
+    if (std.fmt.parseInt(i64, str, 0) != error.InvalidCharacter)
+        return true;
+    if (std.fmt.parseFloat(f64, str) != error.InvalidCharacter)
+        return true;
+    return false;
+}
+
 const MAX_DEPTH: usize = 256;
 
 fn encodeValue(L: *VM.lua.State, allocator: std.mem.Allocator, tracked: *std.AutoHashMap(*const anyopaque, void)) !yaml.Yaml.Value {
@@ -88,7 +108,7 @@ fn encodeValue(L: *VM.lua.State, allocator: std.mem.Allocator, tracked: *std.Aut
 
                     const writer = &allocating.writer;
 
-                    if (std.mem.indexOfNone(u8, str, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")) |_|
+                    if (needsKeyQuote(str))
                         try json.escapeString(writer, str)
                     else
                         try writer.writeAll(str);
