@@ -10,7 +10,7 @@ const Flate = @import("../../utils/flate.zig");
 const VM = luau.VM;
 
 inline fn isOutOfBounds(offset: u32, len: usize, access: usize) bool {
-    return access + offset > len;
+    return offset > len or access > len - offset;
 }
 
 pub fn sourceWindow(L: *VM.lua.State) ![]const u8 {
