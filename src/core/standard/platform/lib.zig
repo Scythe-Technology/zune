@@ -48,7 +48,8 @@ pub fn lua_getHostName(L: *VM.lua.State) !i32 {
                 pub extern "ws2_32" fn WSAGetLastError() callconv(.winapi) i32;
             };
             var wtf16_buf: [256:0]std.os.windows.WCHAR = undefined;
-            const rc = WinApi.GetHostNameW(&wtf16_buf, @sizeOf(@TypeOf(wtf16_buf)));
+            wtf16_buf[256] = 0;
+            const rc = WinApi.GetHostNameW(&wtf16_buf, @intCast(wtf16_buf.len + 1));
             if (rc != 0) {
                 return switch (WinApi.WSAGetLastError()) {
                     10014 => unreachable, // WSAEFAULT
@@ -58,7 +59,7 @@ pub fn lua_getHostName(L: *VM.lua.State) !i32 {
             }
             const bwtf16: [*:0]u16 = &wtf16_buf;
             const wtf16_name: []const u16 = std.mem.span(bwtf16);
-            var wtf8_buf: [256 * 2:0]u8 = undefined;
+            var wtf8_buf: [256 * 3]u8 = undefined;
             const wtf8_name = wtf8_buf[0..std.unicode.wtf16LeToWtf8(&wtf8_buf, wtf16_name)];
             try L.pushlstring(wtf8_name);
             return 1;
