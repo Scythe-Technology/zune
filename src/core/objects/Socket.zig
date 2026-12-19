@@ -31,6 +31,7 @@ const State = packed struct {
     connected: bool = false,
     listening: bool = false,
     closed: bool = false,
+    pending_close: bool = false,
 
     pub const Enum = enum {
         nothing,
@@ -107,7 +108,10 @@ fn getTimeoutMs(L: *VM.lua.State, idx: i32) !?u64 {
     const timeout = try L.Zcheckvalue(?f64, idx, "invalid timeout") orelse return null;
     if (timeout <= 0 or std.math.isNan(timeout))
         return L.Zerror("timeout must be greater than 0");
-    const ms: u64 = @intFromFloat(@trunc(timeout * std.time.ms_per_s));
+    const raw_ms = @trunc(timeout * std.time.ms_per_s);
+    if (raw_ms >= @as(f64, @floatFromInt(std.math.maxInt(u64))))
+        return L.Zerror("timeout too large");
+    const ms: u64 = @intFromFloat(raw_ms);
     if (ms == 0)
         return L.Zerror("timeout must be greater than 0");
     return ms;
@@ -122,8 +126,12 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
     const socket: *Socket = @ptrCast(@alignCast(completion.userdata));
 
-    socket.ref.deref(L);
     socket.staged.remove(async);
+    if (socket.state.pending_close and socket.staged.list.first == null) {
+        socket.state.pending_close = false;
+        socket.socket.close();
+    }
+    socket.ref.deref(L);
 
     switch (async.op) {
         inline .net_send,
@@ -179,42 +187,47 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
             };
 
             L.pushunsigned(@intCast(len));
-            var fixed: [128]u8 = undefined;
-            var writer = std.Io.Writer.fixed(&fixed);
-            e.addr.format(&writer) catch unreachable;
-            const written = writer.buffered();
-            switch (e.addr.getType()) {
-                .ip => L.Zpushvalue(.{
-                    .address = written[0 .. std.mem.findScalarLast(u8, written, ':') orelse written.len],
-                    .port = e.addr.ip.getPort(),
-                }) catch |err| std.debug.print("{}", .{err}),
-                .unix => L.Zpushvalue(.{
-                    .address = written,
-                }) catch |err| std.debug.print("{}", .{err}),
-            }
+            pushAddress(L, .fromPosix(&e.addr.any, e.addr_len)) catch |err| {
+                L.pop(1);
+                return Scheduler.resumeStateError(L, null, err) catch {};
+            };
             _ = Scheduler.resumeState(L, null, 2) catch {};
         },
         .net_accept => |*e| {
-            if (L.status() != .Yield)
-                return;
-
-            const handle = e.op_work.getResult() catch |err|
+            const handle = e.op_work.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, getErrorWithTimeout(e.op_timeout, err)) catch {};
+            };
 
-            _ = create(L, .{
+            const accepted: zio.net.Socket = .{
                 .handle = handle,
                 .address = .fromPosix(&e.addr.any, e.addr_len),
-            }, .{ .connected = true }) catch |err|
+            };
+            if (L.status() != .Yield) {
+                accepted.close();
+                return;
+            }
+
+            _ = create(L, accepted, .{ .connected = true }) catch |err| {
+                accepted.close();
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
 
             _ = Scheduler.resumeState(L, null, 1) catch {};
         },
         .net_connect => |*e| {
-            e.op_work.getResult() catch |err|
+            e.op_work.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, getErrorWithTimeout(e.op_timeout, err)) catch {};
+            };
 
             socket.state.connected = true;
             socket.socket.address = e.addr;
+
+            if (L.status() != .Yield)
+                return;
 
             _ = Scheduler.resumeState(L, null, 0) catch {};
         },
@@ -222,8 +235,11 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         .net_bind,
         .net_shutdown,
         => |*e, T| {
-            e.op.getResult() catch |err|
+            e.op.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
 
             switch (T) {
                 .net_listen => socket.state.listening = true,
@@ -234,12 +250,18 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
                 else => {},
             }
 
+            if (L.status() != .Yield)
+                return;
+
             _ = Scheduler.resumeState(L, null, 0) catch {};
         },
         .net_close => |*e| {
             e.op.getResult() catch |err| switch (err) {
                 error.Canceled => socket.socket.close(),
             };
+
+            if (L.status() != .Yield)
+                return;
 
             if (e.canceled)
                 _ = scheduler.deferThread(.take(&async.ref), null, 0) catch {}
@@ -322,6 +344,7 @@ pub fn lua_sendVec(self: *Socket, L: *VM.lua.State) !i32 {
     var slices: [size][]const u8 = undefined;
     var refs: [size]Scripting.Reference = @splat(.empty);
     const amount = try Scripting.collectVec(L, 2, &slices, &refs);
+    errdefer for (refs[0..amount]) |r| r.derefUnretained(L);
     if (amount == 0) {
         L.pushnumber(0);
         return 1;
@@ -719,6 +742,7 @@ pub fn lua_listen(self: *Socket, L: *VM.lua.State) !i32 {
     if (!L.isyieldable()) {
         // [SYNC]
         try self.socket.listen(@intCast(backlog));
+        self.state.listening = true;
         return 0;
     }
 
@@ -761,6 +785,7 @@ pub fn lua_bindAddress(self: *Socket, L: *VM.lua.State) !i32 {
     if (!L.isyieldable()) {
         // [SYNC]
         try self.socket.bind(.{ .ip = address });
+        self.state.binded = true;
         return 0;
     }
     const scheduler = Scheduler.fromState(L);
@@ -807,6 +832,7 @@ pub fn lua_bindUnix(self: *Socket, L: *VM.lua.State) !i32 {
     if (!L.isyieldable()) {
         // [SYNC]
         try self.socket.bind(.{ .unix = address });
+        self.state.binded = true;
         return 0;
     }
 
@@ -835,12 +861,16 @@ pub fn lua_bindUnix(self: *Socket, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_setReuseAddress(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const reuse = try L.Zcheckvalue(bool, 2, null);
     try self.socket.setReuseAddress(reuse);
     return 0;
 }
 
 pub fn lua_setReusePort(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     if (comptime builtin.os.tag == .windows)
         return 0;
     const reuse = try L.Zcheckvalue(bool, 2, null);
@@ -849,36 +879,48 @@ pub fn lua_setReusePort(self: *Socket, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_setKeepAlive(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const keep_alive = try L.Zcheckvalue(bool, 2, null);
     try self.socket.setKeepAlive(keep_alive);
     return 0;
 }
 
 pub fn lua_setNoDelay(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const no_delay = try L.Zcheckvalue(bool, 2, null);
     try self.socket.setNoDelay(no_delay);
     return 0;
 }
 
 pub fn lua_setSendBufferSize(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const size = try L.Zcheckvalue(u32, 2, null);
     try self.socket.setSendBufferSize(size);
     return 0;
 }
 
 pub fn lua_setReceiveBufferSize(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const size = try L.Zcheckvalue(u32, 2, null);
     try self.socket.setReceiveBufferSize(size);
     return 0;
 }
 
 pub fn lua_getSendBufferSize(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const size = try self.socket.getSendBufferSize();
     L.pushnumber(@floatFromInt(size));
     return 1;
 }
 
 pub fn lua_getReceiveBufferSize(self: *Socket, L: *VM.lua.State) !i32 {
+    if (self.state.closed)
+        return L.Zerror("socket closed");
     const size = try self.socket.getReceiveBufferSize();
     L.pushnumber(@floatFromInt(size));
     return 1;
@@ -924,10 +966,10 @@ pub fn lua_close(self: *Socket, L: *VM.lua.State) !i32 {
             var node = self.staged.list.first;
             const had = node != null;
             while (node) |n| {
+                node = n.next;
                 const async: *Scheduler.Async = @alignCast(@fieldParentPtr("node", n));
                 const common: *Scheduler.Async.Operation.Common = @ptrCast(@alignCast(&async.op));
                 scheduler.loop.cancel(&common.op.c);
-                node = n.next;
             }
             break :blk had;
         };
@@ -935,6 +977,10 @@ pub fn lua_close(self: *Socket, L: *VM.lua.State) !i32 {
         if (!L.isyieldable()) {
             // [SYNC]
             self.state.closed = true;
+            if (self.staged.list.first != null) {
+                self.state.pending_close = true;
+                return 0;
+            }
             self.socket.close();
             return 0;
         }
@@ -1022,10 +1068,8 @@ pub fn lua_peerAddress(self: *Socket, L: *VM.lua.State) !i32 {
 }
 
 pub fn __dtor(_: *VM.lua.State, self: *Socket) void {
-    if (!self.state.closed) {
-        self.state.closed = true;
+    if (!self.state.closed)
         self.socket.close();
-    }
 }
 
 pub fn create(L: *VM.lua.State, value: zio.net.Socket, state: State) !*Socket {
