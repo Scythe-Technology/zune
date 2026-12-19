@@ -28,7 +28,10 @@ const Error = std.mem.Allocator.Error || error{
 
     NoSpaceLeft,
     InvalidLength,
+    TooDeep,
 };
+
+const MAX_DEPTH: usize = 256;
 
 const charset = "0123456789abcdef";
 fn escapeString(writer: *std.Io.Writer, str: []const u8) !void {
@@ -75,7 +78,7 @@ fn escapeString(writer: *std.Io.Writer, str: []const u8) !void {
 const EncodeInfo = struct {
     root: bool = true,
     isName: bool = false,
-    keyName: []const u8,
+    keyName: []const u8 = "",
     tracked: *std.AutoHashMapUnmanaged(*const anyopaque, void),
     tagged: *std.array_hash_map.String([]const u8),
 };
@@ -98,7 +101,9 @@ fn createIndex(allocator: std.mem.Allocator, all: []const u8, key: []const u8) !
 }
 
 fn encodeArrayPartial(L: *VM.lua.State, allocator: std.mem.Allocator, arraySize: usize, writer: *std.Io.Writer, info: EncodeInfo) anyerror!void {
-    try L.rawcheckstack(4);
+    try L.rawcheckstack(5);
+    if (info.tracked.count() >= MAX_DEPTH)
+        return L.Zerror("table is too deep");
     var size: usize = 0;
     var i: i32 = L.rawiter(-1, 0);
     while (i >= 0) : (i = L.rawiter(-1, i)) {
@@ -169,7 +174,6 @@ fn encodeArrayPartial(L: *VM.lua.State, allocator: std.mem.Allocator, arraySize:
                             .root = false,
                             .tracked = info.tracked,
                             .tagged = info.tagged,
-                            .keyName = info.keyName,
                         });
                         try writer.writeByte(']');
                     } else {
@@ -184,7 +188,6 @@ fn encodeArrayPartial(L: *VM.lua.State, allocator: std.mem.Allocator, arraySize:
                         .root = false,
                         .tracked = info.tracked,
                         .tagged = info.tagged,
-                        .keyName = info.keyName,
                     });
                     try writer.writeAll("}");
                     if (size != arraySize)
@@ -201,7 +204,10 @@ fn encodeArrayPartial(L: *VM.lua.State, allocator: std.mem.Allocator, arraySize:
 }
 
 fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.Writer, info: EncodeInfo) anyerror!void {
-    try L.rawcheckstack(4);
+    try L.rawcheckstack(5);
+    if (info.tracked.count() >= MAX_DEPTH)
+        return L.Zerror("table is too deep");
+    var emitted = false;
     var i: i32 = L.rawiter(-1, 0);
     while (i >= 0) : (i = L.rawiter(-1, i)) {
         switch (L.typeOf(-2)) {
@@ -211,10 +217,13 @@ fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.W
         const key = L.tostring(-2) orelse unreachable;
         switch (L.typeOf(-1)) {
             .String => {
-                const name = try createIndex(allocator, if (info.root) "" else info.keyName, key);
+                const name = try createIndex(allocator, "", key);
                 defer allocator.free(name);
-                if (i > 1 and !info.root)
-                    try writer.writeAll(", ");
+                if (!info.root) {
+                    if (emitted)
+                        try writer.writeAll(", ");
+                    emitted = true;
+                }
                 try writer.writeAll(name);
                 try writer.writeAll(" = ");
                 const value = L.tostring(-1) orelse unreachable;
@@ -226,10 +235,13 @@ fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.W
                 const num = L.Lchecknumber(-1);
                 if (std.math.isNan(num) or std.math.isInf(num))
                     return L.Zerror("invalid number value (cannot be inf or nan)");
-                const name = try createIndex(allocator, if (info.root) "" else info.keyName, key);
+                const name = try createIndex(allocator, "", key);
                 defer allocator.free(name);
-                if (i > 1 and !info.root)
-                    try writer.writeAll(", ");
+                if (!info.root) {
+                    if (emitted)
+                        try writer.writeAll(", ");
+                    emitted = true;
+                }
                 try writer.writeAll(name);
                 try writer.writeAll(" = ");
                 const value = L.tostring(-1) orelse std.debug.panic("Number failed to convert to string\n", .{});
@@ -239,10 +251,13 @@ fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.W
                     try writer.writeByte('\n');
             },
             .Boolean => {
-                const name = try createIndex(allocator, if (info.root) "" else info.keyName, key);
+                const name = try createIndex(allocator, "", key);
                 defer allocator.free(name);
-                if (i > 1 and !info.root)
-                    try writer.writeAll(", ");
+                if (!info.root) {
+                    if (emitted)
+                        try writer.writeAll(", ");
+                    emitted = true;
+                }
                 try writer.writeAll(name);
                 try writer.writeAll(" = ");
                 if (L.toboolean(-1))
@@ -279,8 +294,11 @@ fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.W
                 const tableSize = L.objlen(-1);
                 const j: i32 = L.rawiter(-1, 0);
                 if (tableSize > 0 or j < 0) {
-                    if (i > 1 and !info.root)
-                        try writer.writeAll(", ");
+                    if (!info.root) {
+                        if (emitted)
+                            try writer.writeAll(", ");
+                        emitted = true;
+                    }
                     const name = try createIndex(allocator, "", key);
                     defer allocator.free(name);
                     try writer.writeAll(name);
@@ -292,34 +310,34 @@ fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.W
                             .root = false,
                             .tracked = info.tracked,
                             .tagged = info.tagged,
-                            .keyName = info.keyName,
                         });
                         try writer.writeByte(']');
-                        if (!info.root) {
-                            try writer.writeAll(", ");
-                        } else try writer.writeByte('\n');
+                        if (info.root)
+                            try writer.writeByte('\n');
                     } else {
                         try writer.writeAll("[]");
                         if (info.root)
                             try writer.writeByte('\n');
                     }
                 } else {
-                    const name = try createIndex(allocator, info.keyName, key);
-                    defer allocator.free(name);
                     L.pop(2);
                     if (!info.root) {
-                        if (i > 1)
+                        const name = try createIndex(allocator, "", key);
+                        defer allocator.free(name);
+                        if (emitted)
                             try writer.writeAll(", ");
+                        emitted = true;
                         try writer.writeAll(name);
                         try writer.writeAll(" = {");
                         try encodeTable(L, allocator, writer, .{
                             .root = false,
                             .tracked = info.tracked,
                             .tagged = info.tagged,
-                            .keyName = info.keyName,
                         });
                         try writer.writeByte('}');
                     } else {
+                        const name = try createIndex(allocator, info.keyName, key);
+                        defer allocator.free(name);
                         var allocating: std.Io.Writer.Allocating = .init(allocator);
                         defer allocating.deinit();
                         try encodeTable(L, allocator, &allocating.writer, .{
@@ -329,7 +347,13 @@ fn encodeTable(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.W
                         });
                         if (allocating.written().len > 0) {
                             const nameCopy = try allocator.dupe(u8, name);
-                            try info.tagged.put(allocator, nameCopy, try allocating.toOwnedSlice());
+                            errdefer allocator.free(nameCopy);
+                            const valueCopy = try allocating.toOwnedSlice();
+                            errdefer allocator.free(valueCopy);
+                            if (try info.tagged.fetchPut(allocator, nameCopy, valueCopy)) |old| {
+                                allocator.free(nameCopy);
+                                allocator.free(old.value);
+                            }
                         }
                     }
                 }
@@ -353,8 +377,6 @@ fn encode(L: *VM.lua.State, allocator: std.mem.Allocator, writer: *std.Io.Writer
         pos += 1;
         const key = k.key_ptr.*;
         const value = k.value_ptr.*;
-        defer allocator.free(key);
-        defer allocator.free(value);
 
         try writer.writeByte('[');
         try writer.writeAll(key);
@@ -372,9 +394,13 @@ const NEWLINE = [_]u8{ '\r', '\n' };
 fn decodeGenerateName(L: *VM.lua.State, name: []const u8, comptime includeLast: bool) !void {
     var last_pos: usize = 0;
     var p: usize = 0;
-    try L.rawcheckstack(3);
+    var segments: usize = 0;
     while (p < name.len) switch (name[p]) {
         '"', '\'' => {
+            if (segments >= MAX_DEPTH)
+                return Error.TooDeep;
+            segments += 1;
+            try L.rawcheckstack(4);
             const slice = name[last_pos..];
             try L.newtable();
             var tempInfo = DecodeInfo{};
@@ -397,6 +423,10 @@ fn decodeGenerateName(L: *VM.lua.State, name: []const u8, comptime includeLast: 
             last_pos = p;
         },
         '.' => {
+            if (segments >= MAX_DEPTH)
+                return Error.TooDeep;
+            segments += 1;
+            try L.rawcheckstack(4);
             const slice = name[last_pos..p];
             p += 1;
             try L.newtable();
@@ -420,6 +450,7 @@ fn decodeGenerateName(L: *VM.lua.State, name: []const u8, comptime includeLast: 
     if (last_pos >= name.len)
         return Error.InvalidTable;
 
+    try L.rawcheckstack(4);
     const slice = name[last_pos..];
     if (includeLast)
         try L.newtable();
@@ -448,7 +479,7 @@ fn decodeString(L: *VM.lua.State, string: []const u8, comptime multi: bool, info
     if (string.len < if (multi) 6 else 2)
         return Error.InvalidString;
     if (multi) {
-        if (std.mem.eql(u8, string[0..2], string[3..6])) {
+        if (std.mem.eql(u8, string[0..3], string[3..6])) {
             try L.pushstring("");
             return 6;
         }
@@ -475,34 +506,23 @@ fn decodeString(L: *VM.lua.State, string: []const u8, comptime multi: bool, info
                 info.pos += 1;
                 if (end >= string.len)
                     return Error.MissingString;
-                if (string[end] == 'u') {
+                if (string[end] == 'u' or string[end] == 'U') {
+                    const hex_len: usize = if (string[end] == 'u') 4 else 8;
                     end += 1;
                     info.pos += 1;
-                    if (end + 4 >= string.len)
+                    if (end + hex_len >= string.len)
                         return Error.MissingString;
-                    var b: [4]u8 = undefined;
-                    const bytes = try std.fmt.hexToBytes(&b, string[end .. end + 4]);
-                    const trimmed = b: {
-                        for (bytes, 0..) |byte, p| if (byte != 0) break :b bytes[p..];
-                        break :b bytes;
-                    };
-                    try buf.appendSlice(allocator, trimmed);
-                    end += 4;
-                    info.pos += 4;
-                } else if (string[end] == 'U') {
-                    end += 1;
-                    info.pos += 1;
-                    if (end + 8 >= string.len)
-                        return Error.MissingString;
-                    var b: [8]u8 = undefined;
-                    const bytes = try std.fmt.hexToBytes(&b, string[end .. end + 8]);
-                    const trimmed = b: {
-                        for (bytes, 0..) |byte, p| if (byte != 0) break :b bytes[p..];
-                        break :b bytes[bytes.len - 1 ..];
-                    };
-                    try buf.appendSlice(allocator, trimmed);
-                    end += 8;
-                    info.pos += 8;
+                    const hex = string[end .. end + hex_len];
+                    for (hex) |ch| {
+                        if (!std.ascii.isHex(ch))
+                            return Error.InvalidString;
+                    }
+                    const cp = std.fmt.parseInt(u21, hex, 16) catch return Error.InvalidString;
+                    var utf8_buf: [4]u8 = undefined;
+                    const utf8_len = std.unicode.utf8Encode(cp, &utf8_buf) catch return Error.InvalidString;
+                    try buf.appendSlice(allocator, utf8_buf[0..utf8_len]);
+                    end += hex_len;
+                    info.pos += hex_len;
                 } else {
                     switch (string[end]) {
                         'b' => try buf.append(allocator, 8),
@@ -537,7 +557,7 @@ fn decodeString(L: *VM.lua.State, string: []const u8, comptime multi: bool, info
                 return Error.InvalidString;
             end += 1;
             info.pos += 1;
-            if (multi and end + 2 >= string.len)
+            if (multi and end + 2 > string.len)
                 return Error.MissingString;
             if (c == delim)
                 if (multi) {
@@ -560,9 +580,13 @@ fn decodeString(L: *VM.lua.State, string: []const u8, comptime multi: bool, info
 fn decodeArray(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !usize {
     if (string.len < 2)
         return Error.MissingArray;
-    try L.newtable();
+    if (info.depth >= MAX_DEPTH)
+        return Error.TooDeep;
+    info.depth += 1;
+    defer info.depth -= 1;
 
-    try L.rawcheckstack(1);
+    try L.rawcheckstack(2);
+    try L.newtable();
 
     if (string[1] == ']')
         return 2;
@@ -610,10 +634,13 @@ fn decodeArray(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !usize {
 fn decodeTable(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !usize {
     if (string.len < 2)
         return Error.MissingTable;
+    if (info.depth >= MAX_DEPTH)
+        return Error.TooDeep;
+    info.depth += 1;
+    defer info.depth -= 1;
 
+    try L.rawcheckstack(3);
     try L.newtable();
-
-    try L.rawcheckstack(2);
 
     if (string[1] == '}')
         return 2;
@@ -679,6 +706,8 @@ fn decodeTable(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !usize {
 }
 
 fn decodeValue(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) anyerror!usize {
+    if (string.len == 0)
+        return Error.InvalidCharacter;
     switch (string[0]) {
         '"', '\'' => |c| {
             if (string.len > 2 and string[1] == c and string[2] == c)
@@ -732,6 +761,7 @@ fn returnTop(L: *VM.lua.State, lastTop: i32) void {
 
 const DecodeInfo = struct {
     pos: usize = 0,
+    depth: usize = 0,
 };
 
 fn decode(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !void {
@@ -796,12 +826,9 @@ fn decode(L: *VM.lua.State, string: []const u8, info: *DecodeInfo) !void {
             }
 
             const slice = string[pos + 1 ..];
-            const last = std.mem.indexOfScalar(u8, slice, ']') orelse slice.len;
-            const table_name = Parser.trimSpace(slice[0..last]);
-
             info.pos = pos;
-            if (slice[last..][0] != ']')
-                return Error.InvalidTable;
+            const last = std.mem.indexOfScalar(u8, slice, ']') orelse return Error.InvalidTable;
+            const table_name = Parser.trimSpace(slice[0..last]);
 
             info.pos = pos + 1;
             try decodeGenerateName(L, table_name, true);
@@ -824,13 +851,19 @@ pub fn lua_encode(L: *VM.lua.State) !i32 {
     defer allocating.deinit();
 
     var tagged: std.array_hash_map.String([]const u8) = .empty;
-    defer tagged.deinit(allocator);
+    defer {
+        var iter = tagged.iterator();
+        while (iter.next()) |entry| {
+            allocator.free(entry.key_ptr.*);
+            allocator.free(entry.value_ptr.*);
+        }
+        tagged.deinit(allocator);
+    }
 
     var tracked: std.AutoHashMapUnmanaged(*const anyopaque, void) = .empty;
     defer tracked.deinit(allocator);
 
     const info = EncodeInfo{
-        .keyName = "",
         .tagged = &tagged,
         .tracked = &tracked,
     };
