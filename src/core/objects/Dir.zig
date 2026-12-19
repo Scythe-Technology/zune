@@ -30,6 +30,7 @@ pub const OpenMode = packed struct {
     /// Set by `fs.createTempDir` when the caller passes `cleanup`.
     /// Close and `__dtor` then delete the directory. A normal directory never sets this.
     autocleanup: bool = false,
+    pending_close: bool = false,
 
     pub const closed: OpenMode = .{ .opened = false, .owned = false };
 
@@ -66,24 +67,37 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
     const dir: *Dir = @ptrCast(@alignCast(completion.userdata));
 
-    dir.ref.deref(L);
     dir.staged.remove(async);
+    if (dir.mode.pending_close and dir.staged.list.first == null) {
+        if (dir.mode.autocleanup) {
+            dir.cleanupTemp(scheduler.allocator()) catch {};
+        } else {
+            dir.mode = .closed;
+            dir.dir.close(Zune.io());
+        }
+    }
+    dir.ref.deref(L);
 
     switch (async.op) {
         .file_create,
         => |*e| {
             defer scheduler.allocator().free(e.op.path);
 
-            if (L.status() != .Yield)
-                return;
-
-            const result = e.op.getResult() catch |err|
+            const result = e.op.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
 
             const file: std.Io.File = .{
                 .handle = result.fd,
                 .flags = .{ .nonblocking = e.op.flags.nonblocking },
             };
+
+            if (L.status() != .Yield) {
+                file.close(Zune.io());
+                return;
+            }
 
             _ = File.create(
                 L,
@@ -104,16 +118,21 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         => |*e| {
             defer scheduler.allocator().free(e.op.path);
 
-            if (L.status() != .Yield)
-                return;
-
-            const result = e.op.getResult() catch |err|
+            const result = e.op.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
 
             const file: std.Io.File = .{
                 .handle = result.fd,
                 .flags = .{ .nonblocking = e.op.flags.nonblocking },
             };
+
+            if (L.status() != .Yield) {
+                file.close(Zune.io());
+                return;
+            }
 
             _ = File.create(
                 L,
@@ -150,7 +169,8 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
                 .modified_at = @as(f64, @floatFromInt(stat.mtime)),
                 .accessed_at = @as(f64, @floatFromInt(stat.atime)),
                 .size = @as(f64, @floatFromInt(stat.size)),
-            }) catch {};
+            }) catch |err|
+                return Scheduler.resumeStateError(L, null, err) catch {};
             _ = Scheduler.resumeState(L, null, 1) catch {};
         },
         .dir_real_path,
@@ -169,6 +189,9 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         inline .dir_set_permissions,
         .dir_set_owner,
         => |*e| {
+            if (L.status() != .Yield)
+                return;
+
             e.op.getResult() catch |err|
                 return Scheduler.resumeStateError(L, null, err) catch {};
 
@@ -180,6 +203,9 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         => |*e| {
             const allocator = scheduler.allocator();
             defer allocator.free(e.op.path);
+
+            if (L.status() != .Yield)
+                return;
 
             e.op.getResult() catch |err|
                 return Scheduler.resumeStateError(L, null, err) catch {};
@@ -213,6 +239,9 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
             e.dir_ref.deref(L);
 
+            if (L.status() != .Yield)
+                return;
+
             e.op.getResult() catch |err|
                 return Scheduler.resumeStateError(L, null, err) catch {};
 
@@ -224,6 +253,9 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         => |*e| {
             const allocator = scheduler.allocator();
             defer allocator.free(e.op.path);
+
+            if (L.status() != .Yield)
+                return;
 
             e.op.getResult() catch |err|
                 return Scheduler.resumeStateError(L, null, err) catch {};
@@ -250,6 +282,9 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
             defer allocator.free(e.op.target);
             defer allocator.free(e.op.link_path);
 
+            if (L.status() != .Yield)
+                return;
+
             e.op.getResult() catch |err|
                 return Scheduler.resumeStateError(L, null, err) catch {};
 
@@ -259,22 +294,33 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
             const allocator = scheduler.allocator();
             defer allocator.free(e.op.path);
 
-            if (L.status() != .Yield)
+            const handle = e.op.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
+                return Scheduler.resumeStateError(L, null, err) catch {};
+            };
+
+            const opened: std.Io.Dir = .{ .handle = handle };
+            if (L.status() != .Yield) {
+                opened.close(Zune.io());
                 return;
+            }
 
-            const handle = e.op.getResult() catch |err|
-                return Scheduler.resumeStateError(L, null, err) catch {};
-
-            _ = create(L, .{ .handle = handle }, .{
+            _ = create(L, opened, .{
                 .iterate = e.op.flags.iterate,
-            }) catch |err|
+            }) catch |err| {
+                opened.close(Zune.io());
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
             _ = Scheduler.resumeState(L, null, 1) catch {};
         },
         .dir_close => |*e| {
             e.op.getResult() catch |err| switch (err) {
                 error.Canceled => dir.dir.close(Zune.io()),
             };
+
+            if (L.status() != .Yield)
+                return;
 
             if (e.canceled)
                 _ = scheduler.deferThread(.take(&async.ref), null, 0) catch {}
@@ -306,7 +352,7 @@ fn cleanupTemp(self: *Dir, allocator: std.mem.Allocator) !void {
 
     const parent = self.parent;
     const sub_path = self.sub_path;
-    const close_dir = self.mode.isOpen() and self.mode.owned;
+    const close_dir = (self.mode.isOpen() and self.mode.owned) or self.mode.pending_close;
     self.mode = .closed;
 
     if (close_dir)
@@ -464,6 +510,8 @@ pub fn lua_copyFile(self: *Dir, L: *VM.lua.State) !i32 {
 
     const path = try L.Zcheckvalue([]const u8, 2, null);
     const new_dir = Dir.to(L, 3) orelse return L.Zerror("expected directory");
+    if (!new_dir.mode.isOpen())
+        return L.Zerror("directory closed");
     const new_path = try L.Zcheckvalue([]const u8, 4, null);
 
     const opts = try L.Zcheckvalue(struct {
@@ -1184,6 +1232,8 @@ pub fn lua_rename(self: *Dir, L: *VM.lua.State) !i32 {
 
     const old_path = try L.Zcheckvalue([]const u8, 2, null);
     const new_dir = Dir.to(L, 3) orelse return L.Zerror("expected directory");
+    if (!new_dir.mode.isOpen())
+        return L.Zerror("directory closed");
     const new_path = try L.Zcheckvalue([]const u8, 4, null);
 
     if (!L.isyieldable()) {
@@ -1224,6 +1274,8 @@ pub fn lua_renamePreserve(self: *Dir, L: *VM.lua.State) !i32 {
 
     const old_path = try L.Zcheckvalue([]const u8, 2, null);
     const new_dir = Dir.to(L, 3) orelse return L.Zerror("expected directory");
+    if (!new_dir.mode.isOpen())
+        return L.Zerror("directory closed");
     const new_path = try L.Zcheckvalue([]const u8, 4, null);
 
     if (!L.isyieldable()) {
@@ -1363,15 +1415,21 @@ pub fn lua_close(self: *Dir, L: *VM.lua.State) !i32 {
             var node = self.staged.list.first;
             const had = node != null;
             while (node) |n| {
+                node = n.next;
                 const async: *Scheduler.Async = @alignCast(@fieldParentPtr("node", n));
                 const common: *Scheduler.Async.Operation.Common = @ptrCast(@alignCast(&async.op));
                 scheduler.loop.cancel(&common.op.c);
-                node = n.next;
             }
             break :blk had;
         };
 
         if (self.mode.autocleanup) {
+            if (self.staged.list.first != null) {
+                self.mode.opened = false;
+                self.mode.owned = false;
+                self.mode.pending_close = true;
+                return 0;
+            }
             // [SYNC] deleteTree has no zio operation.
             try self.cleanupTemp(scheduler.allocator());
             return 0;
@@ -1379,6 +1437,10 @@ pub fn lua_close(self: *Dir, L: *VM.lua.State) !i32 {
 
         if (!L.isyieldable()) {
             // [SYNC]
+            if (self.staged.list.first != null) {
+                self.mode = .{ .opened = false, .owned = false, .pending_close = true };
+                return 0;
+            }
             self.mode = .closed;
             self.dir.close(Zune.io());
             return 0;
@@ -1411,9 +1473,8 @@ pub fn __dtor(L: *VM.lua.State, self: *Dir) void {
         self.cleanupTemp(Scheduler.fromState(L).allocator()) catch {};
         return;
     }
-    if (self.mode.isOpen() and self.mode.owned) {
+    if (self.mode.isOpen() and self.mode.owned)
         self.dir.close(Zune.io());
-    }
 }
 
 pub fn to(L: *VM.lua.State, idx: i32) ?*Dir {
