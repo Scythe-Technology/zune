@@ -121,15 +121,37 @@ fn Execute(_: std.mem.Allocator, args: []const []const u8) !void {
             max = @max(max, decl_name.len);
         break :blk max;
     };
-    inline for (@typeInfo(Zune.standard.libraries).@"struct".decl_names) |decl_name| {
-        const lib = @field(Zune.standard.libraries, decl_name);
-        const padding: [longest_name - decl_name.len]u8 = @splat(' ');
-        if (@hasDecl(lib, "PlatformSupported")) {
-            if (lib.PlatformSupported()) |kind| switch (kind) {
-                .Full => Zune.debug.print("  {s}:{s} <green>supported<clear>\n", .{ decl_name, padding }),
-                .Limited => Zune.debug.print("  {s}:{s} <yellow>limited support<clear>\n", .{ decl_name, padding }),
-            } else Zune.debug.print("  {s}:{s} <red>unsupported<clear>\n", .{ decl_name, padding });
-        } else Zune.debug.print("  {s}:{s} <blue>native<clear>\n", .{ decl_name, padding });
+    const LibInfo = struct {
+        name: []const u8,
+        status: enum { full, limited, unsupported, native },
+    };
+    const libs = comptime blk: {
+        const names = @typeInfo(Zune.standard.libraries).@"struct".decl_names;
+        var list: [names.len]LibInfo = undefined;
+        for (names, 0..) |decl_name, i| {
+            const lib = @field(Zune.standard.libraries, decl_name);
+            list[i] = .{
+                .name = decl_name,
+                .status = if (@hasDecl(lib, "PlatformSupported"))
+                    if (lib.PlatformSupported()) |kind| switch (kind) {
+                        .Full => .full,
+                        .Limited => .limited,
+                    } else .unsupported
+                else
+                    .native,
+            };
+        }
+        break :blk list;
+    };
+    const spaces: [longest_name]u8 = @splat(' ');
+    for (libs) |entry| {
+        const padding = spaces[0 .. longest_name - entry.name.len];
+        switch (entry.status) {
+            .full => Zune.debug.print("  {s}:{s} <green>supported<clear>\n", .{ entry.name, padding }),
+            .limited => Zune.debug.print("  {s}:{s} <yellow>limited support<clear>\n", .{ entry.name, padding }),
+            .unsupported => Zune.debug.print("  {s}:{s} <red>unsupported<clear>\n", .{ entry.name, padding }),
+            .native => Zune.debug.print("  {s}:{s} <blue>native<clear>\n", .{ entry.name, padding }),
+        }
     }
 }
 
