@@ -29,7 +29,7 @@ pub fn io() std.Io {
     return ThreadedIo.backend.io();
 }
 
-pub const options: std.Options = .{
+pub const std_options: std.Options = .{
     .enable_segfault_handler = builtin.mode == .debug,
 };
 
@@ -103,6 +103,7 @@ pub const ZuneState = struct {
                     const dir = std.Io.Dir.cwd().openDir(io(), value, .{}) catch |err| {
                         quitMsg("<red>configuration error:<clear> failed to open cwd <underline>{s}<clear>: {}\n", .{ value, err });
                     };
+                    defer dir.close(io());
                     std.process.setCurrentDir(io(), dir) catch |err| {
                         quitMsg("<red>configuration error:<clear> failed to set cwd to <underline>{s}<clear>: {}\n", .{ value, err });
                     };
@@ -185,7 +186,7 @@ pub fn init(environ: std.process.Environ) !void {
 
     State.env_map = try environ.createMap(allocator);
 
-    if (!options.enable_segfault_handler) {
+    if (!std_options.enable_segfault_handler) {
         @import("./core/runtime/crash.zig").init();
     }
 
@@ -221,8 +222,8 @@ pub fn loadConfigurationFromToml(comptime T: type, target: *T, allocator: std.me
                             quitMsg("<red>configuration error:<clear> '{s}.{s}' contains invalid characters\n", .{ field_name, key });
                         if (@field(target, field_name).contains(key))
                             quitMsg("<red>configuration error:<clear> duplicate key '{s}' found\n", .{key});
-                        const key_copy = DEFAULT_ALLOCATOR.dupe(u8, key) catch |err| quitMsg("{}\n", .{err});
-                        const value_copy = DEFAULT_ALLOCATOR.dupe(u8, string_value) catch |err| quitMsg("{}\n", .{err});
+                        const key_copy = allocator.dupe(u8, key) catch |err| quitMsg("{}\n", .{err});
+                        const value_copy = allocator.dupe(u8, string_value) catch |err| quitMsg("{}\n", .{err});
                         @field(target, field_name).put(allocator, key_copy, value_copy) catch |err| quitMsg("{}\n", .{err});
                     }
                 } else loadConfigurationFromToml(field_type, &@field(target, field_name), allocator, item.table);
@@ -261,8 +262,14 @@ pub fn loadConfigurationFromToml(comptime T: type, target: *T, allocator: std.me
                 if (table.contains(field_name)) {
                     const item = table.table.get(field_name) orelse unreachable;
                     switch (item) {
-                        .integer => {
-                            @field(target, field_name) = @fromBackingInt(@truncate(@as(u64, @bitCast(item.integer))));
+                        .integer => blk: {
+                            inline for (enm.field_values) |enum_field_value| {
+                                if (item.integer == enum_field_value) {
+                                    @field(target, field_name) = @fromBackingInt(enum_field_value);
+                                    break :blk;
+                                }
+                            }
+                            quitMsg("<red>configuration error:<clear> '{s}' must be an valid option\n", .{field_name});
                         },
                         .string => blk: {
                             inline for (enm.field_names, enm.field_values) |enum_field_name, enum_field_value| {
