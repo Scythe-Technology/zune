@@ -20,7 +20,7 @@ timezone: ?time.Timezone,
 pub fn lua_toIsoDate(self: *Datetime, L: *VM.lua.State) !i32 {
     const datetime = self.datetime;
     const utc = if (datetime.isAware())
-        try datetime.tzLocalize(null)
+        try (try datetime.tzConvert(.{ .tz = &time.Timezone.UTC })).tzLocalize(null)
     else
         datetime;
 

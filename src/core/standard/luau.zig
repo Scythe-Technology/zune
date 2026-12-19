@@ -545,12 +545,12 @@ const AstSerializer = struct {
         if (split == trivia.len)
             return .{ trivia, &.{} };
 
+        defer self.allocator.free(trivia);
+
         const trailing = try self.allocator.alloc(Trivia, trivia.len - split);
         errdefer self.allocator.free(trailing);
         const leading = try self.allocator.alloc(Trivia, split);
         errdefer self.allocator.free(leading);
-
-        defer self.allocator.free(trivia);
 
         @memcpy(leading, trivia[0..split]);
         @memcpy(trailing, trivia[split..]);
@@ -651,7 +651,10 @@ const AstSerializer = struct {
                 const whitespace = remaining[0..idx];
                 const line_count = std.mem.count(u8, whitespace, "\n");
                 const line = self.current_position.line + line_count;
-                const column = (if (line_count > 0) 0 else self.current_position.column) + whitespace[std.mem.lastIndexOfScalar(u8, whitespace, '\n') orelse 0 ..].len - 1;
+                const column = if (std.mem.lastIndexOfScalar(u8, whitespace, '\n')) |last_nl|
+                    whitespace.len - last_nl - 1
+                else
+                    self.current_position.column + whitespace.len;
 
                 try self.serializeToken(.{
                     .line = @intCast(line),
@@ -690,7 +693,10 @@ const AstSerializer = struct {
                 const whitespace = remaining[0..idx];
                 const line_count = std.mem.count(u8, whitespace, "\n");
                 const line = self.current_position.line + line_count;
-                const column = (if (line_count > 0) 0 else self.current_position.column) + whitespace[std.mem.lastIndexOfScalar(u8, whitespace, '\n') orelse 0 ..].len - 1;
+                const column = if (std.mem.lastIndexOfScalar(u8, whitespace, '\n')) |last_nl|
+                    whitespace.len - last_nl - 1
+                else
+                    self.current_position.column + whitespace.len;
 
                 try self.serializeToken(.{
                     .line = @intCast(line),
@@ -1245,19 +1251,21 @@ const AstSerializer = struct {
         while (currentNode.hasElse and currentNode.falseExpr.is(.expr_if_else) and currentCstNode.isElseIf) : (i += 1) {
             try self.L.createtable(0, 4);
 
-            currentNode = node.falseExpr.as(.expr_if_else).?;
+            currentNode = currentNode.falseExpr.as(.expr_if_else).?;
             currentCstNode = self.cst_node_map.find(@ptrCast(currentNode)).?.second.*.as(.expr_if_else).?;
 
             try self.serializeToken(currentNode.location.begin, "elseif", null);
             try self.L.rawsetfield(-2, "elseif_keyword");
 
-            try node.condition.visit(self);
+            try self.serializeIfLocalBinding(.expr_if_else, currentNode);
+
+            try currentNode.condition.visit(self);
             try self.L.rawsetfield(-2, "condition");
 
-            if (node.hasThen) {
+            if (currentNode.hasThen) {
                 try self.serializeToken(currentCstNode.thenPosition, "then", null);
                 try self.L.rawsetfield(-2, "then_keyword");
-                try node.trueExpr.visit(self);
+                try currentNode.trueExpr.visit(self);
                 try self.L.rawsetfield(-2, "consequent");
             }
 
@@ -1770,7 +1778,11 @@ const AstSerializer = struct {
         try self.L.rawsetfield(-2, "variable");
 
         const cstNode = self.cst_node_map.find(@ptrCast(node)).?.second.*.as(.stat_compound_assign).?;
-        try self.serializeToken(cstNode.opPosition, &[_]u8{ node.op.toString()[0], '=' }, null);
+        const op = node.op.toString();
+        var op_buf: [3]u8 = undefined;
+        @memcpy(op_buf[0..op.len], op);
+        op_buf[op.len] = '=';
+        try self.serializeToken(cstNode.opPosition, op_buf[0 .. op.len + 1], null);
         try self.L.rawsetfield(-2, "operand");
 
         try node.value.visit(self);
@@ -1935,7 +1947,7 @@ const AstSerializer = struct {
         try self.serializeToken(cstNode.functionKeywordPosition, "function", null);
         try self.L.rawsetfield(-2, "function_keyword");
 
-        try self.serializeToken(node.nameLocation.begin, "name", null);
+        try self.serializeToken(node.nameLocation.begin, std.mem.span(node.name.value), null);
         try self.L.rawsetfield(-2, "name");
 
         try self.serializeFunctionBody(node.body);
@@ -2080,7 +2092,8 @@ const AstSerializer = struct {
         try self.L.rawsetfield(-2, "open_brace");
 
         try self.L.createtable(@truncate(cstNode.items.size), 0);
-        const prop = node.props.data;
+        const props = node.props.slice();
+        var prop_idx: usize = 0;
         for (cstNode.items.slice(), 0..) |item, i| {
             try self.L.rawcheckstack(2);
             try self.L.createtable(0, 8);
@@ -2116,11 +2129,14 @@ const AstSerializer = struct {
                     try self.L.rawsetfield(-2, "separator");
                 }
             } else {
+                const prop = props[prop_idx];
+                prop_idx += 1;
+
                 try self.L.Zsetfield("kind", if (item.kind == .string_property) "stringproperty" else "property");
 
-                if (prop.?[i].accessLocation.to()) |accessLocation| {
-                    std.debug.assert(prop.?[i].access != .ReadWrite);
-                    try self.serializeToken(accessLocation.begin, if (prop.?[i].access == .Read) "read" else "write", null);
+                if (prop.accessLocation.to()) |accessLocation| {
+                    std.debug.assert(prop.access != .ReadWrite);
+                    try self.serializeToken(accessLocation.begin, if (prop.access == .Read) "read" else "write", null);
                     try self.L.rawsetfield(-2, "access");
                 }
 
@@ -2146,14 +2162,14 @@ const AstSerializer = struct {
                     try self.serializeToken(item.indexerClosePosition, "]", null);
                     try self.L.rawsetfield(-2, "indexer_close");
                 } else {
-                    try self.serializeToken(prop.?[i].location.begin, std.mem.span(prop.?[i].name.value), null);
+                    try self.serializeToken(prop.location.begin, std.mem.span(prop.name.value), null);
                     try self.L.rawsetfield(-2, "key");
                 }
 
                 try self.serializeToken(item.colonPosition, ":", null);
                 try self.L.rawsetfield(-2, "colon");
 
-                try prop.?[i].type.visit(self);
+                try prop.type.visit(self);
                 try self.L.rawsetfield(-2, "value");
 
                 if (item.separator != .missing) {
@@ -2319,13 +2335,13 @@ const AstSerializer = struct {
             } else {
                 try typeNode.visit(self);
                 try self.L.rawsetfield(-2, "node");
+            }
 
-                if (i < node.types.size - 1 and !node.types.data.?[i + 1].is(.type_optional) and
-                    separatorPositions < cstNode.separatorPositions.size)
-                {
-                    try self.serializeToken(cstNode.separatorPositions.data.?[separatorPositions], "|", null);
-                    try self.L.rawsetfield(-2, "separator");
-                }
+            if (i < node.types.size - 1 and !node.types.data.?[i + 1].is(.type_optional) and
+                separatorPositions < cstNode.separatorPositions.size)
+            {
+                try self.serializeToken(cstNode.separatorPositions.data.?[separatorPositions], "|", null);
+                try self.L.rawsetfield(-2, "separator");
                 separatorPositions += 1;
             }
 

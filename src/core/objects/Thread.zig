@@ -90,8 +90,9 @@ pub fn __dtor(L: *VM.lua.State, self: *Thread) void {
     const runtime = self.runtime;
     runtime.access_mutex.lockUncancelable(Zune.io());
     if (runtime.status.load(.acquire) == .running) {
-        defer runtime.access_mutex.unlock(Zune.io());
         runtime.owner = .thread; // TODO: maybe atomic owner?
+        runtime.access_mutex.unlock(Zune.io());
+        runtime.to_owner.abandon(std.Thread.getCurrentId());
         return;
     }
     runtime.access_mutex.unlock(Zune.io());

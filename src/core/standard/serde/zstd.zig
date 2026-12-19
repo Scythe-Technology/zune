@@ -2,8 +2,6 @@ const std = @import("std");
 const luau = @import("luau");
 const zstd = @import("zstd");
 
-const Zune = @import("zune");
-
 const Codec = @import("codec.zig");
 
 const VM = luau.VM;
@@ -18,9 +16,9 @@ fn level(L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_calcSize(L: *VM.lua.State) !i32 {
-    const len = try L.Zcheckvalue(u32, 1, null);
+    const len = std.math.cast(usize, try L.Zcheckvalue(u53, 1, null)) orelse return L.Zerror("no space");
     const bound = zstd.compressBound(len);
-    if (bound > std.math.maxInt(u32))
+    if (bound == 0 or bound > std.math.maxInt(u53))
         return L.Zerror("no space");
 
     try L.Zpushvalue(bound);
@@ -43,20 +41,13 @@ pub fn lua_compress(L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_decompress(L: *VM.lua.State) !i32 {
-    const allocator = Zune.Runtime.Scheduler.fromState(L).allocator();
     const src = try Codec.sourceWindow(L);
     const dest = try Codec.destTail(L);
 
-    const plain = zstd.decompressAlloc(allocator, src) catch |err| switch (err) {
+    const plain = zstd.decompress(dest, src) catch |err| switch (err) {
         error.TooSmallDestSize, error.NoForwardProgressDestFull => return L.Zerror("no space"),
         else => return err,
     };
-    defer allocator.free(plain);
-
-    if (plain.len > dest.len)
-        return L.Zerror("no space");
-
-    @memcpy(dest[0..plain.len], plain);
 
     try L.Zpushvalue(plain.len);
 

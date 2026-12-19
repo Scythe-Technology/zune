@@ -69,12 +69,17 @@ pub const Command = struct {
         const allocator = Scheduler.fromState(L).allocator();
 
         var forward_args: std.ArrayList([:0]const u8) = .empty;
-        errdefer forward_args.deinit(allocator);
-        errdefer for (forward_args.items) |item| allocator.free(item);
+        errdefer {
+            if (forward_args.items.len > 1) {
+                for (forward_args.items[1..]) |item|
+                    allocator.free(item);
+            }
+            forward_args.deinit(allocator);
+        }
 
         try forward_args.append(allocator, Zune.State.bin_arg);
 
-        var iter: Scripting.ArrayIterator = .{ .L = L, .idx = -1 };
+        var iter: Scripting.ArrayIterator = .{ .L = L, .idx = 1 };
         while (try iter.next()) |t| switch (t) {
             .String => {
                 const copy = try allocator.dupeSentinel(u8, L.tostring(-1).?, 0);

@@ -136,6 +136,11 @@ pub fn lua_lock(self: *Mutex, L: *VM.lua.State) !i32 {
         return L.Zyielderror();
     }
 
+    if (entry.owner == L) {
+        entry.mutex.unlock(Zune.io());
+        return L.Zerror("already locked");
+    }
+
     const scheduler = Scheduler.fromState(L);
     const waiter = scheduler.allocator().create(Waiter) catch |err| {
         entry.mutex.unlock(Zune.io());

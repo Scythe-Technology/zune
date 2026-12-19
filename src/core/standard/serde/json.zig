@@ -11,7 +11,7 @@ const VM = luau.VM;
 
 pub const JsonIndent = json.JsonIndent;
 
-var NULL_PTR: ?*const anyopaque = null;
+const MAX_DEPTH: usize = 256;
 
 const charset = "0123456789abcdef";
 const escape_seq: []const u8 = blk: {
@@ -122,6 +122,7 @@ fn encodeSortedObject(
     allocator: std.mem.Allocator,
     writer: *std.Io.Writer,
     tracked: *std.AutoHashMapUnmanaged(*const anyopaque, void),
+    null_ptr: ?*const anyopaque,
     kind: json.JsonIndent,
     depth: u32,
     sort: bool,
@@ -139,7 +140,7 @@ fn encodeSortedObject(
     const table_index = L.absindex(-1);
     const saved: i32 = @intCast(L.gettop());
 
-    try L.rawcheckstack(4);
+    try L.rawcheckstack(5);
     try L.createtable(0, 0);
     const values_index = L.absindex(-1);
 
@@ -187,13 +188,13 @@ fn encodeSortedObject(
         try writeIndent(writer, kind, nested);
 
         try L.pushlstring(entry.key);
-        try encode(L, allocator, writer, tracked, kind, nested, sort, json_kind);
+        try encode(L, allocator, writer, tracked, null_ptr, kind, nested, sort, json_kind);
         L.pop(1);
         try writer.writeByte(':');
         if (kind != .NO_LINE)
             try writer.writeByte(' ');
         _ = L.rawgeti(values_index, entry.slot);
-        try encode(L, allocator, writer, tracked, kind, nested, sort, json_kind);
+        try encode(L, allocator, writer, tracked, null_ptr, kind, nested, sort, json_kind);
         L.pop(1);
     }
     if (kind != .NO_LINE)
@@ -208,6 +209,7 @@ fn encode(
     allocator: std.mem.Allocator,
     writer: *std.Io.Writer,
     tracked: *std.AutoHashMapUnmanaged(*const anyopaque, void),
+    null_ptr: ?*const anyopaque,
     kind: json.JsonIndent,
     depth: u32,
     sort: bool,
@@ -218,17 +220,18 @@ fn encode(
         .Table => {
             const tablePtr = L.topointer(-1).?;
 
-            if (NULL_PTR) |ptr| if (tablePtr == ptr) {
+            if (null_ptr) |ptr| if (tablePtr == ptr) {
                 try writer.writeAll("null");
                 return;
             };
 
+            try L.rawcheckstack(4);
             if (tracked.contains(tablePtr))
                 return L.Zerror("table circular reference");
+            if (tracked.count() >= MAX_DEPTH)
+                return L.Zerror("table is too deep");
             try tracked.put(allocator, tablePtr, undefined);
             defer std.debug.assert(tracked.remove(tablePtr));
-
-            try L.rawcheckstack(2);
 
             const nested = std.math.add(u32, depth, 1) catch return L.Zerror("table is too deep");
 
@@ -254,7 +257,7 @@ fn encode(
                             else => |t| return L.Zerrorf("invalid key type (expected number, got {s})", .{(VM.lapi.typename(t))}),
                         }
 
-                        try encode(L, allocator, writer, tracked, kind, nested, sort, json_kind);
+                        try encode(L, allocator, writer, tracked, null_ptr, kind, nested, sort, json_kind);
                         L.pop(2); // drop: value, key
                         n += 1;
                     }
@@ -270,7 +273,7 @@ fn encode(
             } else {
                 if (sort) {
                     L.pop(2);
-                    try encodeSortedObject(L, allocator, writer, tracked, kind, depth, sort, json_kind);
+                    try encodeSortedObject(L, allocator, writer, tracked, null_ptr, kind, depth, sort, json_kind);
                 } else {
                     try writer.writeAll("{");
                     var appended = false;
@@ -288,12 +291,12 @@ fn encode(
                         try writeIndent(writer, kind, nested);
 
                         L.pushvalue(-2); // push key [copy]
-                        try encode(L, allocator, writer, tracked, kind, nested, sort, json_kind);
+                        try encode(L, allocator, writer, tracked, null_ptr, kind, nested, sort, json_kind);
                         try writer.writeByte(':');
                         if (kind != .NO_LINE)
                             try writer.writeByte(' ');
                         L.pop(1); // drop: key [copy]
-                        try encode(L, allocator, writer, tracked, kind, nested, sort, json_kind);
+                        try encode(L, allocator, writer, tracked, null_ptr, kind, nested, sort, json_kind);
                         L.pop(2); // drop: value, key
                     }
 
@@ -362,8 +365,15 @@ pub fn LuaEncoder(comptime json_kind: JsonKind) fn (L: *VM.lua.State) anyerror!i
             var tracked: std.AutoHashMapUnmanaged(*const anyopaque, void) = .empty;
             defer tracked.deinit(allocator);
 
+            const null_ptr: ?*const anyopaque = blk: {
+                const t = L.rawgetfield(VM.lua.REGISTRYINDEX, "_SERDE_JSON_NULL");
+                const ptr = if (t == .Table) L.topointer(-1) else null;
+                L.pop(1);
+                break :blk ptr;
+            };
+
             L.pushvalue(1);
-            try encode(L, allocator, writer, &tracked, kind, base, sort, json_kind);
+            try encode(L, allocator, writer, &tracked, null_ptr, kind, base, sort, json_kind);
             try L.pushlstring(allocating.written());
 
             return 1;
@@ -471,7 +481,6 @@ pub fn pushNullValue(L: *VM.lua.State) !void {
 
     L.pushvalue(-1);
     try L.rawsetfield(VM.lua.REGISTRYINDEX, "_SERDE_JSON_NULL");
-    NULL_PTR = L.topointer(-1) orelse unreachable;
 }
 
 test "Escaped Strings" {

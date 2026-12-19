@@ -29,7 +29,7 @@ pub fn io() std.Io {
     return ThreadedIo.backend.io();
 }
 
-pub const options: std.Options = .{
+pub const std_options: std.Options = .{
     .enable_segfault_handler = builtin.mode == .debug,
 };
 
@@ -103,6 +103,7 @@ pub const ZuneState = struct {
                     const dir = std.Io.Dir.cwd().openDir(io(), value, .{}) catch |err| {
                         quitMsg("<red>configuration error:<clear> failed to open cwd <underline>{s}<clear>: {}\n", .{ value, err });
                     };
+                    defer dir.close(io());
                     std.process.setCurrentDir(io(), dir) catch |err| {
                         quitMsg("<red>configuration error:<clear> failed to set cwd to <underline>{s}<clear>: {}\n", .{ value, err });
                     };
@@ -185,7 +186,7 @@ pub fn init(environ: std.process.Environ) !void {
 
     State.env_map = try environ.createMap(allocator);
 
-    if (!options.enable_segfault_handler) {
+    if (!std_options.enable_segfault_handler) {
         @import("./core/runtime/crash.zig").init();
     }
 
@@ -221,8 +222,8 @@ pub fn loadConfigurationFromToml(comptime T: type, target: *T, allocator: std.me
                             quitMsg("<red>configuration error:<clear> '{s}.{s}' contains invalid characters\n", .{ field_name, key });
                         if (@field(target, field_name).contains(key))
                             quitMsg("<red>configuration error:<clear> duplicate key '{s}' found\n", .{key});
-                        const key_copy = DEFAULT_ALLOCATOR.dupe(u8, key) catch |err| quitMsg("{}\n", .{err});
-                        const value_copy = DEFAULT_ALLOCATOR.dupe(u8, string_value) catch |err| quitMsg("{}\n", .{err});
+                        const key_copy = allocator.dupe(u8, key) catch |err| quitMsg("{}\n", .{err});
+                        const value_copy = allocator.dupe(u8, string_value) catch |err| quitMsg("{}\n", .{err});
                         @field(target, field_name).put(allocator, key_copy, value_copy) catch |err| quitMsg("{}\n", .{err});
                     }
                 } else loadConfigurationFromToml(field_type, &@field(target, field_name), allocator, item.table);
@@ -261,8 +262,14 @@ pub fn loadConfigurationFromToml(comptime T: type, target: *T, allocator: std.me
                 if (table.contains(field_name)) {
                     const item = table.table.get(field_name) orelse unreachable;
                     switch (item) {
-                        .integer => {
-                            @field(target, field_name) = @fromBackingInt(@truncate(@as(u64, @bitCast(item.integer))));
+                        .integer => blk: {
+                            inline for (enm.field_values) |enum_field_value| {
+                                if (item.integer == enum_field_value) {
+                                    @field(target, field_name) = @fromBackingInt(enum_field_value);
+                                    break :blk;
+                                }
+                            }
+                            quitMsg("<red>configuration error:<clear> '{s}' must be an valid option\n", .{field_name});
                         },
                         .string => blk: {
                             inline for (enm.field_names, enm.field_values) |enum_field_name, enum_field_value| {
@@ -413,11 +420,11 @@ pub fn openZune(L: *VM.lua.State, flags: Flags) !void {
         try L.setreadonly(-1, true);
         try L.rawsetfield(VM.lua.REGISTRYINDEX, "_LIBS");
         try L.rawsetglobal("zune");
-    }
 
-    if (comptime builtin.mode == .debug) {
-        std.debug.assert(L.rawgetfield(VM.lua.REGISTRYINDEX, "_LIBS") == .Table);
-        L.pop(1); // drop: _LIBS
+        if (comptime builtin.mode == .debug) {
+            std.debug.assert(L.rawgetfield(VM.lua.REGISTRYINDEX, "_LIBS") == .Table);
+            L.pop(1); // drop: _LIBS
+        }
     }
 }
 
@@ -542,18 +549,48 @@ pub fn main(i: std.process.Init.Minimal) !void {
     try cli.start(args);
 }
 
-pub fn shutdown(sig_handler: ?standard.libraries.process.LuaSigHandler) void {
-    if (sig_handler) |handler| {
-        if (Runtime.Scripting.callSyncGlobalFunction(handler.state, handler.ref, @as(void, undefined)) catch |err| std.debug.panic("{}", .{err})) |res| {
-            switch (res) {
-                .none => return, // User will handle process close.
-                .boolean => |v| if (!v) return, // User decided runtime should handle closure
-                .number => return,
-            }
+const PendingShutdown = struct {
+    state: std.atomic.Value(u8) = .init(0), // 0 = idle, 1 = writing, 2 = ready
+    handler: standard.libraries.process.LuaSigHandler = undefined,
+};
+
+var pending_shutdown: PendingShutdown = .{};
+
+pub fn pollShutdown(scheduler: *Runtime.Scheduler) void {
+    if (pending_shutdown.state.load(.acquire) != 2)
+        return;
+    if (pending_shutdown.handler.state != scheduler.global)
+        return;
+    const handler = pending_shutdown.handler;
+    pending_shutdown.state.store(0, .release);
+
+    if (Runtime.Scripting.callSyncGlobalFunction(handler.state, handler.ref, @as(void, undefined)) catch |err| std.debug.panic("{}", .{err})) |res| {
+        switch (res) {
+            .none => return, // User will handle process close.
+            .boolean => |v| if (!v) return, // User decided runtime should handle closure
+            .number => return,
         }
     }
     Runtime.Engine.stateCleanUp();
     std.process.exit(0);
+}
+
+pub fn shutdown(sig_handler: ?standard.libraries.process.LuaSigHandler) void {
+    if (sig_handler) |handler| {
+        if (pending_shutdown.state.cmpxchgStrong(0, 1, .acq_rel, .acquire) == null) {
+            pending_shutdown.handler = handler;
+            pending_shutdown.state.store(2, .release);
+            if (@as(?*Runtime.Scheduler, @ptrCast(@alignCast(handler.state.userdata)))) |scheduler|
+                scheduler.loop.wake();
+        }
+        return;
+    }
+    if (comptime builtin.os.tag == .windows) {
+        Runtime.Engine.stateCleanUp();
+        std.process.exit(0);
+    } else {
+        std.c._exit(0);
+    }
 }
 
 test {

@@ -82,7 +82,10 @@ pub fn lua_newTag(self: *CType, L: *VM.lua.State) !i32 {
     const unique = try L.Zcheckvalue([]const u8, 2, null);
     const dupe = try allocator.dupe(u8, unique);
 
-    const result = try Zune.standard.libraries.c.TAGGED_POINTERS.getOrPut(Zune.DEFAULT_ALLOCATOR, dupe);
+    const result = Zune.standard.libraries.c.TAGGED_POINTERS.getOrPut(Zune.DEFAULT_ALLOCATOR, dupe) catch |err| {
+        allocator.free(dupe);
+        return err;
+    };
     if (result.found_existing) {
         allocator.free(dupe);
     }
@@ -217,11 +220,14 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
             L.pop(1);
         },
         .@"struct" => |map| {
-            const offsets = self.type.type.offsets.?;
-
             try L.rawcheckstack(2);
 
             const mem = try L.newbuffer(self.type.type.size);
+
+            if (map.count() == 0)
+                return 1;
+
+            const offsets = self.type.type.offsets.?;
 
             for (map.keys(), map.values(), 0..) |field_name, field_value, order| {
                 if (order > 0)
@@ -314,6 +320,9 @@ pub fn lua_array(self: *CType, L: *VM.lua.State) !i32 {
         return L.Zerror("array count must be greater than zero");
     if (count > std.math.maxInt(i32))
         return L.Zerror("array count too large");
+    const stride = self.type.type.alignment.forward(self.type.type.size);
+    _ = std.math.mul(usize, stride, count) catch
+        return L.Zerror("array size too large");
     const datatype = try L.newuserdatataggedwithmetatable(CType, OBJECT_TAG);
     datatype.* = .{
         .info = .{ .array = .{ self.type, count } },

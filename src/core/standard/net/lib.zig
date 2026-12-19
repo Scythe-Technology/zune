@@ -132,13 +132,24 @@ const Async = struct {
             defer scheduler.allocator().destroy(self);
             defer self.ref.deref();
 
-            const handle = op.getResult() catch |err|
+            const handle = op.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
+
+            if (L.status() != .Yield) {
+                zio.os.net.close(handle);
+                return;
+            }
 
             _ = Socket.create(L, .{
                 .handle = handle,
                 .address = undefined,
-            }, .{}) catch |e| std.debug.panic("{}", .{e});
+            }, .{}) catch |err| {
+                zio.os.net.close(handle);
+                return Scheduler.resumeStateError(L, null, err) catch {};
+            };
             _ = Scheduler.resumeState(L, null, 1) catch {};
         }
 

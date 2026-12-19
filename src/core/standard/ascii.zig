@@ -13,7 +13,7 @@ const VM = luau.VM;
 pub const LIB_NAME = "ascii";
 
 inline fn isOutOfBounds(offset: u32, len: usize, access: usize) bool {
-    return access + offset > len;
+    return offset > len or access > len - offset;
 }
 
 pub fn lua_eqlIgnoreCaseSlice(L: *VM.lua.State) !i32 {

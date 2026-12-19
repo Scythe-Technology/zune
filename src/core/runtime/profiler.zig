@@ -8,15 +8,13 @@ const Scheduler = Zune.Runtime.Scheduler;
 
 const VM = luau.VM;
 
-var active = false;
+var active = std.atomic.Value(bool).init(false);
 
-var ticks: u64 = 0;
+var ticks = std.atomic.Value(u64).init(0);
 var currentTicks: u64 = 0;
 
 var samples: u64 = 0;
 var frequency: u64 = 10000;
-
-var gcstats: [16]u64 = @splat(0);
 
 var callbacks: ?*VM.lua.Callbacks = null;
 var budget_gate: *const std.atomic.Value(u32) = undefined;
@@ -30,7 +28,7 @@ var thread: ?std.Thread = null;
 fn interrupt(lua_state: *VM.lua.State, gc: c_int) !void {
     const L: *VM.lua.State = lua_state;
 
-    const currTicks = ticks;
+    const currTicks = ticks.load(.acquire);
     const elapsedTicks = currTicks - currentTicks;
 
     const allocator = Zune.DEFAULT_ALLOCATOR;
@@ -55,9 +53,11 @@ fn interrupt(lua_state: *VM.lua.State, gc: c_int) !void {
 
             try STACK.append(allocator, ',');
 
-            var buf: [48]u8 = undefined;
-            const slice = std.fmt.bufPrint(&buf, "{d}", .{ar.linedefined.?}) catch unreachable;
-            try STACK.appendSlice(allocator, slice);
+            if (ar.linedefined) |linedefined| {
+                var buf: [48]u8 = undefined;
+                const slice = std.fmt.bufPrint(&buf, "{d}", .{linedefined}) catch unreachable;
+                try STACK.appendSlice(allocator, slice);
+            }
         }
 
         if (STACK.items.len > 0) {
@@ -68,9 +68,6 @@ fn interrupt(lua_state: *VM.lua.State, gc: c_int) !void {
                 entry.value_ptr.* += elapsedTicks;
             }
         }
-
-        if (gc > 0)
-            gcstats[@intCast(gc)] += elapsedTicks;
     }
 
     currentTicks = currTicks;
@@ -82,11 +79,11 @@ fn lua_interrupt(lua_state: ?*VM.lua.State, gc: c_int) callconv(.c) void {
     if (budget_gate.load(.acquire) != 0) {
         Scheduler.Policy.checkLimit(L);
         if (callbacks) |cb|
-            cb.*.interrupt = Scheduler.Policy.interruptCallback;
+            @atomicStore(@TypeOf(cb.interrupt), &cb.interrupt, Scheduler.Policy.interruptCallback, .release);
         return;
     }
     if (callbacks) |cb|
-        cb.*.interrupt = null;
+        _ = @cmpxchgStrong(@TypeOf(cb.interrupt), &cb.interrupt, lua_interrupt, null, .acq_rel, .acquire);
 }
 
 fn takeSample(L: *VM.lua.State, gc: c_int) void {
@@ -94,25 +91,25 @@ fn takeSample(L: *VM.lua.State, gc: c_int) void {
 }
 
 fn loop() void {
+    const interval = 1.0 / @as(f64, @floatFromInt(frequency));
     var last = VM.lperf.clock();
-    while (active) {
+    while (active.load(.acquire)) {
         const now = VM.lperf.clock();
-        if (now - last >= 1.0 / @as(f64, @floatFromInt(frequency))) {
-            const lticks: u64 = @intFromFloat((now - last) * 1e6);
+        const elapsed = now - last;
+        if (elapsed >= interval) {
+            const lticks: u64 = @intFromFloat(elapsed * 1e6);
 
-            ticks += lticks;
+            _ = ticks.fetchAdd(lticks, .acq_rel);
             samples += 1;
             if (budget_gate.load(.acquire) != 0) {
                 Scheduler.Policy.sample_due.store(true, .release);
-                if (callbacks) |cb| {
-                    if (cb.interrupt == null)
-                        cb.*.interrupt = Scheduler.Policy.interruptCallback;
-                }
+                if (callbacks) |cb|
+                    _ = @cmpxchgStrong(@TypeOf(cb.interrupt), &cb.interrupt, null, Scheduler.Policy.interruptCallback, .acq_rel, .acquire);
             } else if (callbacks) |cb| {
-                cb.*.interrupt = lua_interrupt;
+                _ = @cmpxchgStrong(@TypeOf(cb.interrupt), &cb.interrupt, null, lua_interrupt, .acq_rel, .acquire);
             }
 
-            last += @as(f64, @floatFromInt(ticks)) * 1e-6;
+            last += @as(f64, @floatFromInt(lticks)) * 1e-6;
         } else {
             std.Thread.yield() catch |err| std.debug.print("[Profiler] Failed to yield thread: {}", .{err});
         }
@@ -124,17 +121,17 @@ pub fn start(L: *VM.lua.State, freq: u64) !void {
         return error.UnsupportedPlatform;
     const allocator = Scheduler.fromState(L).allocator();
 
-    active = true;
-    frequency = freq;
+    frequency = if (freq == 0) 10000 else freq;
     callbacks = L.callbacks();
     budget_gate = &Scheduler.fromState(L).policy.running_count;
     Scheduler.Policy.sample_fn = takeSample;
+    active.store(true, .release);
 
     thread = try std.Thread.spawn(.{ .allocator = allocator }, loop, .{});
 }
 
 pub fn end() void {
-    active = false;
+    active.store(false, .release);
     if (thread) |t|
         t.join();
     Scheduler.Policy.sample_fn = null;

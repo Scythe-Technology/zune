@@ -31,7 +31,7 @@ pub const lua_LuauPcg32 = struct {
 
         var dummy: [4]u8 = undefined;
         pcg32.fill(&dummy);
-        pcg32.s += seed;
+        pcg32.s +%= seed;
         pcg32.fill(&dummy);
 
         _ = try Random.create(L, .{ .LuauPcg32 = pcg32 });

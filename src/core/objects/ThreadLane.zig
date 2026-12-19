@@ -23,6 +23,7 @@ pub const Lane = struct {
     mutex: std.Io.Mutex = .init,
     messages: std.DoublyLinkedList = .{},
     waiters: std.DoublyLinkedList = .{},
+    in_flight: std.DoublyLinkedList = .{},
 
     const Message = struct {
         node: std.DoublyLinkedList.Node = .{},
@@ -79,6 +80,7 @@ pub const Lane = struct {
         scheduler: *Scheduler,
         thread: Scheduler.ThreadRef,
         thread_id: std.Thread.Id,
+        lane: ?*Lane,
         message: *Message = undefined,
 
         fn complete(ctx: *Scheduler.Synchronization.Context, scheduler: *Scheduler) void {
@@ -86,15 +88,26 @@ pub const Lane = struct {
             const message = self.message;
             const L = self.thread.value;
             defer {
-                message.destroy();
                 self.thread.deref();
                 scheduler.allocator().destroy(self);
             }
 
-            if (L.status() != .Yield)
+            if (self.lane) |l| {
+                l.mutex.lockUncancelable(Zune.io());
+                l.in_flight.remove(&self.node);
+                if (L.status() != .Yield) {
+                    l.deliverLocked(message, true);
+                    return;
+                }
+                l.mutex.unlock(Zune.io());
+            } else if (L.status() != .Yield) {
+                message.destroy();
                 return;
+            }
 
-            const amt = message.push(L) catch |err| std.debug.panic("{}", .{err});
+            defer message.destroy();
+            const amt = message.push(L) catch |err|
+                return Scheduler.resumeStateError(L, null, err) catch {};
             _ = Scheduler.resumeState(L, null, amt) catch {};
         }
 
@@ -102,11 +115,31 @@ pub const Lane = struct {
             const scheduler = self.scheduler;
             scheduler.sync.mutex.lockUncancelable(Zune.io());
             scheduler.sync.queue.remove(&self.sync.node);
+            if (scheduler.sync.queue.first == null and scheduler.sync.waiting.load(.acquire))
+                scheduler.sync.async.notify();
             scheduler.sync.mutex.unlock(Zune.io());
             self.thread.deref();
             scheduler.allocator().destroy(self);
         }
     };
+
+    fn deliverLocked(self: *Lane, message: *Message, comptime prepend: bool) void {
+        if (self.waiters.popFirst()) |node| {
+            const waiter: *Waiter = @fieldParentPtr("node", node);
+            waiter.message = message;
+            self.in_flight.append(&waiter.node);
+            const scheduler = waiter.scheduler;
+            const sync = &waiter.sync;
+            self.mutex.unlock(Zune.io());
+            scheduler.synchronize(sync);
+        } else {
+            if (prepend)
+                self.messages.prepend(&message.node)
+            else
+                self.messages.append(&message.node);
+            self.mutex.unlock(Zune.io());
+        }
+    }
 
     pub fn send(self: *Lane, allocator: std.mem.Allocator, L: *VM.lua.State, start: usize) !void {
         const top = L.gettop();
@@ -153,17 +186,7 @@ pub const Lane = struct {
         }
 
         self.mutex.lockUncancelable(Zune.io());
-        if (self.waiters.popFirst()) |node| {
-            const waiter: *Waiter = @fieldParentPtr("node", node);
-            waiter.message = message;
-            const scheduler = waiter.scheduler;
-            const sync = &waiter.sync;
-            self.mutex.unlock(Zune.io());
-            scheduler.synchronize(sync);
-        } else {
-            self.messages.append(&message.node);
-            self.mutex.unlock(Zune.io());
-        }
+        self.deliverLocked(message, false);
     }
 
     pub fn tryReceive(self: *Lane, L: *VM.lua.State) !i32 {
@@ -203,6 +226,7 @@ pub const Lane = struct {
             .scheduler = scheduler,
             .thread = .init(L),
             .thread_id = std.Thread.getCurrentId(),
+            .lane = self,
             .sync = .{
                 .complete = Waiter.complete,
             },
@@ -230,8 +254,18 @@ pub const Lane = struct {
     }
 
     pub fn deinit(self: *Lane) void {
+        self.mutex.lockUncancelable(Zune.io());
+        while (self.waiters.popFirst()) |node| {
+            const waiter: *Waiter = @fieldParentPtr("node", node);
+            waiter.unlink();
+        }
+        while (self.in_flight.popFirst()) |node| {
+            const waiter: *Waiter = @fieldParentPtr("node", node);
+            waiter.lane = null;
+        }
         while (self.messages.popFirst()) |node|
             Message.from(node).destroy();
+        self.mutex.unlock(Zune.io());
     }
 };
 

@@ -45,7 +45,7 @@ pub fn lua_hash(L: *VM.lua.State) !i32 {
                     L.pop(3);
                 },
                 .bcrypt => {
-                    cost = 4;
+                    cost = 10;
                     cost = try L.Zcheckfield(?u32, 2, "cost") orelse cost;
                     if (cost < 4 or cost > 31)
                         return L.Zerror("invalid cost (Must be between 4 to 31)");
@@ -92,22 +92,31 @@ pub fn lua_verify(L: *VM.lua.State) !i32 {
     if (hash.len < 8)
         return L.Zerror("invalid hash (must be PHC encoded)");
 
-    if (@as(u32, @bitCast(hash[0..4].*)) == TAG_BCRYPT)
-        L.pushboolean(if (bcrypt.strVerify(
+    if (@as(u32, @bitCast(hash[0..4].*)) == TAG_BCRYPT or std.mem.startsWith(u8, hash, "$2")) {
+        const ok = if (bcrypt.strVerify(
             hash,
             password,
             .{
                 .allocator = allocator,
                 .silently_truncate_password = false,
             },
-        )) true else |_| false)
-    else
-        L.pushboolean(if (argon2.strVerify(
+        )) true else |err| switch (err) {
+            error.OutOfMemory => return err,
+            else => false,
+        };
+        L.pushboolean(ok);
+    } else {
+        const ok = if (argon2.strVerify(
             hash,
             password,
             .{ .allocator = allocator },
             Zune.io(),
-        )) true else |_| false);
+        )) true else |err| switch (err) {
+            error.OutOfMemory => return err,
+            else => false,
+        };
+        L.pushboolean(ok);
+    }
 
     return 1;
 }

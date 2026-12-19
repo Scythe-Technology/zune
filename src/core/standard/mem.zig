@@ -41,7 +41,10 @@ pub fn lua_copy(L: *VM.lua.State) !i32 {
     const a = dest[dest_offset..][0..new_len];
     const b = src[src_offset..][0..new_len];
 
-    std.mem.copyForwards(u8, a, b);
+    if (@intFromPtr(a.ptr) < @intFromPtr(b.ptr))
+        std.mem.copyForwards(u8, a, b)
+    else if (@intFromPtr(a.ptr) > @intFromPtr(b.ptr))
+        std.mem.copyBackwards(u8, a, b);
 
     return 0;
 }

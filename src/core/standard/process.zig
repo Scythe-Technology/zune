@@ -82,7 +82,7 @@ const ProcessOptions = struct {
         var options: ProcessOptions = .{
             .args = .empty,
         };
-        errdefer options.args.deinit(allocator);
+        errdefer options.deinit(allocator);
 
         if (!L.typeOf(3).isnoneornil()) {
             try L.Zchecktype(3, .Table);
@@ -184,7 +184,6 @@ const ProcessOptions = struct {
 
         if (shell) |s| {
             const joined = try std.mem.join(allocator, " ", options.args.items);
-            errdefer allocator.free(joined);
             options.joined = joined;
             options.args.clearRetainingCapacity();
             try options.args.append(allocator, s);
@@ -595,7 +594,7 @@ fn decodeString(L: *VM.lua.State, slice: []const u8) !usize {
     const stringQuote: u8 = slice[0];
     var pos: usize = 1;
     var eof: bool = false;
-    while (pos <= slice.len) {
+    while (pos < slice.len) {
         switch (slice[pos]) {
             '\\' => if (stringQuote != '\'') {
                 pos += 1;
@@ -655,7 +654,7 @@ fn decodeEnvironment(L: *VM.lua.State, string: []const u8) !void {
             pos += Parser.nextNonCharacter(string[pos..], &WHITESPACE);
             try L.pushlstring(variableName);
             errdefer L.pop(1);
-            if (string[pos] == '"' or string[pos] == '\'' or string[pos] == '`') {
+            if (pos < string.len and (string[pos] == '"' or string[pos] == '\'' or string[pos] == '`')) {
                 const stringEof = try decodeString(L, string[pos..]);
                 const remaining_slice = string[pos + stringEof ..];
                 const eof = Parser.nextCharacter(remaining_slice, &DECODE_BREAK);
@@ -692,10 +691,8 @@ pub fn lua_loadEnv(L: *VM.lua.State) !i32 {
 
     var iterator = Zune.State.env_map.iterator();
     while (iterator.next()) |entry| {
-        const key = try allocator.dupe(u8, entry.key_ptr.*);
-        defer allocator.free(key);
         try L.pushlstring(entry.value_ptr.*);
-        try L.rawsetfield(-2, key);
+        try L.rawsetfield(-2, entry.key_ptr.*);
     }
 
     try loadEnvironment(L, allocator, ".env");

@@ -11,6 +11,28 @@ const VM = luau.VM;
 
 const json = @import("json.zig");
 
+fn needsKeyQuote(str: []const u8) bool {
+    if (str.len == 0)
+        return true;
+    if (std.mem.indexOfNone(u8, str, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != null)
+        return true;
+    if (std.ascii.eqlIgnoreCase(str, "true") or
+        std.ascii.eqlIgnoreCase(str, "false") or
+        std.ascii.eqlIgnoreCase(str, "null") or
+        std.ascii.eqlIgnoreCase(str, "yes") or
+        std.ascii.eqlIgnoreCase(str, "no") or
+        std.ascii.eqlIgnoreCase(str, "on") or
+        std.ascii.eqlIgnoreCase(str, "off"))
+        return true;
+    if (std.fmt.parseInt(i64, str, 0) != error.InvalidCharacter)
+        return true;
+    if (std.fmt.parseFloat(f64, str) != error.InvalidCharacter)
+        return true;
+    return false;
+}
+
+const MAX_DEPTH: usize = 256;
+
 fn encodeValue(L: *VM.lua.State, allocator: std.mem.Allocator, tracked: *std.AutoHashMap(*const anyopaque, void)) !yaml.Yaml.Value {
     switch (L.typeOf(-1)) {
         .String => {
@@ -38,8 +60,11 @@ fn encodeValue(L: *VM.lua.State, allocator: std.mem.Allocator, tracked: *std.Aut
         .Table => {
             const tablePtr = L.topointer(-1).?;
 
+            try L.rawcheckstack(3);
             if (tracked.contains(tablePtr))
                 return L.Zerror("table circular reference");
+            if (tracked.count() >= MAX_DEPTH)
+                return L.Zerror("table is too deep");
             try tracked.put(tablePtr, undefined);
             defer std.debug.assert(tracked.remove(tablePtr));
 
@@ -57,6 +82,8 @@ fn encodeValue(L: *VM.lua.State, allocator: std.mem.Allocator, tracked: *std.Aut
                             else => |t| return L.Zerrorf("invalid key type (expected number, got {s})", .{(VM.lapi.typename(t))}),
                         }
 
+                        if (order >= list.len)
+                            return L.Zerrorf("array size mismatch (expected {d}, got more)", .{tableSize});
                         list[order] = try encodeValue(L, allocator, tracked);
                         order += 1;
                         L.pop(2); // drop: value, key
@@ -81,7 +108,7 @@ fn encodeValue(L: *VM.lua.State, allocator: std.mem.Allocator, tracked: *std.Aut
 
                     const writer = &allocating.writer;
 
-                    if (std.mem.indexOfNone(u8, str, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")) |_|
+                    if (needsKeyQuote(str))
                         try json.escapeString(writer, str)
                     else
                         try writer.writeAll(str);
@@ -131,7 +158,10 @@ pub fn lua_encode(L: *VM.lua.State) !i32 {
     return 1;
 }
 
-fn decodeList(L: *VM.lua.State, list: yaml.Yaml.List) anyerror!void {
+fn decodeList(L: *VM.lua.State, list: yaml.Yaml.List, depth: usize) anyerror!void {
+    try L.rawcheckstack(3);
+    if (depth >= MAX_DEPTH)
+        return L.Zerror("table is too deep");
     try L.createtable(@intCast(list.len), 0);
 
     if (list.len == 0)
@@ -141,15 +171,18 @@ fn decodeList(L: *VM.lua.State, list: yaml.Yaml.List) anyerror!void {
         switch (val) {
             .scalar => |str| try L.pushlstring(str),
             .boolean => |b| L.pushboolean(b),
-            .map => |m| try decodeMap(L, m),
-            .list => |ls| try decodeList(L, ls),
+            .map => |m| try decodeMap(L, m, depth + 1),
+            .list => |ls| try decodeList(L, ls, depth + 1),
             .empty => continue,
         }
         try L.rawseti(-2, @intCast(key));
     }
 }
 
-fn decodeMap(L: *VM.lua.State, map: yaml.Yaml.Map) anyerror!void {
+fn decodeMap(L: *VM.lua.State, map: yaml.Yaml.Map, depth: usize) anyerror!void {
+    try L.rawcheckstack(4);
+    if (depth >= MAX_DEPTH)
+        return L.Zerror("table is too deep");
     const count = map.count();
     try L.createtable(0, @intCast(count));
     if (count == 0)
@@ -159,13 +192,15 @@ fn decodeMap(L: *VM.lua.State, map: yaml.Yaml.Map) anyerror!void {
     while (iter.next()) |k| {
         const key = k.key_ptr.*;
         const value = k.value_ptr.*;
+        if (value == .empty)
+            continue;
         try L.pushlstring(key);
         switch (value) {
             .scalar => |str| try L.pushlstring(str),
             .boolean => |b| L.pushboolean(b),
-            .map => |m| try decodeMap(L, m),
-            .list => |ls| try decodeList(L, ls),
-            .empty => continue,
+            .map => |m| try decodeMap(L, m, depth + 1),
+            .list => |ls| try decodeList(L, ls, depth + 1),
+            .empty => unreachable,
         }
         try L.rawset(-3);
     }
@@ -198,8 +233,8 @@ pub fn lua_decode(L: *VM.lua.State) !i32 {
     switch (raw.docs.items[0]) {
         .scalar => |str| try L.pushlstring(str),
         .boolean => |b| L.pushboolean(b),
-        .map => |m| try decodeMap(L, m),
-        .list => |ls| try decodeList(L, ls),
+        .map => |m| try decodeMap(L, m, 0),
+        .list => |ls| try decodeList(L, ls, 0),
         .empty => return 0,
     }
 

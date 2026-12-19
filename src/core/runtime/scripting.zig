@@ -450,8 +450,10 @@ pub const LuaValue = union(enum) {
                 var nrec: u32 = 0;
                 for (v.keys[0..v.len]) |key| switch (key) {
                     .number => |n| {
-                        if (@as(i32, @intFromFloat(n)) == narray + 1)
-                            narray += 1;
+                        if (n == @as(f64, @floatFromInt(@as(u64, narray) + 1)))
+                            narray += 1
+                        else
+                            nrec += 1;
                     },
                     else => nrec += 1,
                 };
@@ -491,6 +493,7 @@ pub const LuaValue = union(enum) {
                 if (map.get(ptr)) |_|
                     return error.CyclicReference;
                 try map.put(allocator, ptr, true);
+                defer _ = map.swapRemove(ptr);
 
                 var keys: std.ArrayList(LuaValue) = .empty;
                 errdefer keys.deinit(allocator);
@@ -515,7 +518,10 @@ pub const LuaValue = union(enum) {
                 }
 
                 const keys_slice = try keys.toOwnedSlice(allocator);
-                errdefer allocator.free(keys_slice);
+                errdefer {
+                    for (keys_slice) |v| v.deinit(allocator);
+                    allocator.free(keys_slice);
+                }
                 const values_slice = try values.toOwnedSlice(allocator);
                 return .{
                     .table = .{
@@ -577,7 +583,7 @@ pub inline fn controlledSlice(L: *VM.lua.State, comptime T: type, buf: T, offset
         if (amt == 0)
             return error.NoSpace;
 
-        if (amt > buf.len)
+        if (amt > final.len)
             return L.Zerror("requested size exceeds buffer length");
 
         final = final[0..amt];
@@ -718,7 +724,7 @@ pub fn callSyncGlobalFunction(L: *VM.lua.State, ref: Reference, arg: anytype) !?
         L.xpush(ML, -2);
         if (comptime @TypeOf(arg) != void)
             try ML.Zpushvalue(arg);
-        if (ML.pcall(if (comptime @TypeOf(arg) != void) 1 else 0, 0, 0).check()) |_| {
+        if (ML.pcall(if (comptime @TypeOf(arg) != void) 1 else 0, 1, 0).check()) |_| {
             var res: SyncResult = .none;
             if (ML.gettop() > 0) switch (ML.typeOf(-1)) {
                 .Boolean => res = .{ .boolean = ML.toboolean(-1) },

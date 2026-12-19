@@ -51,11 +51,6 @@ pub fn SupportedPlatform() bool {
 const WinApi = struct {
     const w = std.os.windows;
 
-    pub extern "kernel32" fn GetConsoleScreenBufferInfo(
-        hConsoleOutput: w.HANDLE,
-        lpConsoleScreenBufferInfo: *w.CONSOLE.USER_IO.GET_SCREEN_BUFFER_INFO,
-    ) callconv(w.WINAPI) w.BOOL;
-
     pub extern "kernel32" fn GetConsoleOutputCP() callconv(.winapi) w.UINT;
     pub extern "kernel32" fn SetConsoleOutputCP(wCodePageID: w.UINT) callconv(.winapi) w.BOOL;
 
@@ -279,8 +274,9 @@ pub fn setNormalMode() !void {
     if (!state.stdin_istty.? or !state.stdout_istty.?)
         return;
     try saveSettings();
-    state.mode = .Virtual;
-    errdefer state.mode = .Plain;
+    const prev_mode = state.mode;
+    state.mode = .Plain;
+    errdefer state.mode = prev_mode;
     if (builtin.os.tag == .windows) {
         // https://learn.microsoft.com/en-us/windows/console/setconsolemode
         const before_stdin_mode = state.current_settings.stdin_mode;

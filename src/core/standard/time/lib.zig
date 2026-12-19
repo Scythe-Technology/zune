@@ -64,8 +64,38 @@ pub const lua_date = struct {
         return 1;
     }
 
+    fn getTimeFields(L: *VM.lua.State) !time.Datetime.Fields {
+        const year = std.math.cast(i16, L.Loptinteger(1, 1970)) orelse
+            return L.Zerror("invalid date/time fields (YearOutOfRange)");
+        const month = std.math.cast(u8, L.Loptinteger(2, 1)) orelse
+            return L.Zerror("invalid date/time fields (MonthOutOfRange)");
+        const day = std.math.cast(u8, L.Loptinteger(3, 1)) orelse
+            return L.Zerror("invalid date/time fields (DayOutOfRange)");
+        const hour = std.math.cast(u8, L.Loptinteger(4, 0)) orelse
+            return L.Zerror("invalid date/time fields (HourOutOfRange)");
+        const minute = std.math.cast(u8, L.Loptinteger(5, 0)) orelse
+            return L.Zerror("invalid date/time fields (MinuteOutOfRange)");
+        const second = std.math.cast(u8, L.Loptinteger(6, 0)) orelse
+            return L.Zerror("invalid date/time fields (SecondOutOfRange)");
+        const millisecond = L.Loptinteger(7, 0);
+        if (millisecond < 0 or millisecond > 999)
+            return L.Zerror("invalid date/time fields (NanosecondOutOfRange)");
+
+        return .{
+            .year = year,
+            .month = month,
+            .day = day,
+            .hour = hour,
+            .minute = minute,
+            .second = second,
+            .nanosecond = @as(u32, @intCast(millisecond)) * std.time.ns_per_ms,
+        };
+    }
+
     pub fn lua_fromUnixTimestamp(L: *VM.lua.State) !i32 {
         const timestamp = L.Lchecknumber(1);
+        if (!(timestamp >= -0x1p127 and timestamp < 0x1p127))
+            return L.Zerror("unix timestamp out of range");
 
         const datetime = time.Datetime.fromUnix(@intFromFloat(timestamp), .second, null) catch |err|
             return L.Zerrorf("unix timestamp out of range ({s})", .{@errorName(err)});
@@ -79,6 +109,8 @@ pub const lua_date = struct {
 
     pub fn lua_fromUnixTimestampMillis(L: *VM.lua.State) !i32 {
         const timestamp = L.Lchecknumber(1);
+        if (!(timestamp >= -0x1p127 and timestamp < 0x1p127))
+            return L.Zerror("unix timestamp out of range");
 
         const datetime = time.Datetime.fromUnix(@intFromFloat(timestamp), .millisecond, null) catch |err|
             return L.Zerrorf("unix timestamp out of range ({s})", .{@errorName(err)});
@@ -91,23 +123,9 @@ pub const lua_date = struct {
     }
 
     pub fn lua_fromUniversalTime(L: *VM.lua.State) !i32 {
-        const year = L.Loptinteger(1, 1970);
-        const month = L.Loptinteger(2, 1);
-        const day = L.Loptinteger(3, 1);
-        const hour = L.Loptinteger(4, 0);
-        const minute = L.Loptinteger(5, 0);
-        const second = L.Loptinteger(6, 0);
-        const millisecond = L.Loptinteger(7, 0);
+        const fields = try getTimeFields(L);
 
-        const datetime = time.Datetime.fromFields(.{
-            .year = @intCast(year),
-            .month = @intCast(month),
-            .day = @intCast(day),
-            .hour = @intCast(hour),
-            .minute = @intCast(minute),
-            .second = @intCast(second),
-            .nanosecond = @intCast(millisecond * std.time.ns_per_ms),
-        }) catch |err|
+        const datetime = time.Datetime.fromFields(fields) catch |err|
             return L.Zerrorf("invalid date/time fields ({s})", .{@errorName(err)});
 
         const self = try L.newuserdatataggedwithmetatable(Datetime, Datetime.OBJECT_TAG);
@@ -119,13 +137,7 @@ pub const lua_date = struct {
     }
 
     pub fn lua_fromLocalTime(L: *VM.lua.State) !i32 {
-        const year = L.Loptinteger(1, 1970);
-        const month = L.Loptinteger(2, 1);
-        const day = L.Loptinteger(3, 1);
-        const hour = L.Loptinteger(4, 0);
-        const minute = L.Loptinteger(5, 0);
-        const second = L.Loptinteger(6, 0);
-        const millisecond = L.Loptinteger(7, 0);
+        var fields = try getTimeFields(L);
 
         const allocator = Scheduler.fromState(L).allocator();
 
@@ -137,16 +149,8 @@ pub const lua_date = struct {
             self.timezone = null;
         }
 
-        self.datetime = time.Datetime.fromFields(.{
-            .year = @intCast(year),
-            .month = @intCast(month),
-            .day = @intCast(day),
-            .hour = @intCast(hour),
-            .minute = @intCast(minute),
-            .second = @intCast(second),
-            .nanosecond = @intCast(millisecond * std.time.ns_per_ms),
-            .tz_options = if (self.timezone) |*tz| .{ .tz = tz } else null,
-        }) catch |err|
+        fields.tz_options = if (self.timezone) |*tz| .{ .tz = tz } else null;
+        self.datetime = time.Datetime.fromFields(fields) catch |err|
             return L.Zerrorf("invalid date/time fields ({s})", .{@errorName(err)});
         return 1;
     }

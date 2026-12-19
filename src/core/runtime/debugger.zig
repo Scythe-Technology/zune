@@ -173,7 +173,7 @@ pub const Connection = struct {
             execution_error = err;
         };
         if (self.mode == .debug) {
-            if (self.controller.ipc_error) |err|
+            if (self.controller.getIpcError()) |err|
                 execution_error = err;
             self.controller.publishEvents();
         }
@@ -186,6 +186,8 @@ pub const Connection = struct {
 
     pub fn close(self: *Connection) void {
         const allocator = self.allocator;
+        self.session.clearWake();
+        self.run_scheduler = null;
         DEBUG_ACTIVE.store(false, .release);
         ACTIVE_CONTROLLER = null;
         RUN_IPC_SESSION = null;
@@ -214,6 +216,9 @@ const Controller = struct {
     events: std.ArrayList(QueuedEvent) = .empty,
     main_scheduler: ?*Scheduler = null,
     ipc_error: ?anyerror = null,
+    closing: bool = false,
+    active_pauses: usize = 0,
+    pauses_drained: std.Io.Event = .is_set,
     notified: std.atomic.Value(bool) = .init(false),
     next_pause_id: std.atomic.Value(u32) = .init(1),
     sync: Scheduler.Synchronization.Context = .{
@@ -244,7 +249,19 @@ const Controller = struct {
     }
 
     fn deinit(self: *Controller) void {
-        self.abortPaused();
+        const need_wait = blk: {
+            self.mutex.lockUncancelable(Zune.io());
+            defer self.mutex.unlock(Zune.io());
+            self.closing = true;
+            self.abortPausedLocked();
+            break :blk self.active_pauses > 0;
+        };
+        if (need_wait)
+            self.pauses_drained.waitUncancelable(Zune.io());
+
+        // Ensure waking workers have exited pauseWorker's mutex critical section.
+        self.mutex.lockUncancelable(Zune.io());
+        defer self.mutex.unlock(Zune.io());
         for (self.events.items) |ev|
             self.allocator.free(ev.payload);
         self.events.deinit(self.allocator);
@@ -255,6 +272,19 @@ const Controller = struct {
                 context.paused_payload = null;
             }
         }
+    }
+
+    fn setIpcError(self: *Controller, err: anyerror) void {
+        self.mutex.lockUncancelable(Zune.io());
+        defer self.mutex.unlock(Zune.io());
+        if (self.ipc_error == null)
+            self.ipc_error = err;
+    }
+
+    fn getIpcError(self: *Controller) ?anyerror {
+        self.mutex.lockUncancelable(Zune.io());
+        defer self.mutex.unlock(Zune.io());
+        return self.ipc_error;
     }
 
     fn queueEventLocked(self: *Controller, opcode: Ipc.Opcode, payload: []const u8) !void {
@@ -269,7 +299,8 @@ const Controller = struct {
     fn queueEvent(self: *Controller, opcode: Ipc.Opcode, payload: []const u8) void {
         self.mutex.lockUncancelable(Zune.io());
         self.queueEventLocked(opcode, payload) catch |err| {
-            self.ipc_error = err;
+            if (self.ipc_error == null)
+                self.ipc_error = err;
         };
         self.mutex.unlock(Zune.io());
         self.session.poke();
@@ -303,7 +334,8 @@ const Controller = struct {
         self.runtimes.append(&context.node);
         self.queueEventLocked(.runtime_created, writer.buffered()) catch |err| {
             self.unlinkRuntime(context);
-            self.ipc_error = err;
+            if (self.ipc_error == null)
+                self.ipc_error = err;
         };
         self.mutex.unlock(Zune.io());
         self.session.poke();
@@ -322,34 +354,53 @@ const Controller = struct {
     fn releaseRuntime(userdata: *anyopaque, context: *Debug.Context) void {
         const self: *Controller = @ptrCast(@alignCast(userdata));
         context.state.store(.dead, .release);
-        self.mutex.lockUncancelable(Zune.io());
-        self.unlinkRuntime(context);
-        if (context.runtime_id != 0) {
-            var buffer: [64]u8 = undefined;
-            var writer: std.Io.Writer = .fixed(&buffer);
-            writer.print("{{\"runtime_id\":{d}}}", .{context.runtime_id}) catch unreachable;
-            self.queueEventLocked(.runtime_exited, writer.buffered()) catch |err| {
-                self.ipc_error = err;
-            };
-        }
-        self.mutex.unlock(Zune.io());
+        const wait_cmd = blk: {
+            self.mutex.lockUncancelable(Zune.io());
+            defer self.mutex.unlock(Zune.io());
+            context.shutdown.store(true, .release);
+            self.unlinkRuntime(context);
+            if (context.command_inflight) {
+                context.command = null;
+                context.reply_ready.set(Zune.io());
+            }
+            if (context.runtime_id != 0) {
+                var buffer: [64]u8 = undefined;
+                var writer: std.Io.Writer = .fixed(&buffer);
+                writer.print("{{\"runtime_id\":{d}}}", .{context.runtime_id}) catch unreachable;
+                self.queueEventLocked(.runtime_exited, writer.buffered()) catch |err| {
+                    if (self.ipc_error == null)
+                        self.ipc_error = err;
+                };
+            }
+            break :blk context.command_inflight;
+        };
+        if (wait_cmd)
+            context.command_done.waitUncancelable(Zune.io());
         if (context.runtime_id != 0) {
             self.session.poke();
             self.notify();
         }
     }
 
+    fn abortPausedLocked(self: *Controller) void {
+        var link = self.runtimes.first;
+        while (nextRuntime(&link)) |context| {
+            context.shutdown.store(true, .release);
+            if (context.state.load(.acquire) == .paused) {
+                context.state.store(.running, .release);
+                context.command_ready.set(Zune.io());
+            }
+            if (context.command_inflight) {
+                context.command = null;
+                context.reply_ready.set(Zune.io());
+            }
+        }
+    }
+
     fn abortPaused(self: *Controller) void {
         self.mutex.lockUncancelable(Zune.io());
         defer self.mutex.unlock(Zune.io());
-        var link = self.runtimes.first;
-        while (nextRuntime(&link)) |context| {
-            if (context.state.load(.acquire) != .paused)
-                continue;
-            context.shutdown.store(true, .release);
-            context.state.store(.running, .release);
-            context.command_ready.set(Zune.io());
-        }
+        self.abortPausedLocked();
     }
 
     fn notify(self: *Controller) void {
@@ -368,7 +419,7 @@ const Controller = struct {
         const self: *Controller = @fieldParentPtr("sync", sync);
         self.notified.store(false, .release);
         ipcSafePoint(scheduler, scheduler.global);
-        if (self.ipc_error != null)
+        if (self.getIpcError() != null)
             return;
         if (self.hasPendingEvents())
             self.notify();
@@ -385,9 +436,7 @@ const Controller = struct {
         return self.events.items.len > 0;
     }
 
-    fn runtimeById(self: *Controller, runtime_id: u32) ?*Debug.Context {
-        self.mutex.lockUncancelable(Zune.io());
-        defer self.mutex.unlock(Zune.io());
+    fn runtimeByIdLocked(self: *Controller, runtime_id: u32) ?*Debug.Context {
         var link = self.runtimes.first;
         while (nextRuntime(&link)) |context| {
             if (context.runtime_id == runtime_id)
@@ -456,7 +505,7 @@ fn ipcWaitRun(session: *Ipc.Session, L: *VM.lua.State, allocator: std.mem.Alloca
                     session.sendError(request_id, .invalid_payload, "run payload must be empty");
                     continue;
                 }
-                session.state = .running;
+                session.state.store(.running, .release);
                 session.sendAck(request_id);
                 return;
             },
@@ -471,14 +520,14 @@ fn ipcSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
     const controller = controllerFor(L) orelse return;
     const session = controller.session;
     controller.publishEvents();
-    if (session.state != .running)
+    if (session.state.load(.acquire) != .running)
         return;
 
     const allocator = scheduler.allocator();
     while (true) {
         const frame = (session.tryRead(allocator) catch |err| {
             scheduler.safe_point = null;
-            controller.ipc_error = err;
+            controller.setIpcError(err);
             controller.abortPaused();
             return;
         }) orelse return;
@@ -499,7 +548,7 @@ fn ipcSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
             },
             .pause => acceptPause(controller, frame),
             .set_breakpoints => handleSetBreakpoints(session, L, allocator, frame.request_id, frame.payload) catch |err| {
-                controller.ipc_error = err;
+                controller.setIpcError(err);
             },
             .set_exception_breakpoints => handleSetExceptionBreakpoints(session, frame.request_id, frame.payload),
             else => session.sendError(frame.request_id, .invalid_state, "operation requires a debug pause"),
@@ -510,7 +559,7 @@ fn ipcSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
 
 fn ipcRunSafePoint(scheduler: *Scheduler, L: *VM.lua.State) void {
     const session = RUN_IPC_SESSION orelse return;
-    if (session.state != .running)
+    if (session.state.load(.acquire) != .running)
         return;
 
     const allocator = scheduler.allocator();
@@ -549,8 +598,8 @@ fn promptMain(controller: *Controller, context: *Debug.Context, L: *VM.lua.State
     var allocating: std.Io.Writer.Allocating = .init(allocator);
     defer allocating.deinit();
     try pausedJson(L, &allocating.writer, kind, debug_info);
-    std.debug.assert(session.mode == .debug and session.state == .running);
-    session.state = .paused;
+    std.debug.assert(session.mode == .debug and session.state.load(.acquire) == .running);
+    session.state.store(.paused, .release);
     session.send(.paused, 0, allocating.written());
 
     while (true) {
@@ -569,8 +618,8 @@ fn promptMain(controller: *Controller, context: *Debug.Context, L: *VM.lua.State
                 }
                 const reply = runtimeCommand(controller, L, kind, debug_info, frame.opcode, frame.payload);
                 if (reply == .continued)
-                    session.state = .running;
-                sendCommandReply(session, context, frame.request_id, reply);
+                    session.state.store(.running, .release);
+                sendCommandReply(session, context, context.pause_id.load(.acquire), frame.request_id, reply);
                 if (reply == .continued)
                     return;
             },
@@ -584,7 +633,7 @@ fn promptMain(controller: *Controller, context: *Debug.Context, L: *VM.lua.State
                     sendWorkerCommand(controller, frame.request_id, frame);
                 } else {
                     const reply = runtimeCommand(controller, L, kind, debug_info, frame.opcode, frame.payload);
-                    sendCommandReply(session, context, frame.request_id, reply);
+                    sendCommandReply(session, context, context.pause_id.load(.acquire), frame.request_id, reply);
                 }
             },
             .pause => acceptPause(controller, frame),
@@ -702,7 +751,7 @@ fn runtimeCommand(
     }
 }
 
-fn sendCommandReply(session: *Ipc.Session, context: *Debug.Context, request_id: u32, reply: Debug.Reply) void {
+fn sendCommandReply(session: *Ipc.Session, context: *Debug.Context, pause_id: u32, request_id: u32, reply: Debug.Reply) void {
     switch (reply) {
         .ack => session.sendAck(request_id),
         .result => |payload| {
@@ -715,7 +764,7 @@ fn sendCommandReply(session: *Ipc.Session, context: *Debug.Context, request_id: 
             var writer: std.Io.Writer = .fixed(&buffer);
             writer.print("{{\"runtime_id\":{d},\"pause_id\":{d}}}", .{
                 context.runtime_id,
-                context.pause_id.load(.acquire),
+                pause_id,
             }) catch unreachable;
             session.sendAck(request_id);
             session.send(.continued, 0, writer.buffered());
@@ -728,35 +777,59 @@ fn pauseWorker(controller: *Controller, context: *Debug.Context, L: *VM.lua.Stat
     var allocating: std.Io.Writer.Allocating = .init(context.allocator);
     defer allocating.deinit();
     try pausedJson(L, &allocating.writer, kind, debug_info);
-    context.paused_payload = try allocating.toOwnedSlice();
+    const payload = try allocating.toOwnedSlice();
 
-    controller.mutex.lockUncancelable(Zune.io());
-    context.published = false;
-    context.state.store(.paused, .release);
-    controller.mutex.unlock(Zune.io());
+    {
+        controller.mutex.lockUncancelable(Zune.io());
+        defer controller.mutex.unlock(Zune.io());
+        if (controller.closing or context.shutdown.load(.acquire)) {
+            context.allocator.free(payload);
+            return;
+        }
+        context.paused_payload = payload;
+        context.published = false;
+        context.state.store(.paused, .release);
+        controller.active_pauses += 1;
+        controller.pauses_drained.reset();
+    }
     controller.session.poke();
     controller.notify();
 
     defer {
         controller.mutex.lockUncancelable(Zune.io());
-        defer controller.mutex.unlock(Zune.io());
-        if (context.paused_payload) |payload| {
-            context.allocator.free(payload);
+        if (context.paused_payload) |owned| {
+            context.allocator.free(owned);
             context.paused_payload = null;
         }
         context.published = false;
+        if (context.state.load(.acquire) == .paused)
+            context.state.store(.running, .release);
+        controller.active_pauses -= 1;
+        if (controller.active_pauses == 0)
+            controller.pauses_drained.set(Zune.io());
+        controller.mutex.unlock(Zune.io());
     }
 
     while (true) {
         context.command_ready.waitUncancelable(Zune.io());
-        context.command_ready.reset();
-        if (context.shutdown.load(.acquire))
-            return;
-        const command = context.command orelse continue;
-        context.command = null;
+        const command = blk: {
+            controller.mutex.lockUncancelable(Zune.io());
+            defer controller.mutex.unlock(Zune.io());
+            context.command_ready.reset();
+            if (controller.closing or context.shutdown.load(.acquire))
+                return;
+            const cmd = context.command orelse break :blk null;
+            context.command = null;
+            break :blk cmd;
+        } orelse continue;
+
         const reply = runtimeCommand(controller, L, kind, debug_info, command.opcode, command.payload);
-        context.reply = reply;
-        context.reply_ready.set(Zune.io());
+        {
+            controller.mutex.lockUncancelable(Zune.io());
+            defer controller.mutex.unlock(Zune.io());
+            context.reply = reply;
+            context.reply_ready.set(Zune.io());
+        }
         if (reply == .continued)
             return;
     }
@@ -766,23 +839,53 @@ fn sendWorkerCommand(controller: *Controller, request_id: u32, frame: Ipc.Frame)
     var decoder: Ipc.Decoder = .{ .data = frame.payload };
     const target = Ipc.Target.decode(&decoder) catch
         return controller.session.sendError(request_id, .invalid_payload, "invalid runtime target");
-    const context = controller.runtimeById(target.runtime_id) orelse
-        return controller.session.sendError(request_id, .invalid_state, "runtime is unavailable");
-    if (context.runtime_id == 0)
-        return controller.session.sendError(request_id, .invalid_state, "main runtime is not paused");
-    if (context.state.load(.acquire) != .paused or target.pause_id != context.pause_id.load(.acquire))
-        return controller.session.sendError(request_id, .invalid_state, "pause target is stale");
 
-    context.reply_ready.reset();
-    context.command = .{
-        .opcode = frame.opcode,
-        .payload = frame.payload,
-    };
-    context.command_ready.set(Zune.io());
+    var err_msg: ?[]const u8 = null;
+    const context: *Debug.Context = blk: {
+        controller.mutex.lockUncancelable(Zune.io());
+        defer controller.mutex.unlock(Zune.io());
+        const ctx = controller.runtimeByIdLocked(target.runtime_id) orelse {
+            err_msg = "runtime is unavailable";
+            break :blk null;
+        };
+        if (ctx.runtime_id == 0) {
+            err_msg = "main runtime is not paused";
+            break :blk null;
+        }
+        if (ctx.shutdown.load(.acquire) or ctx.state.load(.acquire) != .paused or target.pause_id != ctx.pause_id.load(.acquire)) {
+            err_msg = "pause target is stale";
+            break :blk null;
+        }
+        ctx.command_inflight = true;
+        ctx.command_done.reset();
+        ctx.reply_ready.reset();
+        ctx.reply = null;
+        ctx.command = .{
+            .opcode = frame.opcode,
+            .payload = frame.payload,
+        };
+        ctx.command_ready.set(Zune.io());
+        break :blk ctx;
+    } orelse return controller.session.sendError(request_id, .invalid_state, err_msg.?);
+
+    defer {
+        controller.mutex.lockUncancelable(Zune.io());
+        context.command_inflight = false;
+        context.command_done.set(Zune.io());
+        controller.mutex.unlock(Zune.io());
+    }
+
     context.reply_ready.waitUncancelable(Zune.io());
-    const reply = context.reply orelse unreachable;
-    context.reply = null;
-    sendCommandReply(controller.session, context, request_id, reply);
+
+    const reply = blk: {
+        controller.mutex.lockUncancelable(Zune.io());
+        defer controller.mutex.unlock(Zune.io());
+        const taken = context.reply;
+        context.reply = null;
+        break :blk taken;
+    } orelse return controller.session.sendError(request_id, .invalid_state, "runtime is unavailable");
+
+    sendCommandReply(controller.session, context, target.pause_id, request_id, reply);
 }
 
 fn enterPause(L: *VM.lua.State, kind: BreakKind, debug_info: ?*VM.lua.c.lua_Debug) void {
@@ -795,7 +898,7 @@ fn enterPause(L: *VM.lua.State, kind: BreakKind, debug_info: ?*VM.lua.c.lua_Debu
     else
         pauseWorker(controller, context, L, kind, debug_info);
     result catch |err| {
-        controller.ipc_error = err;
+        controller.setIpcError(err);
         controller.abortPaused();
         context.state.store(.dead, .release);
         L.curr_status = @backingInt(VM.lua.Status.Break);
@@ -806,15 +909,22 @@ fn acceptPause(controller: *Controller, frame: Ipc.Frame) void {
     if (frame.payload.len != @sizeOf(u32))
         return controller.session.sendError(frame.request_id, .invalid_payload, "invalid pause payload");
     const runtime_id = std.mem.readInt(u32, frame.payload[0..4], .little);
-    const context = controller.runtimeById(runtime_id) orelse
-        return controller.session.sendError(frame.request_id, .invalid_state, "runtime is unavailable");
-    const state = context.state.load(.acquire);
-    if (state == .dead)
-        return controller.session.sendError(frame.request_id, .invalid_state, "runtime is unavailable");
-    if (state != .running)
-        return controller.session.sendError(frame.request_id, .invalid_state, "pause is unavailable while paused");
+    const err_msg: ?[]const u8 = blk: {
+        controller.mutex.lockUncancelable(Zune.io());
+        defer controller.mutex.unlock(Zune.io());
+        const context = controller.runtimeByIdLocked(runtime_id) orelse
+            break :blk "runtime is unavailable";
+        const state = context.state.load(.acquire);
+        if (state == .dead)
+            break :blk "runtime is unavailable";
+        if (state != .running)
+            break :blk "pause is unavailable while paused";
+        context.force_pause.store(true, .release);
+        break :blk null;
+    };
+    if (err_msg) |msg|
+        return controller.session.sendError(frame.request_id, .invalid_state, msg);
     controller.session.sendAck(frame.request_id);
-    context.force_pause.store(true, .release);
 }
 
 fn drainHookCommands(controller: *Controller, allocator: std.mem.Allocator) !void {
@@ -872,7 +982,7 @@ fn pollPause(L: *VM.lua.State, ar: *VM.lua.c.lua_Debug) bool {
 
     if (context.runtime_id == 0) {
         drainHookCommands(controller, context.allocator) catch |err| {
-            controller.ipc_error = err;
+            controller.setIpcError(err);
             controller.abortPaused();
             context.state.store(.dead, .release);
             L.curr_status = @backingInt(VM.lua.Status.Break);
@@ -881,7 +991,7 @@ fn pollPause(L: *VM.lua.State, ar: *VM.lua.c.lua_Debug) bool {
     }
 
     const taken = (controller.session.takePause(context.allocator, context.runtime_id) catch |err| {
-        controller.ipc_error = err;
+        controller.setIpcError(err);
         controller.abortPaused();
         context.state.store(.dead, .release);
         L.curr_status = @backingInt(VM.lua.Status.Break);
@@ -1557,10 +1667,11 @@ fn isBaselineMemory(payload: []const u8) bool {
 
 fn writeMemorySnapshot(session: *Ipc.Session, L: *VM.lua.State, writer: *std.Io.Writer, flags: Ipc.MemoryFlags) !void {
     const scheduler = Scheduler.fromState(L);
-    const state = if (session.state != .configured and scheduler.debug != null)
+    const session_state = session.state.load(.acquire);
+    const state = if (session_state != .configured and scheduler.debug != null)
         @tagName(scheduler.debug.?.state.load(.acquire))
     else
-        @tagName(session.state);
+        @tagName(session_state);
     const process_memory = try Ipc.processMemory();
     const heap_before = luauHeapBytes(L);
     var heap_after = heap_before;

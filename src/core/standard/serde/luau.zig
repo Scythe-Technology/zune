@@ -11,6 +11,32 @@ const json = @import("json.zig");
 
 const VM = luau.VM;
 
+const MAX_DEPTH: usize = 256;
+
+const KeywordMap = std.StaticStringMap(void).initComptime(.{
+    .{ "and", {} },
+    .{ "break", {} },
+    .{ "do", {} },
+    .{ "else", {} },
+    .{ "elseif", {} },
+    .{ "end", {} },
+    .{ "false", {} },
+    .{ "for", {} },
+    .{ "function", {} },
+    .{ "if", {} },
+    .{ "in", {} },
+    .{ "local", {} },
+    .{ "nil", {} },
+    .{ "not", {} },
+    .{ "or", {} },
+    .{ "repeat", {} },
+    .{ "return", {} },
+    .{ "then", {} },
+    .{ "true", {} },
+    .{ "until", {} },
+    .{ "while", {} },
+});
+
 fn writeNumber(L: *VM.lua.State, writer: *std.Io.Writer) !void {
     const number = L.Lchecknumber(-1);
     if (!std.math.isFinite(number))
@@ -72,19 +98,35 @@ fn encodeTable(
 ) !void {
     const idx = L.absindex(-1);
     const table_ptr = L.topointer(idx).?;
+    try L.rawcheckstack(3);
     if (tracked.contains(table_ptr))
         return L.Zerror("table circular reference");
+    if (tracked.count() >= MAX_DEPTH)
+        return L.Zerror("table is too deep");
     try tracked.put(allocator, table_ptr, {});
     defer std.debug.assert(tracked.remove(table_ptr));
 
     const len = L.objlen(idx);
+    const len_f: f64 = @floatFromInt(len);
     var count: usize = 0;
+    var is_list = true;
     var iter = L.rawiter(idx, 0);
     while (iter >= 0) : (iter = L.rawiter(idx, iter)) {
         count += 1;
+        if (L.typeOf(-2) != .Number) {
+            is_list = false;
+            L.pop(2);
+            break;
+        }
+        const key = L.tonumber(-2).?;
+        if (!(key >= 1 and key <= len_f) or @trunc(key) != key) {
+            is_list = false;
+            L.pop(2);
+            break;
+        }
         L.pop(2);
     }
-    if (count == len) {
+    if (is_list and count == len) {
         try writeList(L, allocator, writer, tracked, kind, depth, sort, idx, len);
         return;
     }
@@ -136,7 +178,7 @@ fn writeKey(L: *VM.lua.State, writer: *std.Io.Writer, idx: i32) !void {
     switch (L.typeOf(idx)) {
         .String => {
             const text = L.tolstring(idx).?;
-            if (Fmt.isPlainText(text))
+            if (Fmt.isPlainText(text) and !KeywordMap.has(text))
                 try writer.writeAll(text)
             else {
                 try writer.writeByte('[');
@@ -227,7 +269,7 @@ fn writeMapSorted(
 
     const saved: i32 = @intCast(L.gettop());
 
-    try L.rawcheckstack(4);
+    try L.rawcheckstack(5);
     try L.createtable(0, 0);
     const values = L.absindex(-1);
 

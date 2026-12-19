@@ -37,11 +37,20 @@ const Async = struct {
             defer scheduler.allocator().destroy(self);
             defer self.ref.deref();
 
-            const handle = op.getResult() catch |err|
+            const handle = op.getResult() catch |err| {
+                if (L.status() != .Yield)
+                    return;
                 return Scheduler.resumeStateError(L, null, err) catch {};
+            };
 
             const read_file: std.Io.File = .{ .handle = handle[0], .flags = .{ .nonblocking = true } };
             const write_file: std.Io.File = .{ .handle = handle[1], .flags = .{ .nonblocking = true } };
+
+            if (L.status() != .Yield) {
+                read_file.close(Zune.io());
+                write_file.close(Zune.io());
+                return;
+            }
 
             _ = File.create(L, read_file, .Pipe, .{
                 .read = true,
@@ -94,13 +103,13 @@ pub fn lua_createBufferArray(L: *VM.lua.State) !i32 {
         opts.size = buf.len;
     }
 
-    const self = try L.newuserdatataggedwithmetatable(BufferArray, BufferArray.OBJECT_TAG);
-
     var array_list: std.ArrayList(u8) = if (opts.size > 0) try .initCapacity(allocator, opts.size) else .empty;
+    errdefer array_list.deinit(allocator);
 
     if (opts.with) |buf|
         try array_list.appendSlice(allocator, buf);
 
+    const self = try L.newuserdatataggedwithmetatable(BufferArray, BufferArray.OBJECT_TAG);
     self.* = .{
         .alloc = allocator,
         .buf = array_list,
@@ -120,9 +129,11 @@ pub fn lua_createPipe(L: *VM.lua.State) !i32 {
         zio.ev.executeBlocking(&pipe_create.c);
 
         const handle = try pipe_create.getResult();
+        const read_file: std.Io.File = .{ .handle = handle[0], .flags = .{ .nonblocking = true } };
+        const write_file: std.Io.File = .{ .handle = handle[1], .flags = .{ .nonblocking = true } };
 
+        errdefer write_file.close(Zune.io());
         {
-            const read_file: std.Io.File = .{ .handle = handle[0], .flags = .{ .nonblocking = true } };
             errdefer read_file.close(Zune.io());
             _ = try File.create(L, read_file, .Pipe, .{
                 .read = true,
@@ -131,16 +142,12 @@ pub fn lua_createPipe(L: *VM.lua.State) !i32 {
                 .pollable = true,
             });
         }
-        {
-            const write_file: std.Io.File = .{ .handle = handle[1], .flags = .{ .nonblocking = true } };
-            errdefer write_file.close(Zune.io());
-            _ = try File.create(L, write_file, .Pipe, .{
-                .read = false,
-                .write = true,
-                .owned = true,
-                .pollable = true,
-            });
-        }
+        _ = try File.create(L, write_file, .Pipe, .{
+            .read = false,
+            .write = true,
+            .owned = true,
+            .pollable = true,
+        });
 
         return 2;
     }

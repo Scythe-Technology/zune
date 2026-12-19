@@ -31,6 +31,7 @@ pub const OpenMode = packed struct {
     write: bool = false,
     pollable: bool = false,
     owned: bool = true,
+    pending_close: bool = false,
 
     pub const closed: OpenMode = .{ .owned = false };
 
@@ -60,8 +61,12 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
 
     const file: *File = @ptrCast(@alignCast(completion.userdata));
 
-    file.ref.deref(L);
     file.staged.remove(async);
+    if (file.mode.pending_close and file.staged.list.first == null) {
+        file.mode.pending_close = false;
+        file.file.close(Zune.io());
+    }
+    file.ref.deref(L);
 
     switch (async.op) {
         inline .file_read,
@@ -126,7 +131,8 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
                 .modified_at = @as(f64, @floatFromInt(stat.mtime)),
                 .accessed_at = @as(f64, @floatFromInt(stat.atime)),
                 .size = @as(f64, @floatFromInt(stat.size)),
-            }) catch {};
+            }) catch |err|
+                return Scheduler.resumeStateError(L, null, err) catch {};
             _ = Scheduler.resumeState(L, null, 1) catch {};
         },
         inline .file_set_size,
@@ -135,6 +141,9 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         .file_set_timestamps,
         .file_sync,
         => |*e| {
+            if (L.status() != .Yield)
+                return;
+
             e.op.getResult() catch |err|
                 return Scheduler.resumeStateError(L, null, err) catch {};
 
@@ -143,8 +152,15 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
         inline .file_close, .pipe_close => |*e| {
             e.op.getResult() catch |err| switch (err) {
                 error.Canceled => file.file.close(Zune.io()),
-                else => return Scheduler.resumeStateError(L, null, err) catch {},
+                else => {
+                    if (L.status() != .Yield)
+                        return;
+                    return Scheduler.resumeStateError(L, null, err) catch {};
+                },
             };
+
+            if (L.status() != .Yield)
+                return;
 
             if (e.canceled)
                 _ = scheduler.deferThread(.take(&async.ref), null, 0) catch {}
@@ -807,16 +823,20 @@ pub fn lua_close(self: *File, L: *VM.lua.State) !i32 {
             var node = self.staged.list.first;
             const had = node != null;
             while (node) |n| {
+                node = n.next;
                 const async: *Scheduler.Async = @alignCast(@fieldParentPtr("node", n));
                 const common: *Scheduler.Async.Operation.Common = @ptrCast(@alignCast(&async.op));
                 scheduler.loop.cancel(&common.op.c);
-                node = n.next;
             }
             break :blk had;
         };
 
         if (!L.isyieldable()) {
             // [SYNC]
+            if (self.staged.list.first != null) {
+                self.mode = .{ .owned = false, .pending_close = true };
+                return 0;
+            }
             self.mode = .closed;
             self.file.close(Zune.io());
             return 0;
@@ -854,9 +874,8 @@ pub fn lua_close(self: *File, L: *VM.lua.State) !i32 {
 
 pub fn __dtor(L: *VM.lua.State, self: *File) void {
     _ = L;
-    if (self.mode.isOpen() and self.mode.owned) {
+    if (self.mode.isOpen() and self.mode.owned)
         self.file.close(Zune.io());
-    }
 }
 
 pub fn to(L: *VM.lua.State, idx: i32) ?*File {

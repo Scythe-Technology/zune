@@ -255,7 +255,7 @@ pub const InotifyImpl = struct {
                     continue;
                 queueJoined(self, allocator, node.path, name, bit.kind);
             }
-            if (mask & IN.CREATE != 0 and mask & IN.ISDIR != 0 and node.recursive)
+            if (mask & (IN.CREATE | IN.MOVED_TO) != 0 and mask & IN.ISDIR != 0 and node.recursive)
                 addChild(self, allocator, idx, name);
         }
 
@@ -780,12 +780,46 @@ pub const WindowsImpl = struct {
     }
 
     pub fn add(self: *WindowsImpl, allocator: Allocator, path: []const u8, opts: AddOptions) !void {
-        return addUser(self, allocator, path, opts);
+        const real = try realPathAlloc(allocator, path);
+        self.lock();
+        defer self.unlock();
+        _ = try addNode(self, allocator, .{
+            .path = real,
+            .user = true,
+            .recursive = opts.recursive,
+            .owner = null,
+            .parent = null,
+        });
     }
 
     pub fn remove(self: *WindowsImpl, allocator: Allocator, path: []const u8) !void {
-        const found = try findUser(self, allocator, path);
-        self.destroyNode(allocator, found);
+        const trimmed = trimPath(path);
+        if (trimmed.len == 0)
+            return error.NotWatching;
+
+        const node: *Node = blk: {
+            self.lock();
+            if (self.lookupLiveUserLocked(trimmed)) |found| {
+                self.beginDestroyLocked(found);
+                self.unlock();
+                break :blk found;
+            }
+            self.unlock();
+
+            const real = realPathAlloc(allocator, trimmed) catch return error.NotWatching;
+            defer allocator.free(real);
+
+            self.lock();
+            const found = self.lookupLiveUserLocked(real) orelse {
+                self.unlock();
+                return error.NotWatching;
+            };
+            self.beginDestroyLocked(found);
+            self.unlock();
+            break :blk found;
+        };
+
+        self.finishDestroyNode(allocator, node);
     }
 
     pub fn drain(_: *WindowsImpl, _: Allocator) !void {}
@@ -797,6 +831,8 @@ pub const WindowsImpl = struct {
     }
 
     pub fn arm(self: *WindowsImpl, allocator: Allocator, node: *Node) !void {
+        try self.ensureThread();
+
         const handle = try openDirHandle(node.path);
         errdefer std.os.windows.CloseHandle(handle);
         const port = WinApi.CreateIoCompletionPort(
@@ -812,16 +848,11 @@ pub const WindowsImpl = struct {
         node.handle = handle;
         node.buffer = buf;
         errdefer {
-            if (node.inflight) {
-                _ = WinApi.CancelIoEx(handle, &node.overlapped);
-                node.inflight = false;
-            }
             node.handle = null;
             node.buffer = &.{};
         }
 
         try issueRead(node);
-        try self.ensureThread();
     }
 
     pub fn disarm(_: *WindowsImpl, _: *Node, _: bool) void {}
@@ -865,20 +896,24 @@ pub const WindowsImpl = struct {
         self.thread = try std.Thread.spawn(.{}, iocpMain, .{self});
     }
 
-    fn destroyNode(self: *WindowsImpl, allocator: Allocator, node: *Node) void {
-        const idx = node.index;
-        self.lock();
-        if (nodeAt(self, idx) != node or !node.alive) {
-            self.unlock();
-            return;
-        }
+    fn lookupLiveUserLocked(self: *WindowsImpl, key: []const u8) ?*Node {
+        const idx = self.by_path.get(key) orelse return null;
+        const found = nodeAt(self, idx) orelse return null;
+        if (!found.user or !found.alive)
+            return null;
+        return found;
+    }
+
+    fn beginDestroyLocked(self: *WindowsImpl, node: *Node) void {
         node.alive = false;
         node.suppress_death = true;
         unlinkPath(self, node);
         if (node.handle) |handle|
             _ = WinApi.CancelIoEx(handle, &node.overlapped);
-        self.unlock();
+    }
 
+    fn finishDestroyNode(self: *WindowsImpl, allocator: Allocator, node: *Node) void {
+        const idx = node.index;
         while (true) {
             self.lock();
             if (nodeAt(self, idx) != node) {
@@ -989,7 +1024,7 @@ pub const WindowsImpl = struct {
             const base = node.buffer[offset..];
             const hdr: *align(1) const Notify = @ptrCast(base.ptr);
             const name_end = offset + @sizeOf(Notify) + hdr.name_len;
-            if (name_end > node.buffer.len)
+            if (name_end > nbytes or name_end > node.buffer.len)
                 break;
             const name_u8 = node.buffer[offset + @sizeOf(Notify) .. name_end];
             if (name_u8.len % 2 == 0) {

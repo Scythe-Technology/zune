@@ -35,16 +35,16 @@ Copyright (c) Zig contributors
 Same license as zune.
 
 --------------------------------------------------------------------------------
-luau 0.0.0+750
-https://github.com/Scythe-Technology/zig-luau/tree/27ce8a3ff84b225e992023a18e6bc762665ea403
+luau 0.0.0+751
+https://github.com/Scythe-Technology/zig-luau/tree/6ce366ffa7826e28f5dee31a8013fdaec9eeb3ce
 
 LICENSE
 
 Same license as zune.
 
 --------------------------------------------------------------------------------
-luau (upstream) 0.750
-https://github.com/luau-lang/luau/tree/0.750
+luau (upstream) 0.751
+https://github.com/luau-lang/luau/tree/0.751
 
 LICENSE.txt
 
@@ -54,7 +54,7 @@ Same license as zune.
 
 lua_LICENSE.txt
 
-Same license as luau (upstream) 0.750 LICENSE.txt.
+Same license as luau (upstream) 0.751 LICENSE.txt.
 
 --------------------------------------------------------------------------------
 zio 0.20.1
@@ -281,8 +281,8 @@ Copyright (c) 2022 Matthew Hall
 Same license as zune.
 
 --------------------------------------------------------------------------------
-zstd 1.7.0
-https://github.com/Scythe-Technology/zig-zstd/tree/dca74d57cf15063cfca0d23e4c893963da47d76e
+zstd 1.8.0
+https://github.com/Scythe-Technology/zig-zstd/tree/aab4ff5178af81948dd5cf0ad18e4470b012a8f2
 
 LICENSE
 
@@ -323,12 +323,12 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-zstd (upstream) v1.5.7
-https://github.com/facebook/zstd/tree/v1.5.7
+zstd (upstream) v1.6.0
+https://github.com/facebook/zstd/tree/v1.6.0
 
 LICENSE
 
-Same license as zstd 1.7.0 LICENSE-ZSTD.
+Same license as zstd 1.8.0 LICENSE-ZSTD.
 
 COPYING
 

@@ -148,7 +148,6 @@ pub const Parser = struct {
         pub fn char(self: Token) u8 {
             return switch (self) {
                 .Character => |c| c,
-                .String => |s| s[0],
                 else => 0,
             };
         }
@@ -349,15 +348,15 @@ pub const Parser = struct {
                                     const alias = keys[1];
                                     if (!isValidAlias(alias))
                                         return self.failFmt("Invalid alias {s}", .{alias});
-                                    if (opts.overwriteAliases or !config.aliases.contains(alias)) {
+                                    const key = try std.ascii.allocLowerString(allocator, alias);
+                                    if (opts.overwriteAliases or !config.aliases.contains(key)) {
+                                        errdefer allocator.free(key);
                                         const value = switch (self.current) {
                                             .String => |s| s,
                                             .ReservedTrue => "true",
                                             .ReservedFalse => "false",
                                             else => unreachable, // assert
                                         };
-                                        const key = try std.ascii.allocLowerString(allocator, alias);
-                                        errdefer allocator.free(key);
                                         const copy = try allocator.dupe(u8, value);
                                         errdefer allocator.free(copy);
                                         const result = try config.aliases.getOrPut(allocator, key);
@@ -366,7 +365,7 @@ pub const Parser = struct {
                                             allocator.free(result.value_ptr.*);
                                         }
                                         result.value_ptr.* = copy;
-                                    }
+                                    } else allocator.free(key);
                                 } else if (std.mem.eql(u8, keys[0], "lint")) {
                                     // do nothing
                                 } else {
@@ -389,11 +388,6 @@ pub const Parser = struct {
                 } else return self.fail("field key");
             }
         }
-    }
-
-    pub fn deinit(self: *Parser) void {
-        if (self.message) |msg|
-            self.allocator.free(msg);
     }
 };
 

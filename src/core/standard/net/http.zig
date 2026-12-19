@@ -51,6 +51,15 @@ inline fn asU32(comptime s: *const [4]u8) u32 {
     return @bitCast(s.*);
 }
 
+fn hasConnectionClose(value: []const u8) bool {
+    var iter = std.mem.splitScalar(u8, value, ',');
+    while (iter.next()) |part| {
+        if (std.ascii.eqlIgnoreCase(std.mem.trim(u8, part, " \t"), "close"))
+            return true;
+    }
+    return false;
+}
+
 fn parseDecimal(slice: []const u8) ?u64 {
     if (slice.len == 0 or slice.len > 15)
         return null;
@@ -153,14 +162,17 @@ fn parseHeadersTable(
         };
 
         var j = colon_pos + 1;
-        if (j + 1 < size and buf[j] == ' ' and buf[j + 1] != ' ' and buf[j + 1] != '\t') {
+        if (j + 1 < line_limit and buf[j] == ' ' and buf[j + 1] != ' ' and buf[j + 1] != '\t') {
             j += 1;
         } else {
-            while (j < size and (buf[j] == ' ' or buf[j] == '\t'))
+            while (j < line_limit and (buf[j] == ' ' or buf[j] == '\t'))
                 j += 1;
         }
-        if (j >= size)
+        if (j >= line_limit) {
+            if (j - pos >= max_line)
+                return .{ .err = "header too large" };
             return .need_more;
+        }
 
         const value_start = j;
         var value_end: ?usize = null;
@@ -258,6 +270,9 @@ fn parseHeadersTable(
         pos = val_end + 2;
     }
 
+    if (cl_val != .none and te_val != .none)
+        return .{ .err = "conflicting content length and transfer encoding" };
+
     switch (cl_val) {
         .single => |v| {
             const parsed = parseDecimal(v) orelse return .{ .err = "invalid content length" };
@@ -290,10 +305,10 @@ fn parseHeadersTable(
     }
 
     switch (conn_val) {
-        .single => |v| connection_close = std.ascii.eqlIgnoreCase(v, "close"),
+        .single => |v| connection_close = hasConnectionClose(v),
         .merged => {
             if (L.rawgetfield(tbl_idx, "connection") == .String)
-                connection_close = std.ascii.eqlIgnoreCase(L.tolstring(-1) orelse "", "close");
+                connection_close = hasConnectionClose(L.tolstring(-1) orelse "");
             L.pop(1);
         },
         .none => {},
@@ -368,7 +383,35 @@ pub fn lua_parseRequestHead(L: *VM.lua.State) !i32 {
             uri_slice = "*";
             pos += 2;
         },
-        else => return pushErrorResult(L, "invalid request target"),
+        else => {
+            if (!std.mem.eql(u8, method, "CONNECT"))
+                return pushErrorResult(L, "invalid request target");
+            const max_len = @as(usize, max_uri) + 1;
+            const scan_limit = pos + @min(buf.len - pos, max_len);
+            var i = pos;
+            var space: ?usize = null;
+            var has_colon = false;
+            while (i < scan_limit) : (i += 1) {
+                const b = buf[i];
+                if (b == ' ') {
+                    space = i;
+                    break;
+                }
+                if (b < 0x21 or b > 0x7E or b == '\\' or b == '/')
+                    return pushErrorResult(L, "invalid request target");
+                if (b == ':')
+                    has_colon = true;
+            }
+            const sp = space orelse {
+                if (buf.len - pos > max_uri)
+                    return pushErrorResult(L, "URI too large");
+                return pushNeedMore(L);
+            };
+            if (!has_colon or sp == pos)
+                return pushErrorResult(L, "invalid request target");
+            uri_slice = buf[pos..sp];
+            pos = sp + 1;
+        },
     }
 
     if (buf.len - pos < 10)
@@ -447,7 +490,7 @@ pub fn lua_parseResponseHead(L: *VM.lua.State) !i32 {
     if (code < 100 or code > 599)
         return pushErrorResult(L, "invalid status code");
 
-    const reason: ?[]const u8 = if (buf[12] == ' ' and line_end > 13)
+    const reason: ?[]const u8 = if (buf[12] == ' ' and line_end >= 13)
         buf[13..line_end]
     else if (buf[12] == '\r' and line_end == 12)
         null

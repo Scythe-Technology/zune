@@ -50,8 +50,10 @@ fn RequireFinished(comptime track_modules: bool) fn (*RequireContext, *VM.lua.St
                 if (t > 1 or t < 0) {
                     out_err = "module must return one value";
                     break :jmp;
-                } else if (t == 0)
-                    ML.pushnil();
+                } else if (t == 0) {
+                    out_err = "module did not exactly return one value";
+                    break :jmp;
+                }
             } else out_err = "requested module failed to load";
 
             const GL = ML.mainthread();
@@ -104,7 +106,8 @@ fn RequireFinished(comptime track_modules: bool) fn (*RequireContext, *VM.lua.St
                 }
             }
 
-            ML.pop(1);
+            if (out_err == null)
+                ML.pop(1);
 
             for (list.items) |*item|
                 item.deref();
@@ -217,9 +220,11 @@ const RequireNavigatorContext = struct {
                 L.userdata = @ptrCast(@alignCast(@constCast(&time)));
                 L.callbacks().interrupt = struct {
                     fn interrupt(l: *VM.lua.State, _: c_int) callconv(.c) void {
-                        const time_ptr: *const std.Io.Timestamp = @ptrCast(@alignCast(l.userdata));
+                        const time_ptr: *const std.Io.Timestamp = @ptrCast(@alignCast(l.mainthread().userdata));
                         const now = std.Io.Clock.now(.awake, Zune.io());
                         if (time_ptr.compare(.lte, now)) {
+                            if (!(l.checkstack(1) catch false))
+                                @panic("OOM");
                             l.pushlstring("configuration execution timed out") catch @panic("OOM");
                             l.raiseerror();
                         }
@@ -572,10 +577,15 @@ fn ZuneRequire(comptime track_modules: bool) fn (L: *VM.lua.State) anyerror!i32 
                     const t = ML.gettop();
                     if (t > 1) {
                         L.pop(1); // drop: thread
+                        entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
                         entry.value_ptr.* = .@"error";
                         return L.Zerror("module must return one value");
-                    } else if (t == 0)
+                    } else if (t == 0) {
+                        L.pop(1); // drop: thread
+                        entry = REQUIRE_MAP.getEntry(script_path) orelse unreachable;
+                        entry.value_ptr.* = .@"error";
                         return L.Zerror("module did not exactly return one value");
+                    }
                 },
                 .Yield => {
                     {

@@ -33,6 +33,7 @@ pub fn lua_create(L: *VM.lua.State) !i32 {
         error.OutOfMemory => return err,
         else => return L.Zerrorf("invalid regex pattern at byte {d}: {s}", .{ pos, @errorName(err) }),
     };
+    errdefer r.deinit();
     _ = try Regex.create(L, r);
     return 1;
 }

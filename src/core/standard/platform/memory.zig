@@ -18,7 +18,7 @@ pub fn getTotalSystemMemory() SystemMemoryError!u64 {
             if (std.os.linux.errno(result) != .SUCCESS) {
                 return error.UnknownTotalSystemMemory;
             }
-            return info.totalram * info.mem_unit;
+            return @as(u64, info.totalram) * info.mem_unit;
         },
         .freebsd => {
             var physmem: c_ulong = undefined;
@@ -104,7 +104,7 @@ pub fn getFreeMemory() SystemMemoryError!u64 {
             if (std.os.linux.errno(result) != .SUCCESS) {
                 return error.UnknownFreeSystemMemory;
             }
-            return info.freeram * info.mem_unit;
+            return @as(u64, info.freeram) * info.mem_unit;
         },
         .freebsd => {
             var free: c_int = undefined;
@@ -192,17 +192,26 @@ pub fn getFreeMemory() SystemMemoryError!u64 {
             return @as(u64, stats.free_count + stats.inactive_count) * std.heap.pageSize();
         },
         .windows => {
-            var sbi: windows.SYSTEM.BASIC_INFORMATION = undefined;
-            const rc = windows.ntdll.NtQuerySystemInformation(
-                .Basic,
-                &sbi,
-                @sizeOf(windows.SYSTEM.BASIC_INFORMATION),
-                null,
-            );
-            if (rc != .SUCCESS) {
+            const MemoryStatusEx = extern struct {
+                dwLength: windows.DWORD,
+                dwMemoryLoad: windows.DWORD,
+                ullTotalPhys: u64,
+                ullAvailPhys: u64,
+                ullTotalPageFile: u64,
+                ullAvailPageFile: u64,
+                ullTotalVirtual: u64,
+                ullAvailVirtual: u64,
+                ullAvailExtendedVirtual: u64,
+            };
+            const WinApi = struct {
+                extern "kernel32" fn GlobalMemoryStatusEx(lpBuffer: *MemoryStatusEx) callconv(.winapi) windows.BOOL;
+            };
+            var status: MemoryStatusEx = std.mem.zeroes(MemoryStatusEx);
+            status.dwLength = @sizeOf(MemoryStatusEx);
+            if (WinApi.GlobalMemoryStatusEx(&status) == .FALSE) {
                 return error.UnknownFreeSystemMemory;
             }
-            return @as(u64, sbi.NumberOfPhysicalPages) * sbi.PageSize;
+            return status.ullAvailPhys;
         },
         else => return error.UnknownFreeSystemMemory,
     }

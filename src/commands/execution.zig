@@ -39,6 +39,7 @@ fn getFile(
             error.RedundantFileExtension => return error.FileNotFound,
             else => return err,
         } orelse return error.FileNotFound;
+        defer result.val.handle.close(Zune.io());
         var reader = result.val.handle.reader(Zune.io(), &.{});
         maybe_content = try reader.interface.allocRemaining(allocator, .unlimited);
         maybe_src = try std.mem.concatWithSentinel(allocator, u8, &.{ path, result.ext.ext }, 0);
@@ -147,7 +148,7 @@ fn cmdRun(allocator: std.mem.Allocator, args: []const [:0]const u8) !void {
                     };
                     Zune.State.options.runtime.luau.coverage_level = level;
                 } else Zune.quitMsg("<red>error<clear>: invalid coverage level, usage: -c<<N>>\n", .{}),
-                '-' => if (std.mem.startsWith(u8, flag, "--profile")) {
+                '-' => if (std.mem.eql(u8, flag, "--profile") or std.mem.startsWith(u8, flag, "--profile=")) {
                     PROFILER = 10000;
                     if (flag.len > 10 and flag[9] == '=') {
                         const level = try std.fmt.parseInt(u64, flag[10..], 10);

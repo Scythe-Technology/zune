@@ -29,13 +29,20 @@ staged: Scheduler.Async.Staged = .{},
 ref: Scripting.CountedReference = .{},
 waiters: std.ArrayList(Scheduler.ThreadRef) = .empty,
 
-stdin: ?std.Io.File = null,
-stdout: ?std.Io.File = null,
-stderr: ?std.Io.File = null,
-
 stdin_file: Scripting.ValueReference(*VM.lstate.GCObject) = .empty,
 stdout_file: Scripting.ValueReference(*VM.lstate.GCObject) = .empty,
 stderr_file: Scripting.ValueReference(*VM.lstate.GCObject) = .empty,
+
+fn windows_closeHandles(self: *Child) void {
+    if (comptime builtin.os.tag != .windows)
+        return;
+    if (self.child.id) |handle| {
+        std.os.windows.CloseHandle(handle);
+        self.child.id = null;
+        std.os.windows.CloseHandle(self.child.thread_handle);
+        self.child.thread_handle = undefined;
+    }
+}
 
 pub fn lua_direct_stdin(self: *Child, res: *VM.lobject.TValue) void {
     if (!self.stdin_file.valid())
@@ -60,7 +67,12 @@ pub fn lua_direct_stderr(self: *Child, res: *VM.lobject.TValue) void {
 
 pub fn lua_direct_pid(self: *Child, res: *VM.lobject.TValue) void {
     res.setnvalue(@floatFromInt(switch (comptime builtin.os.tag) {
-        .windows => @intFromPtr(self.child.id),
+        .windows => if (self.child.id) |handle| blk: {
+            const WinApi = struct {
+                extern "kernel32" fn GetProcessId(Process: std.os.windows.HANDLE) callconv(.winapi) std.os.windows.DWORD;
+            };
+            break :blk WinApi.GetProcessId(handle);
+        } else 0,
         .wasi => 0,
         else => self.child.id orelse 0,
     }));
@@ -116,6 +128,7 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
                     },
                 };
             }
+            proc.windows_closeHandles();
 
             if (L.status() == .Yield) {
                 proc.pushStatus(L) catch |err| std.debug.panic("{}", .{err});
@@ -159,6 +172,10 @@ fn waitSync(self: *Child) void {
             self.status = .{ .error_code = 3 };
         return;
     };
+    if (comptime builtin.os.tag == .windows) {
+        self.child.id = proc.id;
+        self.child.thread_handle = proc.thread_handle;
+    }
     if (self.status == .none) {
         self.status = switch (term) {
             .exited => |code| .{ .exited = .{ .code = code } },
@@ -290,31 +307,47 @@ pub fn __dtor(L: *VM.lua.State, self: *Child) void {
     self.stdin_file.deref(L);
     self.stdout_file.deref(L);
     self.stderr_file.deref(L);
+    self.windows_closeHandles();
 }
 
 pub fn create(L: *VM.lua.State, child: std.process.Child) !void {
-    const self = try L.newuserdatataggedwithmetatable(Child, OBJECT_TAG);
+    var stdin: ?*File = null;
+    var stdout: ?*File = null;
+    var stderr: ?*File = null;
 
-    self.* = .{
-        .child = child,
-    };
+    var stdin_file: Scripting.ValueReference(*VM.lstate.GCObject) = .empty;
+    errdefer stdin_file.deref(L);
+    var stdout_file: Scripting.ValueReference(*VM.lstate.GCObject) = .empty;
+    errdefer stdout_file.deref(L);
+    var stderr_file: Scripting.ValueReference(*VM.lstate.GCObject) = .empty;
+    errdefer stderr_file.deref(L);
 
     if (child.stdin) |file| {
-        _ = try File.create(L, file, .Pipe, .{ .write = true });
-        self.stdin_file = .init(L, -1, VM.lapi.index2addr(L, -1).gcvalue());
-        self.stdin = file;
+        stdin = try File.create(L, file, .Pipe, .{ .write = true, .owned = false });
+        stdin_file = .init(L, -1, VM.lapi.index2addr(L, -1).gcvalue());
         L.pop(1);
     }
     if (child.stdout) |file| {
-        _ = try File.create(L, file, .Pipe, .{ .read = true });
-        self.stdout_file = .init(L, -1, VM.lapi.index2addr(L, -1).gcvalue());
-        self.stdout = file;
+        stdout = try File.create(L, file, .Pipe, .{ .read = true, .owned = false });
+        stdout_file = .init(L, -1, VM.lapi.index2addr(L, -1).gcvalue());
         L.pop(1);
     }
     if (child.stderr) |file| {
-        _ = try File.create(L, file, .Pipe, .{ .read = true });
-        self.stderr_file = .init(L, -1, VM.lapi.index2addr(L, -1).gcvalue());
-        self.stderr = file;
+        stderr = try File.create(L, file, .Pipe, .{ .read = true, .owned = false });
+        stderr_file = .init(L, -1, VM.lapi.index2addr(L, -1).gcvalue());
         L.pop(1);
     }
+
+    const self = try L.newuserdatataggedwithmetatable(Child, OBJECT_TAG);
+
+    if (stdin) |f| f.mode.owned = true;
+    if (stdout) |f| f.mode.owned = true;
+    if (stderr) |f| f.mode.owned = true;
+
+    self.* = .{
+        .child = child,
+        .stdin_file = stdin_file,
+        .stdout_file = stdout_file,
+        .stderr_file = stderr_file,
+    };
 }

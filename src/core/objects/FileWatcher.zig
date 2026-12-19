@@ -23,14 +23,17 @@ pub fn PlatformSupported() ?Zune.PlatformSupportKind {
     };
 }
 
-const Waiter = if (builtin.os.tag == .windows) zio.ev.Async else zio.ev.PipePoll;
+const State = enum {
+    open,
+    closing,
+    closed,
+};
 
 watcher: Watcher = undefined,
-closed: bool = false,
-armed: bool = false,
-waiter: Waiter = undefined,
+state: State = .open,
 staged: Scheduler.Async.Staged = .{},
 ref: Scripting.CountedReference = .{},
+wake_mutex: if (builtin.os.tag == .windows) std.Io.Mutex else void = if (builtin.os.tag == .windows) .init else {},
 
 fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
     const async: *Scheduler.Async = Scheduler.Async.fromCompletion(completion);
@@ -41,14 +44,30 @@ fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
     const L = async.ref.value;
 
     const watcher: *FileWatcher = @ptrCast(@alignCast(completion.userdata));
+    defer watcher.ref.deref(L);
 
-    watcher.ref.deref(L);
-    watcher.staged.remove(async);
+    if (comptime builtin.os.tag == .windows) {
+        watcher.wake_mutex.lockUncancelable(Zune.io());
+        watcher.staged.remove(async);
+        watcher.wake_mutex.unlock(Zune.io());
+    } else {
+        watcher.staged.remove(async);
+    }
 
     switch (async.op) {
         inline .async,
         .pipe_poll,
         => |*e| {
+            if (watcher.state == .closing) {
+                if (watcher.staged.list.first == null) {
+                    watcher.state = .closed;
+                    watcher.watcher.deinit(allocator);
+                }
+                if (L.status() != .Yield)
+                    return;
+                return Scheduler.resumeStateError(L, null, error.Canceled) catch {};
+            }
+
             if (L.status() != .Yield)
                 return;
 
@@ -75,7 +94,13 @@ fn startAsync(self: *FileWatcher, async: *Scheduler.Async, L: *VM.lua.State, sch
     common.op.c.userdata = @ptrCast(@alignCast(self));
     common.op.c.callback = asyncCallback;
 
-    self.staged.append(async);
+    if (comptime builtin.os.tag == .windows) {
+        self.wake_mutex.lockUncancelable(Zune.io());
+        self.staged.append(async);
+        self.wake_mutex.unlock(Zune.io());
+    } else {
+        self.staged.append(async);
+    }
     scheduler.loop.add(&common.op.c);
 }
 
@@ -88,7 +113,7 @@ fn pushEvent(self: *FileWatcher, L: *VM.lua.State, allocator: std.mem.Allocator)
 }
 
 pub fn lua_add(self: *FileWatcher, L: *VM.lua.State) !i32 {
-    if (self.closed)
+    if (self.state != .open)
         return L.Zerror("stopped");
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
     const recursive = try L.Zcheckvalue(?bool, 3, null);
@@ -102,7 +127,7 @@ pub fn lua_add(self: *FileWatcher, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_remove(self: *FileWatcher, L: *VM.lua.State) !i32 {
-    if (self.closed)
+    if (self.state != .open)
         return L.Zerror("stopped");
     const path = try L.Zcheckvalue([:0]const u8, 2, null);
     self.watcher.remove(Scheduler.fromState(L).allocator(), path) catch |err| {
@@ -114,7 +139,7 @@ pub fn lua_remove(self: *FileWatcher, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_drain(self: *FileWatcher, L: *VM.lua.State) !i32 {
-    if (self.closed)
+    if (self.state != .open)
         return L.Zerror("stopped");
     const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
@@ -125,7 +150,7 @@ pub fn lua_drain(self: *FileWatcher, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_next(self: *FileWatcher, L: *VM.lua.State) !i32 {
-    if (self.closed) {
+    if (self.state != .open) {
         L.pushnil();
         return 1;
     }
@@ -160,34 +185,38 @@ pub fn lua_next(self: *FileWatcher, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_stop(self: *FileWatcher, L: *VM.lua.State) !i32 {
-    if (self.closed)
+    if (self.state != .open)
         return 0;
-    self.closed = true;
 
     const scheduler = Scheduler.fromState(L);
 
-    {
-        var node = self.staged.list.first;
-        while (node) |n| {
-            const async: *Scheduler.Async = @alignCast(@fieldParentPtr("node", n));
-            const common: *Scheduler.Async.Operation.Common = @ptrCast(@alignCast(&async.op));
-            scheduler.loop.cancel(&common.op.c);
-            node = n.next;
-        }
+    if (self.staged.list.first == null) {
+        self.state = .closed;
+        self.watcher.deinit(scheduler.allocator());
+        return 0;
     }
 
-    self.watcher.deinit(scheduler.allocator());
+    self.state = .closing;
+    var node = self.staged.list.first;
+    while (node) |n| {
+        node = n.next;
+        const async: *Scheduler.Async = @alignCast(@fieldParentPtr("node", n));
+        const common: *Scheduler.Async.Operation.Common = @ptrCast(@alignCast(&async.op));
+        scheduler.loop.cancel(&common.op.c);
+    }
 
     return 0;
 }
 
 pub fn __dtor(L: *VM.lua.State, self: *FileWatcher) void {
-    if (!self.closed)
+    if (self.state != .closed)
         self.watcher.deinit(Scheduler.fromState(L).allocator());
 }
 
 fn windows_wakeNotify(ctx: *anyopaque) void {
     const self: *FileWatcher = @ptrCast(@alignCast(ctx));
+    self.wake_mutex.lockUncancelable(Zune.io());
+    defer self.wake_mutex.unlock(Zune.io());
     var node = self.staged.list.first;
     while (node) |n| {
         const async: *Scheduler.Async = @alignCast(@fieldParentPtr("node", n));
@@ -204,9 +233,12 @@ fn windows_wakeNotify(ctx: *anyopaque) void {
 pub fn create(L: *VM.lua.State) !*FileWatcher {
     const scheduler = Scheduler.fromState(L);
     const allocator = scheduler.allocator();
+    var watcher = try Watcher.init(allocator);
+    errdefer watcher.deinit(allocator);
+
     const ptr = try L.newuserdatataggedwithmetatable(FileWatcher, OBJECT_TAG);
     ptr.* = .{
-        .watcher = try Watcher.init(allocator),
+        .watcher = watcher,
     };
     if (comptime builtin.os.tag == .windows) {
         ptr.watcher.setWake(ptr, windows_wakeNotify);

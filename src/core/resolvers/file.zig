@@ -124,6 +124,7 @@ pub fn searchLuauFile(buf: []u8, dir: std.Io.Dir, fileName: []const u8) !SearchR
     var results: SearchResult = .{
         .results = undefined,
     };
+    errdefer results.deinit();
 
     const ext_buf = buf[fileName.len..];
 

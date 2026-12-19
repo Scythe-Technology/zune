@@ -12,6 +12,14 @@ const VM = luau.VM;
 
 pub const LIB_NAME = "task";
 
+const MAX_SLEEP_SECONDS: f64 = 1e12;
+
+fn checkSleepTime(L: *VM.lua.State, time: f64) !f64 {
+    if (!std.math.isFinite(time) or time > MAX_SLEEP_SECONDS)
+        return L.Zerror("invalid duration");
+    return @max(time, 0);
+}
+
 pub fn lua_wait(L: *VM.lua.State) !i32 {
     if (!L.isyieldable())
         return L.Zerror("attempt to yield across metamethod/C-call boundary");
@@ -19,7 +27,7 @@ pub fn lua_wait(L: *VM.lua.State) !i32 {
     if (task_state != .none)
         return L.Zerrorf("cannot call task.wait on a thread that is already '{s}' in the task library", .{@tagName(task_state)});
     const scheduler = Scheduler.fromState(L);
-    const time = L.tonumber(1) orelse 0;
+    const time = try checkSleepTime(L, try L.Zcheckvalue(?f64, 1, null) orelse 0);
 
     scheduler.sleepThread(L, null, time, 0, true);
 
@@ -134,7 +142,7 @@ pub fn lua_defer(L: *VM.lua.State) !i32 {
 
 pub fn lua_delay(L: *VM.lua.State) !i32 {
     const scheduler = Scheduler.fromState(L);
-    const time = L.Lchecknumber(1);
+    const time = try checkSleepTime(L, try L.Zcheckvalue(f64, 1, null));
     const fn_type = L.typeOf(2);
     if (fn_type != .Function and fn_type != .Thread)
         return L.Zerror("expected function or thread");
@@ -181,7 +189,7 @@ pub fn lua_delay(L: *VM.lua.State) !i32 {
 
 pub fn lua_limit(L: *VM.lua.State) !i32 {
     const seconds = L.Lchecknumber(1);
-    if (!(seconds > 0))
+    if (!std.math.isFinite(seconds) or !(seconds > 0))
         return L.Zerror("invalid timeout");
 
     const fn_type = L.typeOf(2);
@@ -233,7 +241,7 @@ pub fn lua_count(L: *VM.lua.State) !i32 {
     var out: i32 = 0;
 
     for (kind) |c| {
-        if (out > 4)
+        if (out >= 4)
             return L.Zerror("too many kinds (maximum 4)");
         switch (c) {
             's' => {

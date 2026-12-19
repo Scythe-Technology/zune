@@ -249,8 +249,8 @@ fn writeHello(writer: *std.Io.Writer, mode: Mode) void {
 pub const Session = struct {
     server: ?std.Io.net.Server = null,
     stream: ?std.Io.net.Stream = null,
-    stream_id: u32 = 0,
-    read_id: u32 = 0,
+    stream_id: std.atomic.Value(u32) = .init(0),
+    read_id: std.atomic.Value(u32) = .init(0),
     reader: ?std.Io.Future(void) = null,
     allocator: std.mem.Allocator = undefined,
     inbox: std.ArrayList(u8) = .empty,
@@ -267,11 +267,11 @@ pub const Session = struct {
     wake_ctx: *anyopaque = undefined,
     wake_fn: ?*const fn (*anyopaque) void = null,
     mode: Mode = .run,
-    state: State = .closed,
+    state: std.atomic.Value(State) = .init(.closed),
 
     snapshot_sequence: std.atomic.Value(u32) = .init(0),
 
-    pub const State = enum {
+    pub const State = enum(u8) {
         configured,
         running,
         paused,
@@ -288,11 +288,11 @@ pub const Session = struct {
         const address = try std.Io.net.IpAddress.parseIp4("127.0.0.1", port);
         const stream = try address.connect(Zune.io(), .{ .mode = .stream });
         self.stream = stream;
-        self.state = if (mode == .debug) .configured else .running;
+        self.state.store(if (mode == .debug) .configured else .running, .release);
         errdefer {
             stream.close(Zune.io());
             self.stream = null;
-            self.state = .closed;
+            self.state.store(.closed, .release);
         }
         self.reader = try Zune.io().concurrent(receive, .{self});
     }
@@ -305,7 +305,7 @@ pub const Session = struct {
 
         const address = try std.Io.net.IpAddress.parseIp4("127.0.0.1", port);
         self.server = try address.listen(Zune.io(), .{ .reuse_address = true });
-        self.state = .running;
+        self.state.store(.running, .release);
     }
 
     pub fn startAccept(self: *Session) !void {
@@ -318,9 +318,8 @@ pub const Session = struct {
     }
 
     pub fn deinit(self: *Session) void {
-        if (self.state == .closed)
+        if (self.state.swap(.closed, .acq_rel) == .closed)
             return;
-        self.state = .closed;
         self.clearWake();
 
         self.send_mutex.lockUncancelable(Zune.io());
@@ -397,7 +396,7 @@ pub const Session = struct {
 
     fn takeLocked(self: *Session, allocator: std.mem.Allocator, total: usize) !Frame {
         const frame = try extractFrame(allocator, self.inbox.items[self.inbox_at..][0..total]);
-        self.read_id = self.stream_id;
+        self.read_id.store(self.stream_id.load(.acquire), .release);
         self.consume(total);
         return frame;
     }
@@ -437,7 +436,7 @@ pub const Session = struct {
     pub fn takePause(self: *Session, allocator: std.mem.Allocator, runtime_id: u32) !?Frame {
         self.inbox_mutex.lockUncancelable(Zune.io());
         defer self.inbox_mutex.unlock(Zune.io());
-        if (self.state != .running)
+        if (self.state.load(.acquire) != .running)
             return null;
 
         var offset = self.inbox_at;
@@ -459,6 +458,8 @@ pub const Session = struct {
             }
             offset += total;
         }
+        if (self.pump_error) |err|
+            return err;
         return null;
     }
 
@@ -532,7 +533,7 @@ pub const Session = struct {
         self.inbox.clearRetainingCapacity();
         self.inbox_at = 0;
         self.pump_error = null;
-        self.stream_id +%= 1;
+        _ = self.stream_id.fetchAdd(1, .acq_rel);
         self.inbox_mutex.unlock(Zune.io());
 
         self.stream = client;
@@ -659,7 +660,7 @@ pub const Session = struct {
             self.send_mutex.unlock(Zune.io());
             return;
         };
-        if (self.server != null and request_id != 0 and self.stream_id != self.read_id) {
+        if (self.server != null and request_id != 0 and self.stream_id.load(.acquire) != self.read_id.load(.acquire)) {
             self.send_mutex.unlock(Zune.io());
             return;
         }
@@ -706,8 +707,8 @@ pub const Session = struct {
         var payload: [@sizeOf(i32)]u8 = undefined;
         std.mem.writeInt(i32, &payload, status, .little);
         self.send(.exited, 0, &payload);
-        if (self.state != .closed)
-            self.state = .exited;
+        if (self.state.load(.acquire) != .closed)
+            self.state.store(.exited, .release);
     }
 
     pub fn nextSnapshotSequence(self: *Session) u32 {

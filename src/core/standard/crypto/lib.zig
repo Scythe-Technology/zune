@@ -26,6 +26,7 @@ pub fn lua_createHash(L: *VM.lua.State) !i32 {
     errdefer allocator.rawFree(state, .fromByteUnits(algo.alignment()), @returnAddress());
 
     const extra = if (secret != null) try allocator.alloc(u8, block_length) else null;
+    errdefer if (extra) |e| allocator.free(e);
 
     algo.init(state);
 
@@ -44,7 +45,7 @@ pub fn lua_createHash(L: *VM.lua.State) !i32 {
             @memcpy(scratch[0..s.len], s);
             @memset(scratch[s.len..block_length], 0);
         } else {
-            @memcpy(&scratch, s);
+            @memcpy(scratch[0..block_length], s);
         }
         // Normalize key length to block size of hash
         for (extra.?, 0..) |*b, i| {

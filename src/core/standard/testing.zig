@@ -54,18 +54,19 @@ fn freeRefTrace(allocator: std.mem.Allocator, index: usize) void {
 }
 
 fn ignoreIntentRef(index: usize) bool {
-    const cached = Zune.standard.libraries.io.cachedCwdRegistryId() orelse return false;
-    return index == @as(usize, @intCast(cached)) or (COMPLETE_LUA != null and @as(usize, @intCast(COMPLETE_LUA.?.ref.id)) == index);
+    const cached = Zune.standard.libraries.io.cachedCwdRegistryId();
+    return (cached != null and index == @as(usize, @intCast(cached.?))) or (COMPLETE_LUA != null and @as(usize, @intCast(COMPLETE_LUA.?.ref.id)) == index);
 }
 
 fn stepCheckLeakedReferences(L: *VM.lua.State) void {
     const allocator = Scheduler.fromState(L).allocator();
 
     L.pushvalue(VM.lua.REGISTRYINDEX);
+    defer L.pop(1);
 
     const references: usize = @intCast(L.objlen(-1));
 
-    for (1..references) |index| {
+    for (1..references + 1) |index| {
         const store_index = index - 1;
         if (ignoreIntentRef(index)) {
             freeRefTrace(allocator, store_index);
@@ -86,10 +87,11 @@ pub fn impl_stepCheckReferences(L: *VM.lua.State) !i32 {
     const allocator = Scheduler.fromState(L).allocator();
 
     L.pushvalue(VM.lua.REGISTRYINDEX);
+    defer L.pop(1);
 
     const references: usize = @intCast(L.objlen(-1));
 
-    for (1..references) |index| {
+    for (1..references + 1) |index| {
         const store_index = index - 1;
         if (ignoreIntentRef(index)) {
             freeRefTrace(allocator, store_index);
@@ -220,6 +222,8 @@ pub fn lua_onComplete(L: *VM.lua.State) !i32 {
     if (Zune.State.main_thread_id) |id|
         if (id != std.Thread.getCurrentId())
             return L.Zerror("function can only be called in the main thread");
+    if (COMPLETE_LUA) |*handler|
+        handler.ref.deref(handler.state);
     COMPLETE_LUA = .{ .state = L.mainthread(), .ref = .init(L, 1) };
     return 0;
 }

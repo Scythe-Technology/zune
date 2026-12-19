@@ -6,11 +6,7 @@ const Zune = @import("zune");
 const Scheduler = Zune.Runtime.Scheduler;
 const Scripting = Zune.Runtime.Scripting;
 
-const Stream = Zune.objects.Stream;
-
 const VM = luau.VM;
-
-const hash = std.crypto.hash;
 
 const BufferArray = @This();
 
@@ -210,10 +206,10 @@ pub fn lua_clear(self: *BufferArray, L: *VM.lua.State) !i32 {
 pub fn lua_dupe(self: *BufferArray, L: *VM.lua.State) !i32 {
     const allocator = Scheduler.fromState(L).allocator();
 
+    var array_list: std.ArrayList(u8) = try self.buf.clone(allocator);
+    errdefer array_list.deinit(allocator);
+
     const copy = try L.newuserdatataggedwithmetatable(BufferArray, BufferArray.OBJECT_TAG);
-
-    const array_list: std.ArrayList(u8) = try self.buf.clone(allocator);
-
     copy.* = .{
         .alloc = allocator,
         .buf = array_list,
