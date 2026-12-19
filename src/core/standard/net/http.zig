@@ -51,6 +51,15 @@ inline fn asU32(comptime s: *const [4]u8) u32 {
     return @bitCast(s.*);
 }
 
+fn hasConnectionClose(value: []const u8) bool {
+    var iter = std.mem.splitScalar(u8, value, ',');
+    while (iter.next()) |part| {
+        if (std.ascii.eqlIgnoreCase(std.mem.trim(u8, part, " \t"), "close"))
+            return true;
+    }
+    return false;
+}
+
 fn parseDecimal(slice: []const u8) ?u64 {
     if (slice.len == 0 or slice.len > 15)
         return null;
@@ -296,10 +305,10 @@ fn parseHeadersTable(
     }
 
     switch (conn_val) {
-        .single => |v| connection_close = std.ascii.eqlIgnoreCase(v, "close"),
+        .single => |v| connection_close = hasConnectionClose(v),
         .merged => {
             if (L.rawgetfield(tbl_idx, "connection") == .String)
-                connection_close = std.ascii.eqlIgnoreCase(L.tolstring(-1) orelse "", "close");
+                connection_close = hasConnectionClose(L.tolstring(-1) orelse "");
             L.pop(1);
         },
         .none => {},
@@ -374,7 +383,35 @@ pub fn lua_parseRequestHead(L: *VM.lua.State) !i32 {
             uri_slice = "*";
             pos += 2;
         },
-        else => return pushErrorResult(L, "invalid request target"),
+        else => {
+            if (!std.mem.eql(u8, method, "CONNECT"))
+                return pushErrorResult(L, "invalid request target");
+            const max_len = @as(usize, max_uri) + 1;
+            const scan_limit = pos + @min(buf.len - pos, max_len);
+            var i = pos;
+            var space: ?usize = null;
+            var has_colon = false;
+            while (i < scan_limit) : (i += 1) {
+                const b = buf[i];
+                if (b == ' ') {
+                    space = i;
+                    break;
+                }
+                if (b < 0x21 or b > 0x7E or b == '\\' or b == '/')
+                    return pushErrorResult(L, "invalid request target");
+                if (b == ':')
+                    has_colon = true;
+            }
+            const sp = space orelse {
+                if (buf.len - pos > max_uri)
+                    return pushErrorResult(L, "URI too large");
+                return pushNeedMore(L);
+            };
+            if (!has_colon or sp == pos)
+                return pushErrorResult(L, "invalid request target");
+            uri_slice = buf[pos..sp];
+            pos = sp + 1;
+        },
     }
 
     if (buf.len - pos < 10)
