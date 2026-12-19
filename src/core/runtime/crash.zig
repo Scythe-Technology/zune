@@ -6,8 +6,6 @@ const Zune = @import("zune");
 
 const Runtime = Zune.Runtime;
 
-const Scheduler = Runtime.Scheduler;
-
 const VM = luau.VM;
 
 const SegfaultCase = enum {
@@ -23,13 +21,23 @@ const SegfaultCase = enum {
 };
 
 fn dumpLuauStackTrace(L: *VM.lua.State, stderr: *std.Io.Writer) !void {
-    const allocator = Scheduler.fromState(L).allocator();
-
-    var list = try Runtime.Debug.getStackTrace(L, allocator, 0, null);
-    defer list.deinit(allocator);
-    defer Runtime.Debug.freeStackTrace(allocator, list.items);
-
-    try Runtime.Debug.dumpStackTrace(stderr, list.items, .first);
+    var stack: [64]Runtime.Debug.StackInfo = undefined;
+    var count: usize = 0;
+    var level: i32 = 0;
+    var ar: VM.lua.Debug = .{ .ssbuf = undefined };
+    while (count < stack.len and L.getinfo(level, "sln", &ar)) : (level += 1) {
+        if (ar.what != .lua)
+            continue;
+        stack[count] = .{
+            .what = ar.what,
+            .name = ar.name,
+            .source = ar.source,
+            .source_line = ar.linedefined,
+            .current_line = ar.currentline,
+        };
+        count += 1;
+    }
+    try Runtime.Debug.dumpStackTrace(stderr, stack[0..count], .first);
 }
 
 fn dumpSegfaultInfo(case: SegfaultCase, addr: usize, stderr: *std.Io.Writer) !void {
@@ -49,7 +57,8 @@ fn dumpSegfaultInfo(case: SegfaultCase, addr: usize, stderr: *std.Io.Writer) !vo
             if (Zune.State.bundle) |b|
                 if (b.mode.compiled == .release)
                     break :jmp;
-            try dumpLuauStackTrace(L, stderr);
+            if (case != .StackOverflow)
+                try dumpLuauStackTrace(L, stderr);
         }
         try Runtime.Debug.writerPrint(stderr, "\n<yellow>cause<clear>: This is most likely caused by the loaded external module.\n\n", .{});
     } else {
@@ -58,7 +67,8 @@ fn dumpSegfaultInfo(case: SegfaultCase, addr: usize, stderr: *std.Io.Writer) !vo
                 if (Zune.State.bundle) |b|
                     if (b.mode.compiled == .release)
                         break :jmp;
-                try dumpLuauStackTrace(L, stderr);
+                if (case != .StackOverflow)
+                    try dumpLuauStackTrace(L, stderr);
             }
         }
         try Runtime.Debug.writerPrint(stderr, "\n<yellow>cause<clear>: This is most likely a bug in zune. Please report this to the developers.\n\n", .{});
