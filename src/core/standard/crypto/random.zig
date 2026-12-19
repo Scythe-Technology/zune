@@ -50,10 +50,12 @@ pub fn lua_fill(L: *VM.lua.State) !i32 {
         return L.Zerror("invalid offset (offset < 0)");
     if (length < 0)
         return L.Zerror("invalid length (length < 0)");
-    if (offset + length > buffer.len)
+    const off: usize = @intCast(offset);
+    const len: usize = @intCast(length);
+    if (off > buffer.len or len > buffer.len - off)
         return L.Zerror("invalid length (offset + length > buffer size)");
 
-    csprng().bytes(buffer[@intCast(offset)..][0..@intCast(length)]);
+    csprng().bytes(buffer[off..][0..len]);
 
     return 0;
 }

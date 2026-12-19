@@ -19,12 +19,11 @@ fn format(uuid: UUID, buf: []u8) void {
     }) catch unreachable;
 }
 
+threadlocal var rng: std.Random.IoSource = .{ .io = undefined };
+
 fn csprng() std.Random {
-    const S = struct {
-        var src: std.Random.IoSource = .{ .io = undefined };
-    };
-    S.src.io = Zune.io();
-    return S.src.interface();
+    rng.io = Zune.io();
+    return rng.interface();
 }
 
 pub fn lua_v4(L: *VM.lua.State) !i32 {
