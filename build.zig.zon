@@ -4,8 +4,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .luau = .{
-            .url = "git+https://github.com/Scythe-Technology/zig-luau#27ce8a3ff84b225e992023a18e6bc762665ea403",
-            .hash = "luau-0.0.0+750-uDAGp3obDAAY4QRqBJoR3KPFp8wlivGUKt4aYVBpz5SK",
+            .url = "git+https://github.com/Scythe-Technology/zig-luau#6ce366ffa7826e28f5dee31a8013fdaec9eeb3ce",
+            .hash = "luau-0.0.0+751-uDAGpzAiDAD5ufj09xGtBR0p89bqln0I6FY2NKR3_HD_",
         },
         .zio = .{
             .url = "git+https://github.com/lalinsky/zio.git#v0.20.1",
@@ -36,8 +36,8 @@
             .hash = "N-V-__8AABiFAwAqgP2q_V4JDj9j46VVGHx8LBkdUqM50Dja",
         },
         .zstd = .{
-            .url = "git+https://github.com/Scythe-Technology/zig-zstd#dca74d57cf15063cfca0d23e4c893963da47d76e",
-            .hash = "zstd-1.7.0-Z4uSuttBAACrx173YvnnxQ7r8etvlC6x8OMHm7-Mov5l",
+            .url = "git+https://github.com/Scythe-Technology/zig-zstd#aab4ff5178af81948dd5cf0ad18e4470b012a8f2",
+            .hash = "zstd-1.8.0-Z4uSur6wAAAklmq_G9H3Dz0JnX3-_icepljEAWaUp3Nt",
         },
         .tls = .{
             .url = "git+https://github.com/ianic/tls.zig#bd22bcb73f423389441a1de80bf031ef1b623cce",
