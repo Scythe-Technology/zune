@@ -6,11 +6,7 @@ const Zune = @import("zune");
 const Scheduler = Zune.Runtime.Scheduler;
 const Scripting = Zune.Runtime.Scripting;
 
-const Stream = Zune.objects.Stream;
-
 const VM = luau.VM;
-
-const hash = std.crypto.hash;
 
 const BufferArray = @This();
 

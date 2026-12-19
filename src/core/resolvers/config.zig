@@ -389,11 +389,6 @@ pub const Parser = struct {
             }
         }
     }
-
-    pub fn deinit(self: *Parser) void {
-        if (self.message) |msg|
-            self.allocator.free(msg);
-    }
 };
 
 pub fn parse(allocator: std.mem.Allocator, contents: []const u8, err_msg: ?*?[]const u8) !Config {

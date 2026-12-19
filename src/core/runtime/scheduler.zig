@@ -845,6 +845,7 @@ pub const Async = struct {
             self.list.remove(&async.node);
             if (comptime builtin.mode == .debug) {
                 Zune.DEFAULT_ALLOCATOR.destroy(async.tracker.?);
+                async.tracker = null;
             }
         }
 

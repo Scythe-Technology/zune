@@ -691,10 +691,8 @@ pub fn lua_loadEnv(L: *VM.lua.State) !i32 {
 
     var iterator = Zune.State.env_map.iterator();
     while (iterator.next()) |entry| {
-        const key = try allocator.dupe(u8, entry.key_ptr.*);
-        defer allocator.free(key);
         try L.pushlstring(entry.value_ptr.*);
-        try L.rawsetfield(-2, key);
+        try L.rawsetfield(-2, entry.key_ptr.*);
     }
 
     try loadEnvironment(L, allocator, ".env");

@@ -51,11 +51,6 @@ pub fn SupportedPlatform() bool {
 const WinApi = struct {
     const w = std.os.windows;
 
-    pub extern "kernel32" fn GetConsoleScreenBufferInfo(
-        hConsoleOutput: w.HANDLE,
-        lpConsoleScreenBufferInfo: *w.CONSOLE.USER_IO.GET_SCREEN_BUFFER_INFO,
-    ) callconv(w.WINAPI) w.BOOL;
-
     pub extern "kernel32" fn GetConsoleOutputCP() callconv(.winapi) w.UINT;
     pub extern "kernel32" fn SetConsoleOutputCP(wCodePageID: w.UINT) callconv(.winapi) w.BOOL;
 

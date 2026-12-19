@@ -16,8 +16,6 @@ var currentTicks: u64 = 0;
 var samples: u64 = 0;
 var frequency: u64 = 10000;
 
-var gcstats: [16]u64 = @splat(0);
-
 var callbacks: ?*VM.lua.Callbacks = null;
 var budget_gate: *const std.atomic.Value(u32) = undefined;
 
@@ -70,9 +68,6 @@ fn interrupt(lua_state: *VM.lua.State, gc: c_int) !void {
                 entry.value_ptr.* += elapsedTicks;
             }
         }
-
-        if (gc > 0)
-            gcstats[@intCast(gc)] += elapsedTicks;
     }
 
     currentTicks = currTicks;
