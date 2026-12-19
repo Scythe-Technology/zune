@@ -44,11 +44,16 @@ fn flateLevel(L: *VM.lua.State) !u4 {
 }
 
 pub fn calcSize(L: *VM.lua.State, container: std.compress.flate.Container) !i32 {
-    const len = try L.Zcheckvalue(u32, 1, null);
-    const bound = Flate.compressBound(container, len);
-    if (bound > std.math.maxInt(u32))
+    const len: u64 = try L.Zcheckvalue(u53, 1, null);
+    const limit: u64 = @min(@as(u64, std.math.maxInt(u53)), @as(u64, std.math.maxInt(usize)));
+    const overhead = (len >> 12) + (len >> 14) + (len >> 25) + @as(u64, switch (container) {
+        .raw, .zlib => 13,
+        .gzip => 25,
+    });
+    const bound = len + overhead;
+    if (bound > limit)
         return L.Zerror("no space");
-    L.pushunsigned(@intCast(bound));
+    try L.Zpushvalue(bound);
     return 1;
 }
 
@@ -60,7 +65,7 @@ pub fn compress(L: *VM.lua.State, container: std.compress.flate.Container) !i32 
         error.NoSpace => return L.Zerror("no space"),
         else => return err,
     };
-    L.pushunsigned(@intCast(n));
+    try L.Zpushvalue(n);
     return 1;
 }
 
@@ -79,6 +84,6 @@ pub fn decompress(L: *VM.lua.State, container: std.compress.flate.Container) !i3
         error.WriteFailed => return L.Zerror("no space"),
         else => return err,
     };
-    L.pushunsigned(@intCast(n));
+    try L.Zpushvalue(n);
     return 1;
 }

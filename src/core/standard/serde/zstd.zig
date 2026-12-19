@@ -18,9 +18,9 @@ fn level(L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_calcSize(L: *VM.lua.State) !i32 {
-    const len = try L.Zcheckvalue(u32, 1, null);
+    const len = std.math.cast(usize, try L.Zcheckvalue(u53, 1, null)) orelse return L.Zerror("no space");
     const bound = zstd.compressBound(len);
-    if (bound > std.math.maxInt(u32))
+    if (bound == 0 or bound > std.math.maxInt(u53))
         return L.Zerror("no space");
 
     try L.Zpushvalue(bound);
