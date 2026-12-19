@@ -413,11 +413,11 @@ pub fn openZune(L: *VM.lua.State, flags: Flags) !void {
         try L.setreadonly(-1, true);
         try L.rawsetfield(VM.lua.REGISTRYINDEX, "_LIBS");
         try L.rawsetglobal("zune");
-    }
 
-    if (comptime builtin.mode == .debug) {
-        std.debug.assert(L.rawgetfield(VM.lua.REGISTRYINDEX, "_LIBS") == .Table);
-        L.pop(1); // drop: _LIBS
+        if (comptime builtin.mode == .debug) {
+            std.debug.assert(L.rawgetfield(VM.lua.REGISTRYINDEX, "_LIBS") == .Table);
+            L.pop(1); // drop: _LIBS
+        }
     }
 }
 
@@ -542,18 +542,48 @@ pub fn main(i: std.process.Init.Minimal) !void {
     try cli.start(args);
 }
 
-pub fn shutdown(sig_handler: ?standard.libraries.process.LuaSigHandler) void {
-    if (sig_handler) |handler| {
-        if (Runtime.Scripting.callSyncGlobalFunction(handler.state, handler.ref, @as(void, undefined)) catch |err| std.debug.panic("{}", .{err})) |res| {
-            switch (res) {
-                .none => return, // User will handle process close.
-                .boolean => |v| if (!v) return, // User decided runtime should handle closure
-                .number => return,
-            }
+const PendingShutdown = struct {
+    state: std.atomic.Value(u8) = .init(0), // 0 = idle, 1 = writing, 2 = ready
+    handler: standard.libraries.process.LuaSigHandler = undefined,
+};
+
+var pending_shutdown: PendingShutdown = .{};
+
+pub fn pollShutdown(scheduler: *Runtime.Scheduler) void {
+    if (pending_shutdown.state.load(.acquire) != 2)
+        return;
+    if (pending_shutdown.handler.state != scheduler.global)
+        return;
+    const handler = pending_shutdown.handler;
+    pending_shutdown.state.store(0, .release);
+
+    if (Runtime.Scripting.callSyncGlobalFunction(handler.state, handler.ref, @as(void, undefined)) catch |err| std.debug.panic("{}", .{err})) |res| {
+        switch (res) {
+            .none => return, // User will handle process close.
+            .boolean => |v| if (!v) return, // User decided runtime should handle closure
+            .number => return,
         }
     }
     Runtime.Engine.stateCleanUp();
     std.process.exit(0);
+}
+
+pub fn shutdown(sig_handler: ?standard.libraries.process.LuaSigHandler) void {
+    if (sig_handler) |handler| {
+        if (pending_shutdown.state.cmpxchgStrong(0, 1, .acq_rel, .acquire) == null) {
+            pending_shutdown.handler = handler;
+            pending_shutdown.state.store(2, .release);
+            if (@as(?*Runtime.Scheduler, @ptrCast(@alignCast(handler.state.userdata)))) |scheduler|
+                scheduler.loop.wake();
+        }
+        return;
+    }
+    if (comptime builtin.os.tag == .windows) {
+        Runtime.Engine.stateCleanUp();
+        std.process.exit(0);
+    } else {
+        std.c._exit(0);
+    }
 }
 
 test {

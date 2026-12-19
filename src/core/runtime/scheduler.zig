@@ -88,7 +88,8 @@ pub fn Queue(comptime T: type) type {
         }
 
         pub fn dequeue(self: *Self) ?T {
-            std.debug.assert(self.head < self.list.items.len);
+            if (self.head >= self.list.items.len)
+                return null;
             const value = self.list.items[self.head];
             self.head += 1;
             return value;
@@ -213,10 +214,10 @@ pub const Synchronization = struct {
     }
 
     pub fn notify(self: *Synchronization) void {
-        if (self.notified.cmpxchgStrong(false, true, .acq_rel, .acquire) != null)
-            return;
-        std.debug.assert(self.notified.load(.acquire) == true);
+        const scheduler: *Scheduler = @alignCast(@fieldParentPtr("sync", self));
+        self.notified.store(true, .release);
         self.async.notify();
+        scheduler.loop.wake();
     }
 
     fn asyncCallback(loop: *zio.ev.Loop, completion: *zio.ev.Completion) void {
@@ -262,41 +263,47 @@ pub const Policy = struct {
     pub var sample_due: std.atomic.Value(bool) = .init(false);
 
     const Resume = struct {
-        previous: ?*Limit,
-        current: ?*Limit,
+        previous: ?*VM.lua.State,
+        active: bool,
 
         fn begin(state: *VM.lua.State) Resume {
-            const previous = resumed;
+            const previous = if (resumed) |entry| entry.thread else null;
             if (!enabled)
-                return .{ .previous = previous, .current = null };
+                return .{ .previous = previous, .active = false };
 
             const scheduler = Scheduler.fromState(state);
             const entry = scheduler.policy.find(state) orelse return .{
                 .previous = previous,
-                .current = null,
+                .active = false,
             };
 
             scheduler.policy.start(scheduler, entry);
             resumed = entry;
-            return .{ .previous = previous, .current = entry };
+            return .{ .previous = previous, .active = true };
         }
 
         fn end(self: Resume, state: *VM.lua.State, status: VM.lua.Status) void {
-            if (self.current) |entry| {
+            if (self.active) {
                 const scheduler = Scheduler.fromState(state);
                 switch (status) {
                     .Yield, .Break => {
-                        if (entry.running)
-                            scheduler.policy.stop(scheduler, entry);
+                        if (scheduler.policy.find(state)) |entry| {
+                            if (entry.running)
+                                scheduler.policy.stop(scheduler, entry);
+                        }
                     },
                     else => scheduler.policy.remove(state),
                 }
             }
 
-            if (self.previous == self.current) {
-                resumed = null;
+            if (self.previous) |prev_thread| {
+                if (prev_thread == state or !enabled) {
+                    resumed = null;
+                } else {
+                    resumed = Scheduler.fromState(state).policy.find(prev_thread);
+                }
             } else {
-                resumed = self.previous;
+                resumed = null;
             }
         }
     };
@@ -422,6 +429,8 @@ pub const Policy = struct {
         const entry = self.find(thread) orelse return;
         if (entry.running)
             self.stop(scheduler, entry);
+        if (resumed == entry)
+            resumed = null;
 
         self.list.remove(&entry.node);
         scheduler.allocator().destroy(entry);
@@ -436,8 +445,10 @@ pub const Policy = struct {
         entry.start = VM.lperf.clock();
 
         const previous = self.running_count.fetchAdd(1, .monotonic);
-        if (previous == 0)
-            scheduler.global.callbacks().interrupt = interruptCallback;
+        if (previous == 0) {
+            const callbacks = scheduler.global.callbacks();
+            @atomicStore(@TypeOf(callbacks.interrupt), &callbacks.interrupt, interruptCallback, .release);
+        }
     }
 
     fn stop(self: *Policy, scheduler: *Scheduler, entry: *Limit) void {
@@ -451,8 +462,7 @@ pub const Policy = struct {
             return;
 
         const callbacks = scheduler.global.callbacks();
-        if (callbacks.interrupt == interruptCallback)
-            callbacks.interrupt = null;
+        _ = @cmpxchgStrong(@TypeOf(callbacks.interrupt), &callbacks.interrupt, interruptCallback, null, .acq_rel, .acquire);
     }
 
     pub fn deinit(self: *Policy, scheduler: *Scheduler) void {
@@ -485,15 +495,7 @@ const FrameKind = enum {
 fn SleepOrder(_: void, a: SleepingThread, b: SleepingThread) std.math.Order {
     const wakeA = a.wake;
     const wakeB = b.wake;
-    if (wakeA == wakeB) {
-        return .eq;
-    } else if (wakeA < wakeB) {
-        return .lt;
-    } else if (wakeA > wakeB) {
-        return .gt;
-    } else {
-        unreachable;
-    }
+    return std.math.order(wakeA, wakeB);
 }
 
 const SleepingQueue = std.PriorityQueue(SleepingThread, void, SleepOrder);
@@ -907,6 +909,8 @@ pub const Debug = struct {
 
         command_ready: std.Io.Event = .unset,
         reply_ready: std.Io.Event = .unset,
+        command_inflight: bool = false,
+        command_done: std.Io.Event = .is_set,
 
         command: ?Command = null,
         reply: ?Reply = null,
@@ -1293,9 +1297,10 @@ inline fn processFrame(self: *Scheduler, comptime frame: FrameKind) void {
             }
         },
         .Deferred => {
-            const list = self.deferred.array();
-            for (list) |deferred| {
-                self.deferred.consume(1);
+            var remaining = self.deferred.count();
+            while (remaining > 0) {
+                const deferred = self.deferred.dequeue() orelse break;
+                remaining -= 1;
                 const thread = deferred.thread.value;
                 TaskState.set(thread, .none);
                 const status = thread.status();
@@ -1348,13 +1353,15 @@ pub fn run(self: *Scheduler) void {
     self.thread_id = std.Thread.getCurrentId();
     self.running = true;
     while (true) {
+        Zune.pollShutdown(self);
         if (!self.hasPendingWork())
             break;
         const now = VM.lperf.clock();
         self.now_clock = now;
         self.resetTimer(now);
         self.processFrame(.EventLoop);
-        if (self.sync.completed.first != null)
+        Zune.pollShutdown(self);
+        if (self.sync.notified.load(.acquire))
             self.processFrame(.Synchronize);
         if (self.sleeping.items.len > 0)
             self.processFrame(.Sleeping);
