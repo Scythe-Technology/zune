@@ -20,6 +20,7 @@ size: ?usize = null,
 alignment: ?std.mem.Alignment = null,
 local_ref: ?i32 = null,
 retained: bool = false,
+mmap_owner: ?*Zune.objects.FileMemoryMap = null,
 type: PointerType,
 data: Info,
 owner: enum { runtime, user, none },
@@ -45,15 +46,19 @@ pub fn getCacheTable(L: *VM.lua.State) void {
 
 pub fn allocBlockPtr(L: *VM.lua.State, size: usize, alignment: std.mem.Alignment) !*CPointer {
     const allocator = Scheduler.fromState(L).allocator();
+    const alloc_size = @max(size, 1);
 
     const mem: [*]u8 = blk: {
-        const bytes = allocator.rawAlloc(@max(size, 1), alignment, @returnAddress()) orelse return std.mem.Allocator.Error.OutOfMemory;
-        @memset(bytes[0..@max(size, 1)], 0);
+        const bytes = allocator.rawAlloc(alloc_size, alignment, @returnAddress()) orelse return std.mem.Allocator.Error.OutOfMemory;
+        @memset(bytes[0..alloc_size], 0);
         break :blk bytes;
     };
 
     getCacheTable(L);
-    const ptr = try L.newuserdatataggedwithmetatable(CPointer, OBJECT_TAG);
+    const ptr = L.newuserdatataggedwithmetatable(CPointer, OBJECT_TAG) catch |err| {
+        allocator.rawFree(mem[0..alloc_size], alignment, @returnAddress());
+        return err;
+    };
 
     ptr.* = .{
         .ptr = @ptrCast(@alignCast(mem)),
@@ -77,8 +82,11 @@ pub fn newStaticPtr(L: *VM.lua.State, static_ptr: ?*anyopaque) !*CPointer {
     getCacheTable(L);
     L.pushlightuserdata(static_ptr);
     if (L.rawget(-2) != .Nil) {
-        L.remove(-2);
-        return L.touserdatatagged(CPointer, -1, OBJECT_TAG) orelse @panic("expected LuaPointer");
+        const existing = L.touserdatatagged(CPointer, -1, OBJECT_TAG) orelse @panic("expected LuaPointer");
+        if (existing.owner != .none) {
+            L.remove(-2);
+            return existing;
+        }
     }
     L.pop(1);
 
@@ -190,28 +198,42 @@ pub fn lua_drop(ptr: *CPointer, L: *VM.lua.State) !i32 {
 }
 
 pub fn lua_offset(ptr: *CPointer, L: *VM.lua.State) !i32 {
+    if (ptr.owner == .none)
+        return L.Zerror("unavailable address");
+
     const pos: i54 = try L.Zcheckvalue(i54, 2, null);
+    const delta: usize = std.math.cast(usize, @abs(pos)) orelse return L.Zerror("offset out of bounds");
+
     if (ptr.ptr == null) {
         if (pos < 0)
             return L.Zerror("negative offset on null pointer is not allowed");
-        _ = try CPointer.newStaticPtr(L, @ptrFromInt(@as(usize, @intCast(pos))));
+        _ = try CPointer.newStaticPtr(L, @ptrFromInt(delta));
         return 1;
     }
-    if (ptr.size) |size| {
-        if (pos > 0 and size < @as(usize, @intCast(pos)))
+
+    const base: usize = @intFromPtr(ptr.ptr);
+    const target_addr: usize = if (pos >= 0) blk: {
+        if (ptr.size) |size| {
+            if (delta > size)
+                return L.Zerror("offset out of bounds");
+        }
+        break :blk std.math.add(usize, base, delta) catch return L.Zerror("offset out of bounds");
+    } else blk: {
+        if (ptr.type == .allocated)
             return L.Zerror("offset out of bounds");
+        break :blk std.math.sub(usize, base, delta) catch return L.Zerror("offset out of bounds");
+    };
+
+    const static = try CPointer.newStaticPtr(L, @ptrFromInt(target_addr));
+
+    if (static.type == .static and static.mmap_owner == null) {
+        if (ptr.size) |size| {
+            static.size = if (pos < 0)
+                std.math.add(usize, size, delta) catch null
+            else
+                size - delta;
+        }
     }
-
-    const static = try CPointer.newStaticPtr(
-        L,
-        if (pos >= 0)
-            @as([*]u8, @ptrCast(ptr.ptr)) + @as(usize, @intCast(pos))
-        else
-            @as([*]u8, @ptrCast(ptr.ptr)) - @as(usize, @intCast(-pos)),
-    );
-
-    if (ptr.size) |size|
-        static.size = if (pos < 0) size + @as(usize, @intCast(-pos)) else size - @as(usize, @intCast(pos));
 
     return 1;
 }
@@ -381,7 +403,7 @@ pub fn GenerateWriteLuaMethod(comptime T: type) fn (ptr: *CPointer, L: *VM.lua.S
                 else => @compileError("Unsupported type"),
             }
 
-            return 1;
+            return 0;
         }
     }.inner;
 }
@@ -511,6 +533,8 @@ pub fn __tostring(L: *VM.lua.State) !i32 {
 }
 
 pub fn __dtor(L: *VM.lua.State, ptr: *CPointer) void {
+    if (ptr.mmap_owner) |owner|
+        owner.ptr_target = null;
     if (ptr.owner != .runtime)
         return;
     switch (ptr.type) {

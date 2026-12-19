@@ -54,6 +54,9 @@ pub fn openLibrary(L: *VM.lua.State, path: [:0]const u8) !*DynamicLibrary {
     const lib = switch (comptime builtin.os.tag) {
         .windows => win: {
             var wide_path: [std.fs.max_path_bytes:0]std.os.windows.WCHAR = undefined;
+            const wide_len = try std.unicode.calcUtf16LeLen(path);
+            if (wide_len > wide_path.len)
+                return error.NameTooLong;
             const n = try std.unicode.utf8ToUtf16Le(&wide_path, path);
             wide_path[n] = 0;
 

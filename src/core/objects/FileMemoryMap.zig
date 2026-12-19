@@ -23,9 +23,26 @@ pub fn PlatformSupported() ?Zune.PlatformSupportKind {
 
 mm: std.Io.File.MemoryMap,
 file_ref: Scripting.Reference = .empty,
+ptr_target: ?*CPointer = null,
 open: bool = true,
 readable: bool = true,
 writable: bool = false,
+
+fn detachPtr(self: *FileMemoryMap) void {
+    if (self.ptr_target) |cptr| {
+        cptr.owner = .none;
+        cptr.ptr = null;
+        cptr.size = 0;
+        cptr.mmap_owner = null;
+    }
+}
+
+fn invalidatePtr(self: *FileMemoryMap, L: *VM.lua.State) void {
+    self.detachPtr();
+    self.ptr_target = null;
+    if (self.mm.memory.len > 0)
+        CPointer.invalidatePtr(L, @ptrCast(self.mm.memory.ptr), true);
+}
 
 pub fn lua_direct_len(self: *FileMemoryMap, res: *VM.lobject.TValue) void {
     res.setnvalue(@floatFromInt(if (self.open) self.mm.memory.len else 0));
@@ -128,8 +145,7 @@ pub fn lua_setLength(self: *FileMemoryMap, L: *VM.lua.State) !i32 {
     if (new_len == 0)
         return L.Zerror("mapping length must be greater than 0");
 
-    if (self.mm.memory.len > 0)
-        CPointer.invalidatePtr(L, @ptrCast(self.mm.memory.ptr), true);
+    self.invalidatePtr(L);
     try self.mm.setLength(Zune.io(), new_len);
     return 0;
 }
@@ -142,13 +158,14 @@ pub fn lua_ptr(self: *FileMemoryMap, L: *VM.lua.State) !i32 {
 
     const cptr = try CPointer.newStaticPtr(L, @ptrCast(self.mm.memory.ptr));
     cptr.size = self.mm.memory.len;
+    self.ptr_target = cptr;
+    cptr.mmap_owner = self;
     return 1;
 }
 
 pub fn lua_close(self: *FileMemoryMap, L: *VM.lua.State) !i32 {
     if (self.open) {
-        if (self.mm.memory.len > 0)
-            CPointer.invalidatePtr(L, @ptrCast(self.mm.memory.ptr), true);
+        self.invalidatePtr(L);
         self.open = false;
         self.mm.destroy(Zune.io());
         self.file_ref.deref(L);
@@ -158,8 +175,7 @@ pub fn lua_close(self: *FileMemoryMap, L: *VM.lua.State) !i32 {
 
 pub fn __dtor(L: *VM.lua.State, self: *FileMemoryMap) void {
     if (self.open) {
-        if (self.mm.memory.len > 0)
-            CPointer.invalidatePtr(L, @ptrCast(self.mm.memory.ptr), false);
+        self.detachPtr();
         self.open = false;
         self.mm.destroy(Zune.io());
         self.file_ref.deref(L);

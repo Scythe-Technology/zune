@@ -217,11 +217,14 @@ pub fn lua_new(self: *CType, L: *VM.lua.State) !i32 {
             L.pop(1);
         },
         .@"struct" => |map| {
-            const offsets = self.type.type.offsets.?;
-
             try L.rawcheckstack(2);
 
             const mem = try L.newbuffer(self.type.type.size);
+
+            if (map.count() == 0)
+                return 1;
+
+            const offsets = self.type.type.offsets.?;
 
             for (map.keys(), map.values(), 0..) |field_name, field_value, order| {
                 if (order > 0)
