@@ -450,8 +450,10 @@ pub const LuaValue = union(enum) {
                 var nrec: u32 = 0;
                 for (v.keys[0..v.len]) |key| switch (key) {
                     .number => |n| {
-                        if (@as(i32, @intFromFloat(n)) == narray + 1)
-                            narray += 1;
+                        if (n == @as(f64, @floatFromInt(@as(u64, narray) + 1)))
+                            narray += 1
+                        else
+                            nrec += 1;
                     },
                     else => nrec += 1,
                 };
@@ -577,7 +579,7 @@ pub inline fn controlledSlice(L: *VM.lua.State, comptime T: type, buf: T, offset
         if (amt == 0)
             return error.NoSpace;
 
-        if (amt > buf.len)
+        if (amt > final.len)
             return L.Zerror("requested size exceeds buffer length");
 
         final = final[0..amt];
