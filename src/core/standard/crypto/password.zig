@@ -45,7 +45,7 @@ pub fn lua_hash(L: *VM.lua.State) !i32 {
                     L.pop(3);
                 },
                 .bcrypt => {
-                    cost = 4;
+                    cost = 10;
                     cost = try L.Zcheckfield(?u32, 2, "cost") orelse cost;
                     if (cost < 4 or cost > 31)
                         return L.Zerror("invalid cost (Must be between 4 to 31)");
