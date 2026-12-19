@@ -453,7 +453,7 @@ pub fn lua_parseResponseHead(L: *VM.lua.State) !i32 {
     if (code < 100 or code > 599)
         return pushErrorResult(L, "invalid status code");
 
-    const reason: ?[]const u8 = if (buf[12] == ' ' and line_end > 13)
+    const reason: ?[]const u8 = if (buf[12] == ' ' and line_end >= 13)
         buf[13..line_end]
     else if (buf[12] == '\r' and line_end == 12)
         null
