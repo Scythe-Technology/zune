@@ -1778,7 +1778,11 @@ const AstSerializer = struct {
         try self.L.rawsetfield(-2, "variable");
 
         const cstNode = self.cst_node_map.find(@ptrCast(node)).?.second.*.as(.stat_compound_assign).?;
-        try self.serializeToken(cstNode.opPosition, &[_]u8{ node.op.toString()[0], '=' }, null);
+        const op = node.op.toString();
+        var op_buf: [3]u8 = undefined;
+        @memcpy(op_buf[0..op.len], op);
+        op_buf[op.len] = '=';
+        try self.serializeToken(cstNode.opPosition, op_buf[0 .. op.len + 1], null);
         try self.L.rawsetfield(-2, "operand");
 
         try node.value.visit(self);
@@ -2331,13 +2335,13 @@ const AstSerializer = struct {
             } else {
                 try typeNode.visit(self);
                 try self.L.rawsetfield(-2, "node");
+            }
 
-                if (i < node.types.size - 1 and !node.types.data.?[i + 1].is(.type_optional) and
-                    separatorPositions < cstNode.separatorPositions.size)
-                {
-                    try self.serializeToken(cstNode.separatorPositions.data.?[separatorPositions], "|", null);
-                    try self.L.rawsetfield(-2, "separator");
-                }
+            if (i < node.types.size - 1 and !node.types.data.?[i + 1].is(.type_optional) and
+                separatorPositions < cstNode.separatorPositions.size)
+            {
+                try self.serializeToken(cstNode.separatorPositions.data.?[separatorPositions], "|", null);
+                try self.L.rawsetfield(-2, "separator");
                 separatorPositions += 1;
             }
 
