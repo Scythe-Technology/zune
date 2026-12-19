@@ -44,7 +44,8 @@ pub fn lua_v4(L: *VM.lua.State) !i32 {
 pub fn lua_v7(L: *VM.lua.State) !i32 {
     const io = Zune.io();
     const ns = std.Io.Clock.now(.real, io).nanoseconds;
-    const ms = @as(u48, @truncate(@as(u64, @intCast(@divTrunc(ns, std.time.ns_per_ms))) & 0xFFFFFFFFFFFF));
+    const ms_signed = @divTrunc(ns, std.time.ns_per_ms);
+    const ms: u48 = if (ms_signed <= 0) 0 else @truncate(@as(u64, @intCast(ms_signed)));
 
     var uuid: UUID = @as(UUID, @intCast(csprng().int(u80))) << 48;
 

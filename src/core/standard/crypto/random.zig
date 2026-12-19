@@ -34,10 +34,11 @@ pub fn lua_nextNumber(L: *VM.lua.State) !i32 {
         return 1;
     };
     const max = try L.Zcheckvalue(f64, 2, null);
-    if (min > max)
+    if (!(min <= max))
         return L.Zerror("invalid range (min > max)");
     const v = csprng().float(f64);
-    L.pushnumber(min + (v * (max - min)));
+    const diff = max - min;
+    L.pushnumber(if (std.math.isInf(diff)) min * (1.0 - v) + max * v else min + (v * diff));
     return 1;
 }
 
