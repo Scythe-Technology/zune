@@ -179,9 +179,6 @@ fn createThread(allocator: std.mem.Allocator, L: *VM.lua.State) !*VM.lua.State {
 
     runtime.scheduler.loop.allocator = allocator;
 
-    const self = try L.newuserdatataggedwithmetatable(Thread, Thread.OBJECT_TAG);
-    self.* = .{ .runtime = runtime };
-
     try Zune.Runtime.Engine.prep(runtime.L);
 
     runtime.L.setsafeenv(VM.lua.GLOBALSINDEX, true);
@@ -189,6 +186,9 @@ fn createThread(allocator: std.mem.Allocator, L: *VM.lua.State) !*VM.lua.State {
     const ML = try runtime.L.newthread();
 
     try ML.Lsandboxthread();
+
+    const self = try L.newuserdatataggedwithmetatable(Thread, Thread.OBJECT_TAG);
+    self.* = .{ .runtime = runtime };
 
     THREADS.append(&runtime.node);
 
