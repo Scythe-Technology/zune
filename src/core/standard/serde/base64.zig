@@ -31,13 +31,26 @@ pub fn lua_calcSize(L: *VM.lua.State) !i32 {
     return 1;
 }
 
+fn slicesOverlap(a: []const u8, b: []const u8) bool {
+    if (a.len == 0 or b.len == 0)
+        return false;
+    const a_start = @intFromPtr(a.ptr);
+    const b_start = @intFromPtr(b.ptr);
+    return a_start < b_start + b.len and b_start < a_start + a.len;
+}
+
 pub fn lua_encode(L: *VM.lua.State) !i32 {
     const src = try Codec.sourceWindow(L);
     if (src.len > MAX_ENCODE_INPUT_LEN)
         return L.Zerror("no space");
     const need = std.base64.standard.Encoder.calcSize(src.len);
     const dest = try destWindow(L, need);
-    const encoded = std.base64.standard.Encoder.encode(dest, src);
+    const encoded = if (slicesOverlap(dest, src)) blk: {
+        const allocator = Zune.Runtime.Scheduler.fromState(L).allocator();
+        const copy = try allocator.dupe(u8, src);
+        defer allocator.free(copy);
+        break :blk std.base64.standard.Encoder.encode(dest, copy);
+    } else std.base64.standard.Encoder.encode(dest, src);
     L.pushnumber(@floatFromInt(@as(u53, @intCast(encoded.len))));
     return 1;
 }
@@ -48,7 +61,12 @@ pub fn lua_decode(L: *VM.lua.State) !i32 {
     if (need > std.math.maxInt(u53))
         return L.Zerror("no space");
     const dest = try destWindow(L, need);
-    try std.base64.standard.Decoder.decode(dest, src);
+    if (slicesOverlap(dest, src)) {
+        const allocator = Zune.Runtime.Scheduler.fromState(L).allocator();
+        const copy = try allocator.dupe(u8, src);
+        defer allocator.free(copy);
+        try std.base64.standard.Decoder.decode(dest, copy);
+    } else try std.base64.standard.Decoder.decode(dest, src);
     L.pushnumber(@floatFromInt(@as(u53, @intCast(need))));
     return 1;
 }
