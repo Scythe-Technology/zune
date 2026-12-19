@@ -255,7 +255,7 @@ pub const InotifyImpl = struct {
                     continue;
                 queueJoined(self, allocator, node.path, name, bit.kind);
             }
-            if (mask & IN.CREATE != 0 and mask & IN.ISDIR != 0 and node.recursive)
+            if (mask & (IN.CREATE | IN.MOVED_TO) != 0 and mask & IN.ISDIR != 0 and node.recursive)
                 addChild(self, allocator, idx, name);
         }
 
@@ -1024,7 +1024,7 @@ pub const WindowsImpl = struct {
             const base = node.buffer[offset..];
             const hdr: *align(1) const Notify = @ptrCast(base.ptr);
             const name_end = offset + @sizeOf(Notify) + hdr.name_len;
-            if (name_end > node.buffer.len)
+            if (name_end > nbytes or name_end > node.buffer.len)
                 break;
             const name_u8 = node.buffer[offset + @sizeOf(Notify) .. name_end];
             if (name_u8.len % 2 == 0) {

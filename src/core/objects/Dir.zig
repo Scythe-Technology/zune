@@ -700,6 +700,7 @@ pub fn lua_setFileTimestamps(self: *Dir, L: *VM.lua.State) !i32 {
     if (!L.isyieldable()) {
         // [SYNC]
         try self.dir.setTimestamps(Zune.io(), path, .{
+            .follow_symlinks = opts.follow_symlinks,
             .access_timestamp = .init(if (atime) |v| .fromNanoseconds(@intCast(v)) else null),
             .modify_timestamp = .init(if (mtime) |v| .fromNanoseconds(@intCast(v)) else null),
         });
@@ -1168,6 +1169,7 @@ pub fn lua_createFile(self: *Dir, L: *VM.lua.State) !i32 {
         .read = opts.read,
         .truncate = opts.truncate,
         .exclusive = opts.exclusive,
+        .nonblocking = opts.nonblocking,
         .resolve_beneath = opts.resolve_beneath,
         .mode = @truncate(opts.permissions),
     });
