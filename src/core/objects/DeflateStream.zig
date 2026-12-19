@@ -87,7 +87,10 @@ pub fn lua_write(self: *DeflateStream, L: *VM.lua.State) !i32 {
             self.finished = true;
             break :blk err;
         };
-        self.sync() catch |err| break :blk err;
+        self.sync() catch |err| {
+            self.finished = true;
+            break :blk err;
+        };
         L.pushunsigned(@intCast(buf.len));
         return 1;
     };
@@ -166,6 +169,9 @@ pub fn create(L: *VM.lua.State, container: flate.Container) !i32 {
         .compress = undefined,
     };
     self.writer.buffer = &self.out_buf;
-    self.reset() catch return L.Zerror("limit exceeded");
+    self.reset() catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return L.Zerror("limit exceeded"),
+    };
     return 1;
 }
