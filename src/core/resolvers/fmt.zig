@@ -33,24 +33,36 @@ fn writeMetamethod__tostring(L: *VM.lua.State, writer: *std.Io.Writer, idx: i32)
     if (!try L.checkstack(2))
         return error.StackOverflow;
     L.pushvalue(idx);
-    defer L.pop(1); // drop: value
     if (L.getmetatable(-1)) {
-        if (!try L.checkstack(2))
+        if (!try L.checkstack(2)) {
+            L.pop(2);
             return error.StackOverflow;
+        }
         const metaType = L.rawgetfield(-1, "__tostring");
-        defer L.pop(2); // drop: field(or result of function), metatable
         if (!metaType.isnoneornil()) {
             if (metaType != .String) {
                 L.pushvalue(-3);
-                L.call(1, 1);
+                if (L.pcall(1, 1, 0) != .Ok) {
+                    L.replace(-3); // move error over value
+                    L.pop(1); // drop: metatable
+                    return error.RaiseLuauError;
+                }
             }
-            if (L.typeOf(-1) != .String)
+            if (L.typeOf(-1) != .String) {
+                L.pop(3); // drop: result, metatable, value
                 return L.Zerror("'__tostring' must return a string");
+            }
             const s = L.tostring(-1) orelse unreachable;
-            try writer.print("{s}", .{s});
+            writer.print("{s}", .{s}) catch |err| {
+                L.pop(3);
+                return err;
+            };
+            L.pop(3); // drop: result, metatable, value
             return true;
         }
+        L.pop(2); // drop: field, metatable
     }
+    L.pop(1); // drop: value
     return false;
 }
 
@@ -196,7 +208,8 @@ fn writeSortedFields(
         return false;
 
     const saved: i32 = @intCast(L.gettop());
-    errdefer L.settop(saved);
+    var keep_error = false;
+    errdefer if (!keep_error) L.settop(saved);
     if (!try L.checkstack(5))
         return error.StackOverflow;
 
@@ -229,7 +242,14 @@ fn writeSortedFields(
             return error.StackOverflow;
         _ = L.rawgeti(keys, slot);
         _ = L.rawgeti(values, slot);
-        try writeField(L, writer, depth, map, max_depth);
+        writeField(L, writer, depth, map, max_depth) catch |err| {
+            if (err == error.RaiseLuauError) {
+                keep_error = true;
+                L.replace(saved + 1);
+                L.settop(saved + 1);
+            }
+            return err;
+        };
     }
     L.settop(saved);
     return true;

@@ -27,7 +27,13 @@ pub fn lua_setEnabled(L: *VM.lua.State) i32 {
 }
 
 pub fn lua_setIndent(L: *VM.lua.State) !i32 {
-    Zune.State.options.format.indent = @fromBackingInt(@truncate(try L.Zcheckvalue(u8, 1, null)));
+    const val = try L.Zcheckvalue(u8, 1, null);
+    Zune.State.options.format.indent = switch (val) {
+        0 => .TwoSpaces,
+        1 => .FourSpaces,
+        2 => .Tabs,
+        else => return L.Zerror("invalid indent (expected 0, 1, or 2)"),
+    };
     return 0;
 }
 
