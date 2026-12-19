@@ -169,6 +169,10 @@ pub fn dumpStackInfo(writer: *std.Io.Writer, padded_string: []u8, info: StackInf
         current_line,
     });
 
+    if (src.len <= 1 or src[0] != '@')
+        return;
+    const path = src[1..];
+
     var buffer: [4096]u8 = undefined;
     var file: std.Io.File = undefined;
     var file_reader: std.Io.File.Reader = undefined;
@@ -176,13 +180,13 @@ pub fn dumpStackInfo(writer: *std.Io.Writer, padded_string: []u8, info: StackInf
     var reader: *std.Io.Reader = undefined;
 
     if (Zune.State.bundle) |*b| {
-        const script = b.loadScript(src[1..]) catch |e| {
+        const script = b.loadScript(path) catch |e| {
             return writeFullPreviewError(writer, padded_string, current_line, "Failed to open source file: {t}", .{e});
         };
         fixed_reader = .fixed(script);
         reader = &fixed_reader;
     } else {
-        file = std.Io.Dir.cwd().openFile(Zune.io(), src[1..], .{ .mode = .read_only }) catch |e| {
+        file = std.Io.Dir.cwd().openFile(Zune.io(), path, .{ .mode = .read_only }) catch |e| {
             return writeFullPreviewError(writer, padded_string, current_line, "Failed to open source file: {t}", .{e});
         };
         file_reader = file.reader(Zune.io(), &buffer);
