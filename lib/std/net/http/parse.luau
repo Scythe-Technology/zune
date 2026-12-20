@@ -115,9 +115,13 @@ end
 function parse.prepare(self: Parser)
     local headers = self.headers
     local length = headers["content-length"]
+    local encoding = headers["transfer-encoding"]
+    if length and encoding then
+        error("invalid content length", 0)
+    end
     if length then
         local n = tonumber(length)
-        if not n or not math.isfinite(n) then
+        if not n or not math.isfinite(n) or n < 0 or n % 1 ~= 0 then
             error("invalid content length", 0)
         end
         if n > self.max_body_size then
@@ -134,7 +138,6 @@ function parse.prepare(self: Parser)
         self.stage = "body"
         return
     end
-    local encoding = headers["transfer-encoding"]
     if not encoding then
         self.state.body_mode = "none"
         self.stage = "done"
@@ -220,6 +223,9 @@ function parse.headers(self: Parser, buf: buffer, count_all: boolean): boolean
         end
 
         local value_start = skipSpace(buf, size, colon + 1)
+        if value_start - pos > self.max_header_size then
+            error("header too large", 0)
+        end
         if value_start >= size then
             return parse.needMore(self, buf, pos)
         end

@@ -189,7 +189,7 @@ local function pullTls(
     buf: buffer,
     offset: number,
     count: number,
-    timeout: number
+    timeout: number?
 ): (number, boolean)
     local ok, result = pcall(conn.read, conn, buf, offset, count, timeout)
     if not ok then
@@ -216,7 +216,7 @@ local function pullChunk(
     timeout: number
 ): (number, boolean)
     if conn then
-        return pullTls(conn, buf, offset, count, timeout)
+        return pullTls(conn, buf, offset, count, if timeout > 0 then timeout else nil)
     end
     if idle_slot and timeout > 0 then
         idle_slot.deadline = server.now + timeout
@@ -311,7 +311,7 @@ local function listen(
     local conn: session.Session? = nil
     local idle_slot: IdleSlot? = nil
     if tls then
-        local ok, accepted = pcall(session.accept, socket, tls, client_timeout)
+        local ok, accepted = pcall(session.accept, socket, tls, if client_timeout > 0 then client_timeout else nil)
         if not ok then
             local err: any = accepted
             if err ~= "timed out" and err ~= "connection closed" and not session.isClosed(err) then
@@ -349,7 +349,7 @@ local function listen(
             local n: number
             local timed_out = false
             if conn then
-                n, timed_out = pullTls(conn, recv_buf, 0, RECV_CHUNK, timeout)
+                n, timed_out = pullTls(conn, recv_buf, 0, RECV_CHUNK, if timeout > 0 then timeout else nil)
             else
                 if idle_slot and timeout > 0 then
                     idle_slot.deadline = server.now + timeout
@@ -540,7 +540,9 @@ local function listen(
             local res_body = response.body
             local len: number
             if not res_body then
-                send_buf, len = Response.writeHead(send_buf, response, -1)
+                local code = response.status or 200
+                local no_body = incoming.method == "HEAD" or (code >= 100 and code < 200) or code == 204 or code == 304
+                send_buf, len = Response.writeHead(send_buf, response, if no_body then -1 else 0)
                 if not sendBuf(socket, conn, send_buf, len) then
                     break
                 end
@@ -719,7 +721,12 @@ local function acceptLoop(
             end
             break
         end
-        conn:setNoDelay(true)
+        if not (pcall(conn.setNoDelay, conn, true)) then
+            if conn.open then
+                pcall(conn.close, conn)
+            end
+            continue
+        end
         if server.active == 0 then
             server.now = os.clock()
         end
@@ -770,6 +777,20 @@ local function startServer(
     if not ok then
         print(err)
         server.stopped = true
+    end
+    if server.stopped then
+        if server.sweep_thread then
+            pcall(task.cancel, server.sweep_thread)
+            server.sweep_thread = nil
+        end
+        if server.socket.open then
+            pcall(server.socket.close, server.socket)
+        end
+        for client in server.clients do
+            if client.open then
+                pcall(client.close, client)
+            end
+        end
     end
     server.running = false
     noteQuiet(server)

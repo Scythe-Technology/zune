@@ -3,6 +3,7 @@
 --!native
 
 local mem = zune.mem
+local ascii = zune.ascii
 
 local parse = require("./parse")
 
@@ -71,7 +72,7 @@ local function parseStatus(self: Parser, buf: buffer): boolean
         return parse.needMore(self, buf, 0)
     end
     if line_end < 12 then
-        return parse.needMore(self, buf, 0)
+        error("invalid status code", 0)
     end
 
     if buffer.readu32(buf, 0) ~= HTTP then
@@ -103,8 +104,8 @@ local function parseStatus(self: Parser, buf: buffer): boolean
     self.status = code
 
     local after = buffer.readu8(buf, 12)
-    if after == 0x20 and line_end > 13 then -- ' '
-        self.reason = buffer.readstring(buf, 13, line_end - 13)
+    if after == 0x20 and line_end >= 13 then -- ' '
+        self.reason = if line_end > 13 then buffer.readstring(buf, 13, line_end - 13) else nil
     elseif after == 0x0D and line_end == 12 then -- '\r'
         self.reason = nil
     else
@@ -211,7 +212,7 @@ function response.writeHead(buf: buffer, info: Response, body_len: number): (buf
 
     if headers then
         for key, value in headers do
-            if body_len >= 0 and key == "Content-Length" then
+            if body_len >= 0 and ascii.eqlIgnoreCase(key, "content-length") then
                 continue
             end
             local klen, vlen = #key, #value
