@@ -20,7 +20,7 @@ export type Object = {
 
 local pack = {}
 
-type PackMode = "top" | "pack"
+type PackMode = "top" | "pack" | "raw" | "sideband"
 
 function pack.packets(src: buffer): Iterator.Iterator
     return Iterator.create(src)
@@ -37,19 +37,24 @@ function pack.sideband(src: buffer): buffer
         end
         local data = item.data
         if item.kind == "flush" then
-            if mode == "pack" then
+            if mode ~= "top" then
                 break
             end
             mode = "top"
         elseif item.kind == "delim" then
             mode = "top"
         elseif data then
-            if mem.eql(data, "packfile\n") then
-                mode = "pack"
-            elseif mem.startsWith(data, "ERR ") then
-                error((string.gsub(buffer.tostring(data), "\n", "")), 0)
-            elseif mode == "pack" then
-                if mem.startsWith(data, "PACK") then
+            if mode == "top" then
+                if mem.eql(data, "packfile\n") then
+                    mode = "pack"
+                elseif mem.startsWith(data, "ERR ") then
+                    error((string.gsub(buffer.tostring(data), "\n", "")), 0)
+                end
+            elseif buffer.len(data) > 0 then
+                if mode == "pack" then
+                    mode = if mem.startsWith(data, "PACK") then "raw" else "sideband"
+                end
+                if mode == "raw" then
                     local err = select(2, array:append(data, 0, buffer.len(data)))
                     if err then
                         error("pack too large", 0)
@@ -287,6 +292,9 @@ function pack.parse(src: buffer): { [string]: Object }
         by_offset[object.header_at] = object
     end
 
+    local pending = #objects
+    local moved = 0
+
     local function resolve(object: Pending): boolean
         if object.oid then
             return true
@@ -304,6 +312,8 @@ function pack.parse(src: buffer): { [string]: Object }
             if object.oid then
                 by_oid_now[object.oid :: any] = object
             end
+            pending -= 1
+            moved += 1
             return finish(true)
         end
         local base: Pending? = nil
@@ -325,16 +335,16 @@ function pack.parse(src: buffer): { [string]: Object }
         if object.oid then
             by_oid_now[object.oid :: any] = object
         end
+        pending -= 1
+        moved += 1
         return finish(true)
     end
 
-    local pending = #objects
     while pending > 0 do
-        local moved = 0
+        moved = 0
         for _, object in objects do
-            if not object.oid and resolve(object) then
-                moved += 1
-                pending -= 1
+            if not object.oid then
+                resolve(object)
             end
         end
         if moved == 0 then

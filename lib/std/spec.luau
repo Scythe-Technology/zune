@@ -99,7 +99,7 @@ local PRINTABLE: { [string]: boolean } = {
 
 local spec = {}
 
-local META_REGISTRY: { [any]: Meta } = {}
+local META_REGISTRY: { [any]: Meta } = setmetatable({}, { __mode = "k" }) :: any
 
 local function register(check: SpecFn, meta: Meta): SpecFn
     META_REGISTRY[check] = meta
@@ -297,6 +297,7 @@ local function nonfiniteValue(value: any): (boolean, string?)
     return miss("nan or infinity", value)
 end
 
+register(spec.any, { kind = "any", name = "any" })
 register(spec.string, { kind = "type", name = "string" })
 register(spec.number, {
     kind = "number",
@@ -850,31 +851,31 @@ function spec.union(...: SpecFn): SpecFn
     local built: SpecFn
     if n == 2 then
         local first, second = rest[1], rest[2]
-        built = function(value: any): (boolean, string?)
+        built = function(...: any): (boolean, string?)
             -- fast path
-            if first(value) or second(value) then
+            if first(...) or second(...) then
                 return true, nil
             end
-            return miss(name, value)
+            return miss(name, ...)
         end
     elseif n == 3 then
         local first, second, third = rest[1], rest[2], rest[3]
-        built = function(value: any): (boolean, string?)
+        built = function(...: any): (boolean, string?)
             -- fast path
-            if first(value) or second(value) or third(value) then
+            if first(...) or second(...) or third(...) then
                 return true, nil
             end
-            return miss(name, value)
+            return miss(name, ...)
         end
     else
-        built = function(value: any): (boolean, string?)
+        built = function(...: any): (boolean, string?)
             -- slow path
             for i = 1, n do
-                if rest[i](value) then
+                if rest[i](...) then
                     return true, nil
                 end
             end
-            return miss(name, value)
+            return miss(name, ...)
         end
     end
     return register(built, {
@@ -1384,8 +1385,8 @@ function spec.reason(check: SpecFn, message: string): SpecFn
     if not text(message) then
         error("reason is required", 2)
     end
-    local built = function(value: any): (boolean, string?)
-        if check(value) then
+    local built = function(...: any): (boolean, string?)
+        if check(...) then
             return true, nil
         end
         return false, message

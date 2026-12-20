@@ -89,7 +89,8 @@ local function runTest(fn: () -> (), info: TestInfo)
     local scope = if #SCOPE_STACK > 0 then `{ansi.dim}{table.concat(SCOPE_STACK, "/")}{ansi.reset} ` else ""
     scope ..= `({ansi.bold}{info.name}{ansi.reset})`
 
-    local time_length = clock_now()
+    local start_time = clock_now()
+    local time_length = 0
     local thread: thread? = coroutine.running()
     local timout = info.timeout or -1
     local skipped = false
@@ -100,7 +101,7 @@ local function runTest(fn: () -> (), info: TestInfo)
                 local level, src, line, count = findTargetTrace()
                 print(
                     `{ansi.yellow}{ansi.bold}DEFER ERROR{ansi.reset} {scope} {ansi.dim}[{secondsToMs(
-                        clock_now() - time_length
+                        clock_now() - start_time
                     )}ms]{ansi.reset} {e}`
                 )
                 print(
@@ -158,7 +159,7 @@ local function runTest(fn: () -> (), info: TestInfo)
                 return
             end
             thread = nil
-            time_length = clock_now() - time_length
+            time_length = clock_now() - start_time
             if delayed_thread then
                 task.cancel(delayed_thread)
             end
@@ -179,7 +180,7 @@ local function runTest(fn: () -> (), info: TestInfo)
         if not main then
             return
         end
-        time_length = clock_now() - time_length
+        time_length = clock_now() - start_time
         if delayed_thread then
             task.cancel(delayed_thread)
         end
@@ -203,9 +204,10 @@ local function runTest(fn: () -> (), info: TestInfo)
             if not main then
                 return
             end
-            time_length = clock_now() - time_length
+            time_length = clock_now() - start_time
             thread = nil
             task.cancel(testing_thread)
+            zune.testing.addFailed(1)
             print(
                 `{ansi.yellow}{ansi.bold}TIMEOUT{ansi.reset} {scope} {ansi.dim}[{secondsToMs(time_length)}ms]{ansi.reset}`
             )
@@ -490,34 +492,33 @@ local conditionals = {
         )
         local ok, err = pcall(self.received)
         if expected then
-            assertExpect(false, type(err) == "string", "expected error to be a string (got %s)", readable(err))
-            assertExpect(
-                false,
-                not ok,
-                "expected %s to %sthrow an error",
-                readable(self.received),
-                flipTag(self.flipped)
-            )
-            local stripped = err:match(`^.+:%d+: (.+)$`)
-            if stripped then
+            if ok then
                 assertExpect(
+                    false,
                     self.flipped,
-                    stripped == expected,
-                    "got error %s expected to %sthrow %s",
-                    readable(stripped),
-                    flipTag(self.flipped),
-                    readable(expected)
+                    "expected %s to %sthrow an error",
+                    readable(self.received),
+                    flipTag(self.flipped)
                 )
-            else
-                assertExpect(
-                    self.flipped,
-                    err == expected,
-                    "got error %s expected to %sthrow %s",
-                    readable(err),
-                    flipTag(self.flipped),
-                    readable(expected)
-                )
+                return
             end
+            if type(err) ~= "string" then
+                if self.flipped then
+                    return
+                end
+                assertExpect(false, false, "expected error to be a string (got %s)", readable(err))
+                return
+            end
+            local stripped = err:match(`^[^\n]-:%d+: (.*)$`)
+            local actual = if stripped and err ~= expected then stripped else err
+            assertExpect(
+                self.flipped,
+                actual == expected,
+                "got error %s expected to %sthrow %s",
+                readable(actual),
+                flipTag(self.flipped),
+                readable(expected)
+            )
         else
             assertExpect(
                 self.flipped,
