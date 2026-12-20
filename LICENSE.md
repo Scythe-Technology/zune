@@ -28,7 +28,7 @@ This project includes third-party components with the following licenses:
 |---------|---------|
 | [`zig-luau`](https://github.com/Scythe-Technology/zig-luau) | [MIT](https://github.com/Scythe-Technology/zig-luau/blob/6ce366ffa7826e28f5dee31a8013fdaec9eeb3ce/LICENSE), [MIT](https://github.com/luau-lang/luau/blob/0.751/LICENSE.txt), [MIT](https://github.com/luau-lang/luau/blob/0.751/lua_LICENSE.txt) |
 | [`zio`](https://github.com/lalinsky/zio) | [MIT](https://github.com/lalinsky/zio/blob/v0.20.1/LICENSE) |
-| [`zig-json`](https://github.com/Scythe-Technology/zig-json) | [MIT](https://github.com/Scythe-Technology/zig-json/blob/594bafadbd123010ca5a2e2c36b89a29544e4b46/LICENSE) |
+| [`zig-json`](https://github.com/Scythe-Technology/zig-json) | [MIT](https://github.com/Scythe-Technology/zig-json/blob/457581a9bdabe589c9de705eded0cd3b8d5a33d8/LICENSE) |
 | [`zig-yaml`](https://github.com/Scythe-Technology/zig-yaml) | [MIT](https://github.com/Scythe-Technology/zig-yaml/blob/fa20c9955c1f38684b022b1fde715edcb558e9ec/LICENSE) |
 | [`zig-lz4`](https://github.com/Scythe-Technology/zig-lz4) | [MIT](https://github.com/Scythe-Technology/zig-lz4/blob/06e4e5569b39026b5307d9db5c4e0a350da1f6e0/LICENSE), [BSD-2-Clause](https://github.com/lz4/lz4/blob/v1.9.4/lib/LICENSE) |
 | [`zpcre2`](https://github.com/Scythe-Technology/zpcre2) | [MIT](https://github.com/Scythe-Technology/zpcre2/blob/f4e180b1f4997e3585d86790571b047c1644b56a/LICENSE), [BSD-3-Clause](https://github.com/Scythe-Technology/zpcre2/blob/f4e180b1f4997e3585d86790571b047c1644b56a/PCRE2-LICENCE.md) |

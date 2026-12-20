@@ -12,8 +12,8 @@
             .hash = "zio-0.20.1-xHbVVI0wLwDgE2dXWDCWH0UfCQYEhnBYHs1Td12oAGeR",
         },
         .json = .{
-            .url = "git+https://github.com/Scythe-Technology/zig-json#594bafadbd123010ca5a2e2c36b89a29544e4b46",
-            .hash = "json-0.4.0-yTw8kwuOAQCJ-7m4aJEbvWY2kMi8Kq-ML9Zulrb_kpuo",
+            .url = "git+https://github.com/Scythe-Technology/zig-json#457581a9bdabe589c9de705eded0cd3b8d5a33d8",
+            .hash = "json-0.5.0-yTw8k3zYAQBUUjVcjLkXRYxVyiq_uQ1WU8kgLXZbc7D-",
         },
         .yaml = .{
             .url = "git+https://github.com/Scythe-Technology//zig-yaml#fa20c9955c1f38684b022b1fde715edcb558e9ec",
