@@ -237,6 +237,14 @@ describe("mode", function()
         local dir = `{TEMP_DIR}/pkg-clean-reset`
         local real, hash = pinProject(dir)
         fs.deleteDir(installed(real, hash), true)
+        fs.makeDir(fs.path.join(real, ".zune", "work"), true)
+        fs.makeDir(fs.path.join(real, ".zune", "std"), true)
+        fs.makeDir(fs.path.join(real, ".zune", "out"), true)
+        fs.makeDir(fs.path.join(real, ".zune", "cache"), true)
+        fs.makeDir(fs.path.join(real, ".zune", "artifacts"), true)
+        fs.makeDir(fs.path.join(real, ".zune", "custom"), true)
+        fs.writeFile(fs.path.join(real, ".zune", "custom", "keep.txt"), "keep")
+        fs.writeFile(fs.path.join(real, ".zune", "note"), "keep")
         local reporter, lines = capture()
         package.clean({
             dir = dir,
@@ -246,6 +254,13 @@ describe("mode", function()
         expect(
             string.find(fs.readFile(fs.path.join(installed(real, hash), "package.luau")), 'name = "sample"', 1, true)
         ).toBeTruthy()
+        expect(fs.stat(fs.path.join(real, ".zune", "work")).kind).toBe("none")
+        expect(fs.stat(fs.path.join(real, ".zune", "std")).kind).toBe("none")
+        expect(fs.stat(fs.path.join(real, ".zune", "out")).kind).toBe("none")
+        expect(fs.stat(fs.path.join(real, ".zune", "cache")).kind).toBe("none")
+        expect(fs.stat(fs.path.join(real, ".zune", "artifacts")).kind).toBe("none")
+        expect(fs.readFile(fs.path.join(real, ".zune", "custom", "keep.txt"))).toBe("keep")
+        expect(fs.readFile(fs.path.join(real, ".zune", "note"))).toBe("keep")
         expect(shown(lines)).toBe(`{ansi.bold}clean finished{ansi.reset}`)
     end)
 
@@ -268,6 +283,64 @@ describe("mode", function()
             `{ansi.dim}  sample-1.0.0-{hash}{ansi.reset}`,
             "",
             `{ansi.bold}download with {ansi.green}install{ansi.reset_color} command{ansi.reset}`,
+        }, "\n"))
+    end)
+
+    test("dry-run", function()
+        local dir = `{TEMP_DIR}/pkg-clean-dry-run`
+        local real, _hash = pinProject(dir)
+        local extra = fs.path.join(real, ".zune", "pkg", `extra-1.0.0-{JUNK}`)
+        fs.makeDir(extra, true)
+        fs.writeFile(fs.path.join(extra, "package.luau"), "return {}\n")
+        fs.makeDir(fs.path.join(real, ".zune", "artifacts"), true)
+        fs.makeDir(fs.path.join(real, ".zune", "work"), true)
+        fs.writeFile(fs.path.join(real, ".zune", "note"), "keep")
+
+        local reporter, lines = capture()
+        package.clean({
+            dir = dir,
+            reporter = reporter,
+            dry_run = true,
+        })
+        expect(fs.stat(extra).kind).toBe("directory")
+        expect(fs.stat(fs.path.join(real, ".zune", "artifacts")).kind).toBe("directory")
+        expect(shown(lines)).toBe(table.concat({
+            `{ansi.bold}would clean dependencies:{ansi.reset}`,
+            `{ansi.dim}  extra-1.0.0-{JUNK}{ansi.reset}`,
+            `{ansi.dim}  artifacts{ansi.reset}`,
+        }, "\n"))
+
+        local env_reporter, env_lines = capture()
+        package.clean({
+            dir = dir,
+            reporter = env_reporter,
+            env = true,
+            dry_run = true,
+        })
+        expect(fs.stat(fs.path.join(real, ".zune", "note")).kind).toBe("file")
+        expect(fs.stat(fs.path.join(real, ".zune", "pkg")).kind).toBe("directory")
+        expect(shown(env_lines)).toBe(table.concat({
+            `{ansi.bold}would clean .zune:{ansi.reset}`,
+            `{ansi.dim}  artifacts{ansi.reset}`,
+            `{ansi.dim}  note{ansi.reset}`,
+            `{ansi.dim}  pkg{ansi.reset}`,
+            `{ansi.dim}  work{ansi.reset}`,
+        }, "\n"))
+
+        local reset_reporter, reset_lines = capture()
+        package.clean({
+            dir = dir,
+            reporter = reset_reporter,
+            reset = true,
+            dry_run = true,
+        })
+        expect(fs.stat(fs.path.join(real, ".zune", "work")).kind).toBe("directory")
+        expect(fs.stat(fs.path.join(real, ".zune", "note")).kind).toBe("file")
+        expect(shown(reset_lines)).toBe(table.concat({
+            `{ansi.bold}would reset .zune:{ansi.reset}`,
+            `{ansi.dim}  artifacts{ansi.reset}`,
+            `{ansi.dim}  pkg{ansi.reset}`,
+            `{ansi.dim}  work{ansi.reset}`,
         }, "\n"))
     end)
 end)

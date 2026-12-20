@@ -118,6 +118,9 @@ export type Context = {
     target: string,
     zune_bin: string?,
     yes: boolean,
+    no_exec: boolean,
+    offline: boolean,
+    dry_run: boolean,
     vendor: boolean,
 
     reporter: Reporter?,
@@ -135,6 +138,9 @@ export type Context = {
     no_fetch: boolean,
     no_unpack: boolean,
     missing: { Node },
+    would_download: { string },
+    would_unpack: { string },
+    would_unpack_seen: { [string]: boolean },
     copy_at: { [string]: Claim },
     install_at: { [string]: Claim },
     out: string?,
@@ -513,6 +519,9 @@ export type Options = {
     target: string?,
     zune_bin: string?,
     yes: boolean?,
+    no_exec: boolean?,
+    offline: boolean?,
+    dry_run: boolean?,
     vendor: boolean?,
     reporter: Reporter?,
     out: string?,
@@ -2584,6 +2593,35 @@ local function fetchWave(ctx: Context, nodes: { Node })
     if #order == 0 then
         return
     end
+    if ctx.offline then
+        local missing: { string } = {}
+        for _, key in order do
+            local primary = groups[key][1]
+            local hash = primary.info.hash
+            local url = primary.info.url or ""
+            local label = if url ~= "" then nameFromUrl(url) else display(primary)
+            if not hash or hash == "" then
+                table.insert(
+                    missing,
+                    `  {primary.info.owner.file or "package.luau"}:{primary.info.line}: {label} (no hash)`
+                )
+            else
+                table.insert(missing, `  {label} ({url})`)
+            end
+        end
+        error(`offline: missing cached dependencies:\n{table.concat(missing, "\n")}`, 0)
+    end
+    if ctx.dry_run then
+        for _, key in order do
+            local primary = groups[key][1]
+            local hash = primary.info.hash
+            local url = primary.info.url or ""
+            local label = if url ~= "" then nameFromUrl(url) else display(primary)
+            local suffix = if not hash or hash == "" then " (no hash)" else ""
+            table.insert(ctx.would_download, `{label}  {url}{suffix}`)
+        end
+        return
+    end
     local first = not ctx.meter.active
     ctx.meter.active = true
     for _, key in order do
@@ -2704,13 +2742,25 @@ local function materialize(ctx: Context, nodes: { Node })
     for _, node in nodes do
         local hash = node.info.hash
         if not hash or hash == "" then
-            if ctx.no_fetch then
+            if ctx.no_fetch or ctx.dry_run then
                 continue
             end
             error(`package.luau:{node.info.line}: hash required for {display(node)}`, 0)
         end
         local found = slot.findSlot(ctx.root_dir, hash)
         if not found and ctx.no_unpack then
+            continue
+        end
+        if ctx.dry_run then
+            if found then
+                node.state.dir = found
+                ctx.settled[node] = true
+            elseif slot.findArchive(hash) and not ctx.would_unpack_seen[hash] then
+                ctx.would_unpack_seen[hash] = true
+                local url = node.info.url or ""
+                local label = if url ~= "" then nameFromUrl(url) else display(node)
+                table.insert(ctx.would_unpack, label)
+            end
             continue
         end
         if found and not created[hash] then
@@ -2888,7 +2938,11 @@ local function resolveGraph(ctx: Context): Package
     for _, pkg in ctx.loaded do
         visit(pkg)
     end
-    if not ctx.no_fetch and not ctx.no_unpack then
+    if
+        not ctx.no_fetch
+        and not ctx.no_unpack
+        and (not ctx.dry_run or (#ctx.would_download == 0 and #ctx.would_unpack == 0))
+    then
         finish(ctx, root)
     end
     return root
@@ -3064,7 +3118,7 @@ local function hashInputs(script: string, inputs: { Node }): string
     return hasher:digest("hex") :: string
 end
 
-local function runStepsFixed(ctx: Context, packages: { Package })
+local function runStepsFixed(ctx: Context, packages: { Package }): { string }
     for _, pkg in packages do
         for _, step in pkg.scheduled do
             if step.kind == "execute" and step.info.script and not fs.path.isAbsolute(step.info.script) then
@@ -3072,6 +3126,7 @@ local function runStepsFixed(ctx: Context, packages: { Package })
             end
         end
     end
+    local pending: { string } = {}
     local seen: { [Package]: boolean } = {}
     local function walk(pkg: Package)
         if seen[pkg] then
@@ -3096,9 +3151,20 @@ local function runStepsFixed(ctx: Context, packages: { Package })
                 if not script_path then
                     error("execute script is required", 0)
                 end
-                script_bytes = fs.readFile(script_path)
+                if not ctx.dry_run or fs.stat(script_path).kind == "file" then
+                    script_bytes = fs.readFile(script_path)
+                end
             end
-            local stamped = step.info.cache ~= false and #inputs > 0
+            local inputs_ready = true
+            if ctx.dry_run then
+                for _, input in inputs do
+                    if not input.state.dir then
+                        inputs_ready = false
+                        break
+                    end
+                end
+            end
+            local stamped = step.info.cache ~= false and #inputs > 0 and inputs_ready
             local stamp = if stamped then hashInputs(script_bytes, inputs) else ""
             local work = if stamped
                 then fs.path.join(ctx.root_dir, ".zune", "work", stamp)
@@ -3106,15 +3172,21 @@ local function runStepsFixed(ctx: Context, packages: { Package })
             step.state.dir = work
             local stamp_file = if stamped then fs.path.join(ctx.root_dir, ".zune", "cache", "s", stamp) else ""
             if stamped and fs.stat(stamp_file).kind == "file" and fs.stat(work).kind == "directory" then
-                local reporter = ctx.reporter
-                if reporter then
-                    reporter:message(`{ansi.dim}skipping cached ({pkg.name}) command step{ansi.reset}`)
+                if not ctx.dry_run and not ctx.no_exec then
+                    local reporter = ctx.reporter
+                    if reporter then
+                        reporter:message(`{ansi.dim}skipping cached ({pkg.name}) command step{ansi.reset}`)
+                    end
                 end
                 continue
             end
             local shown = if step.kind == "execute"
                 then `execute {fs.path.basename(script_path or "")}`
                 else (step.info.run or "")
+            if ctx.no_exec or ctx.dry_run then
+                table.insert(pending, `{pkg.name}: {shown}`)
+                continue
+            end
             if not ctx.yes then
                 local reporter = ctx.reporter
                 if reporter and reporter:confirm("allow?", `run {pkg.name}: {shown}`) ~= true then
@@ -3164,6 +3236,10 @@ local function runStepsFixed(ctx: Context, packages: { Package })
     for _, pkg in packages do
         walk(pkg)
     end
+    if ctx.no_exec and #pending > 0 then
+        error(`execution blocked (--no-exec):\n  {table.concat(pending, "\n  ")}`, 0)
+    end
+    return pending
 end
 
 local function emitValue(value: any, indentLevel: number): string
@@ -3497,6 +3573,9 @@ local function makeContext(options: Options?): Context
         target = target,
         zune_bin = nil,
         yes = opts.yes == true,
+        no_exec = opts.no_exec == true,
+        offline = opts.offline == true,
+        dry_run = opts.dry_run == true,
         vendor = opts.vendor == true,
         reporter = opts.reporter,
         edges = {},
@@ -3518,6 +3597,9 @@ local function makeContext(options: Options?): Context
         no_fetch = false,
         no_unpack = false,
         missing = {},
+        would_download = {},
+        would_unpack = {},
+        would_unpack_seen = {},
         copy_at = {},
         install_at = {},
         out = opts.out,
@@ -3529,7 +3611,110 @@ local function makeContext(options: Options?): Context
     return ctx
 end
 
-local function setup(ctx: Context, with_steps: boolean, ignore_config_status: boolean): (Package, { [string]: string })
+local function say(ctx: Context, text: string)
+    local reporter = ctx.reporter
+    if not reporter then
+        return
+    end
+    reporter:message(text)
+end
+
+local function reportSection(ctx: Context, banner: string, items: { string }): boolean
+    if #items == 0 then
+        return false
+    end
+    say(ctx, `{ansi.bold}{banner}{ansi.reset}`)
+    for _, item in items do
+        say(ctx, `{ansi.dim}  {item}{ansi.reset}`)
+    end
+    return true
+end
+
+local function shortPath(root: string, path: string): string
+    local prefix = `{root}/`
+    if mem.startsWith(path, prefix) then
+        return string.sub(path, #prefix + 1)
+    end
+    local win_prefix = `{root}\\`
+    if mem.startsWith(path, win_prefix) then
+        return string.sub(path, #win_prefix + 1)
+    end
+    return path
+end
+
+local function reportDryRun(ctx: Context, root: Package, pending_exec: { string }, is_build: boolean)
+    local reported = false
+    if reportSection(ctx, "would download:", ctx.would_download) then
+        reported = true
+    end
+    if reportSection(ctx, "would unpack:", ctx.would_unpack) then
+        reported = true
+    end
+    local copies: { string } = {}
+    local modules: { string } = {}
+    local configs: { string } = {}
+    for _, pkg in ctx.loaded do
+        for _, item in pkg.state.copies do
+            if not item.override then
+                local existing = fs.stat(item.key).kind
+                if existing == "file" or existing == "directory" then
+                    continue
+                end
+            end
+            table.insert(copies, shortPath(ctx.root_dir, item.key))
+        end
+        for _, item in pkg.state.modules do
+            local dest = item.dest.state.dir
+            table.insert(modules, if dest then shortPath(ctx.root_dir, dest) else item.dest.name)
+        end
+        if pkg.config ~= nil then
+            table.insert(configs, shortPath(ctx.root_dir, fs.path.join(pkg.dir, ".config.luau")))
+        end
+    end
+    if reportSection(ctx, "would copy:", copies) then
+        reported = true
+    end
+    if reportSection(ctx, "would write modules:", modules) then
+        reported = true
+    end
+    if reportSection(ctx, "would configure:", configs) then
+        reported = true
+    end
+    if reportSection(ctx, "would execute:", pending_exec) then
+        reported = true
+    end
+    if is_build then
+        local bundles: { string } = {}
+        for _, item in root.bundles do
+            table.insert(bundles, shortPath(ctx.root_dir, outputFile(ctx, item.name)))
+        end
+        if reportSection(ctx, "would build:", bundles) then
+            reported = true
+        end
+    end
+    local installs: { string } = {}
+    for _, item in root.state.installs do
+        local folder = outputDir(ctx)
+        if item.dir_node and item.dir_node.state.dir then
+            folder = item.dir_node.state.dir
+        elseif item.dir_text and item.dir_text ~= "" then
+            folder = fs.path.join(folder, item.dir_text)
+        end
+        table.insert(installs, shortPath(ctx.root_dir, fs.path.join(folder, item.name)))
+    end
+    if reportSection(ctx, "would install:", installs) then
+        reported = true
+    end
+    if not reported then
+        say(ctx, "Nothing else to do")
+    end
+end
+
+local function setup(
+    ctx: Context,
+    with_steps: boolean,
+    ignore_config_status: boolean
+): (Package, { [string]: string }, { string })
     local resolved: Package? = nil
     local ok, err = pcall(function()
         resolved = resolveGraph(ctx)
@@ -3551,15 +3736,35 @@ local function setup(ctx: Context, with_steps: boolean, ignore_config_status: bo
         error("package.luau is missing", 0)
     end
     local std_dir: string? = nil
+    local std_needed = false
     for _, pkg in ctx.loaded do
         for _, node in pkg.scheduled do
             if node.kind == "std" then
                 if not std_dir then
-                    std_dir = importStd(ctx.root_dir, ctx.vendor)
+                    if ctx.dry_run then
+                        std_dir = fs.path.join(ctx.root_dir, ".zune", "std")
+                        if fs.stat(std_dir).kind == "none" then
+                            std_needed = true
+                        end
+                    else
+                        std_dir = importStd(ctx.root_dir, ctx.vendor)
+                    end
                 end
                 node.state.dir = std_dir
             end
         end
+    end
+    if ctx.dry_run then
+        if std_needed then
+            table.insert(ctx.would_unpack, ".zune/std")
+        end
+        if #ctx.would_download == 0 and #ctx.would_unpack == 0 then
+            for _, pkg in ctx.loaded do
+                placeFixed(ctx, pkg, with_steps)
+            end
+        end
+        local pending_exec = if with_steps then runStepsFixed(ctx, ctx.loaded) else {}
+        return resolved, {}, pending_exec
     end
     for _, pkg in ctx.loaded do
         placeFixed(ctx, pkg, with_steps)
@@ -3575,16 +3780,20 @@ local function setup(ctx: Context, with_steps: boolean, ignore_config_status: bo
             placeFixed(ctx, pkg, false)
         end
     end
-    return resolved, aliases
+    return resolved, aliases, {}
 end
 
 function package.install(options: Options?): InstallResult
     local ctx = makeContext(options)
     ctx.failed = "install failed"
-    local root, aliases = setup(ctx, true, false)
-    runInstalls(ctx)
-    if ctx.reporter then
-        ctx.reporter:message("Nothing else to do")
+    local root, aliases, pending_exec = setup(ctx, true, false)
+    if ctx.dry_run then
+        reportDryRun(ctx, root, pending_exec, false)
+    else
+        runInstalls(ctx)
+        if ctx.reporter then
+            ctx.reporter:message("Nothing else to do")
+        end
     end
     return {
         root = root.name,
@@ -3847,11 +4056,15 @@ function package.build(options: Options?): string
         end
         ctx.zune_bin = path
     end
-    local root, _aliases = setup(ctx, true, true)
+    local root, _aliases, pending_exec = setup(ctx, true, true)
     if #root.bundles == 0 then
         error(`{ansi.red}build{ansi.reset}: no bundle to build`, 0)
     end
     local folder = outputDir(ctx)
+    if ctx.dry_run then
+        reportDryRun(ctx, root, pending_exec, true)
+        return folder
+    end
     for _, item in root.bundles do
         local entry = item.entry
         if not entry then
@@ -3886,14 +4099,6 @@ function package.build(options: Options?): string
         ctx.reporter:message(`built {folder}`)
     end
     return folder
-end
-
-local function say(ctx: Context, text: string)
-    local reporter = ctx.reporter
-    if not reporter then
-        return
-    end
-    reporter:message(text)
 end
 
 local function depLabel(node: Node): string
@@ -3979,7 +4184,9 @@ local function reportRemoved(ctx: Context, banner: string, rows: { Removed }): b
             say(ctx, `{ansi.dim}{ansi.red}  {row.name}{ansi.reset}`)
         end
     end
-    say(ctx, `{ansi.bold}clean finished{ansi.reset}`)
+    if not ctx.dry_run then
+        say(ctx, `{ansi.bold}clean finished{ansi.reset}`)
+    end
     return true
 end
 
@@ -4005,7 +4212,7 @@ local function removeUnused(ctx: Context, labels: { [string]: string }): boolean
             if hash and labels[hash] then
                 continue
             end
-            local ok = deleteEntry(fs.path.join(pkg_dir, entry.name), entry.kind)
+            local ok = if ctx.dry_run then true else deleteEntry(fs.path.join(pkg_dir, entry.name), entry.kind)
             table.insert(rows, {
                 name = entry.name,
                 ok = ok,
@@ -4015,13 +4222,13 @@ local function removeUnused(ctx: Context, labels: { [string]: string }): boolean
     local artifacts = fs.path.join(ctx.root_dir, ".zune", "artifacts")
     local artifacts_stat = fs.stat(artifacts)
     if artifacts_stat.kind ~= "none" then
-        local ok = deleteEntry(artifacts, artifacts_stat.kind)
+        local ok = if ctx.dry_run then true else deleteEntry(artifacts, artifacts_stat.kind)
         table.insert(rows, {
             name = "artifacts",
             ok = ok,
         })
     end
-    return reportRemoved(ctx, "cleaning dependencies...", rows)
+    return reportRemoved(ctx, if ctx.dry_run then "would clean dependencies:" else "cleaning dependencies...", rows)
 end
 
 local MANAGED_LOCAL: { [string]: boolean } = {
@@ -4043,13 +4250,13 @@ local function deleteLocal(ctx: Context, managed_only: boolean?): { Removed }
         if managed_only and not MANAGED_LOCAL[entry.name] then
             continue
         end
-        local ok = deleteEntry(fs.path.join(dir, entry.name), entry.kind)
+        local ok = if ctx.dry_run then true else deleteEntry(fs.path.join(dir, entry.name), entry.kind)
         table.insert(rows, {
             name = entry.name,
             ok = ok,
         })
     end
-    if not managed_only then
+    if not managed_only and not ctx.dry_run then
         pcall(function()
             if fs.stat(dir).kind == "directory" and #fs.entries(dir) == 0 then
                 fs.deleteDir(dir, false)
@@ -4078,13 +4285,13 @@ local function removeCache(ctx: Context, cache: number, labels: { [string]: stri
         if not matched then
             continue
         end
-        local ok = deleteEntry(fs.path.join(dir, entry.name), entry.kind)
+        local ok = if ctx.dry_run then true else deleteEntry(fs.path.join(dir, entry.name), entry.kind)
         table.insert(rows, {
             name = entry.name,
             ok = ok,
         })
     end
-    return reportRemoved(ctx, "cleaning cache...", rows)
+    return reportRemoved(ctx, if ctx.dry_run then "would clean cache:" else "cleaning cache...", rows)
 end
 
 local function reportMissing(ctx: Context, labels: { string })
@@ -4123,32 +4330,49 @@ function package.clean(options: Options?)
         end
     end
     if reset then
-        deleteLocal(ctx, true)
-        local again = makeContext(opts)
-        again.no_fetch = true
-        resolveGraph(again)
-        local missing: { string } = {}
-        local seen: { [string]: boolean } = {}
-        for _, node in again.missing do
-            local hash = node.info.hash or ""
-            if hash ~= "" and not seen[hash] then
-                seen[hash] = true
-                local label = labels[hash]
-                if not label or label == "" then
-                    label = depLabel(node)
-                end
-                table.insert(missing, label)
+        if ctx.dry_run then
+            if reportRemoved(ctx, "would reset .zune:", deleteLocal(ctx, true)) then
+                worked = true
             end
-        end
-        table.sort(missing)
-        if #missing > 0 then
-            reportMissing(again, missing)
+            local missing: { string } = {}
+            for hash, label in labels do
+                if not slot.findArchive(hash) then
+                    table.insert(missing, if label ~= "" then label else hash)
+                end
+            end
+            table.sort(missing)
+            if #missing > 0 then
+                reportMissing(ctx, missing)
+                worked = true
+            end
         else
-            say(again, `{ansi.bold}clean finished{ansi.reset}`)
+            deleteLocal(ctx, true)
+            local again = makeContext(opts)
+            again.no_fetch = true
+            resolveGraph(again)
+            local missing: { string } = {}
+            local seen: { [string]: boolean } = {}
+            for _, node in again.missing do
+                local hash = node.info.hash or ""
+                if hash ~= "" and not seen[hash] then
+                    seen[hash] = true
+                    local label = labels[hash]
+                    if not label or label == "" then
+                        label = depLabel(node)
+                    end
+                    table.insert(missing, label)
+                end
+            end
+            table.sort(missing)
+            if #missing > 0 then
+                reportMissing(again, missing)
+            else
+                say(again, `{ansi.bold}clean finished{ansi.reset}`)
+            end
+            worked = true
         end
-        worked = true
     elseif env then
-        if reportRemoved(ctx, "cleaning .zune...", deleteLocal(ctx)) then
+        if reportRemoved(ctx, if ctx.dry_run then "would clean .zune:" else "cleaning .zune...", deleteLocal(ctx)) then
             worked = true
         end
     end
