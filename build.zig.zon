@@ -1,6 +1,6 @@
 .{
     .name = .zune,
-    .version = "0.6.1",
+    .version = "0.6.2",
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .luau = .{
