@@ -24,8 +24,8 @@
             .hash = "lz4-0.4.1-OvBcT0VbAACPKiA2rWJ3zkefhKlKlhj95s54REAOfNU_",
         },
         .pcre2 = .{
-            .url = "git+https://github.com/Scythe-Technology/zpcre2#f4e180b1f4997e3585d86790571b047c1644b56a",
-            .hash = "zpcre2-0.1.0-p7xIaOsAMgBeAJyF22v8PhJEqNd5WGGP3pJxLw_5K8Zz",
+            .url = "git+https://github.com/Scythe-Technology/zpcre2#2516dd15ff4aea294fa0398333d0a5f94e2b59fe",
+            .hash = "zpcre2-0.1.0-p7xIaKURAQAsGqqC2H7I-_5wtpdlqAjEkN8G7RETXsS_",
         },
         .datetime = .{
             .url = "git+https://github.com/Scythe-Technology/zdt#f793ef1c9456a74c684f2de22d85b2cc412567a2",
