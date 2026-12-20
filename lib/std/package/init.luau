@@ -2953,12 +2953,7 @@ local function placeFixed(ctx: Context, pkg: Package, defer_steps: boolean?)
             current.state.dir = resolveRelative(ctx, current.info.owner.dir, current.info.place or ".")
         end
         local root_dir = if current then current.state.dir else nil
-        if
-            defer_steps
-            and not root_dir
-            and current
-            and (current.kind == "command" or current.kind == "execute")
-        then
+        if defer_steps and not root_dir and current and (current.kind == "command" or current.kind == "execute") then
             continue
         end
         if sub == nil or not root_dir then
@@ -3267,7 +3262,7 @@ end
 
 function package.seedConfig(dir: string, loaded: LuauConfig?)
     local config = loaded or {} :: LuauConfig
-    local dest = importStd(dir)
+    local dest = importStd(dir, false)
     local aliases: { [string]: string } = {}
     local from = config.aliases
     if from then
@@ -4029,24 +4024,38 @@ local function removeUnused(ctx: Context, labels: { [string]: string }): boolean
     return reportRemoved(ctx, "cleaning dependencies...", rows)
 end
 
-local function deleteLocal(ctx: Context): { Removed }
+local MANAGED_LOCAL: { [string]: boolean } = {
+    artifacts = true,
+    cache = true,
+    out = true,
+    pkg = true,
+    std = true,
+    work = true,
+}
+
+local function deleteLocal(ctx: Context, managed_only: boolean?): { Removed }
     local dir = fs.path.join(ctx.root_dir, ".zune")
     if fs.stat(dir).kind ~= "directory" then
         return {}
     end
     local rows: { Removed } = {}
     for _, entry in entryList(dir) do
+        if managed_only and not MANAGED_LOCAL[entry.name] then
+            continue
+        end
         local ok = deleteEntry(fs.path.join(dir, entry.name), entry.kind)
         table.insert(rows, {
             name = entry.name,
             ok = ok,
         })
     end
-    pcall(function()
-        if fs.stat(dir).kind == "directory" and #fs.entries(dir) == 0 then
-            fs.deleteDir(dir, false)
-        end
-    end)
+    if not managed_only then
+        pcall(function()
+            if fs.stat(dir).kind == "directory" and #fs.entries(dir) == 0 then
+                fs.deleteDir(dir, false)
+            end
+        end)
+    end
     return rows
 end
 
@@ -4114,7 +4123,7 @@ function package.clean(options: Options?)
         end
     end
     if reset then
-        deleteLocal(ctx)
+        deleteLocal(ctx, true)
         local again = makeContext(opts)
         again.no_fetch = true
         resolveGraph(again)
