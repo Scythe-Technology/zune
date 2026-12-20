@@ -19,8 +19,6 @@ local INTERRUPT = 3
 local EOF_BYTE = 4
 local CTRL_BACKSPACE = 23
 local DELETE = 127
-local IGNORED_CONTROL_MIN = 22
-local IGNORED_CONTROL_MAX = 31
 
 local PARAM = 49 -- '1'
 local PARAM_SEP = 59 -- ';'
@@ -252,9 +250,10 @@ local function readTerminal(self: Editor, prompt: string): (string?, string?)
     end
 
     local function newer()
-        if position <= #history then
-            position += 1
+        if position > #history then
+            return
         end
+        position += 1
         if position > #history then
             recall(draft or "")
             draft = nil
@@ -300,7 +299,7 @@ local function readTerminal(self: Editor, prompt: string): (string?, string?)
         elseif byte == NEWLINE or byte == CARRIAGE_RETURN then
             remember(history, line)
             return finish(line, nil)
-        elseif byte == DELETE then
+        elseif byte == DELETE or byte == 0x08 then -- backspace
             if cursor == 0 then
                 continue
             end
@@ -317,7 +316,7 @@ local function readTerminal(self: Editor, prompt: string): (string?, string?)
             draw()
         elseif byte == INTERRUPT or byte == EOF_BYTE then
             return finish(nil, if byte == INTERRUPT then "interrupt" else "eof")
-        elseif byte >= IGNORED_CONTROL_MIN and byte <= IGNORED_CONTROL_MAX then
+        elseif byte < 0x20 and byte ~= TAB then
             continue
         else
             if byte == TAB then
