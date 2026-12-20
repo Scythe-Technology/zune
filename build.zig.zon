@@ -16,7 +16,7 @@
             .hash = "json-0.5.0-yTw8k3zYAQBUUjVcjLkXRYxVyiq_uQ1WU8kgLXZbc7D-",
         },
         .yaml = .{
-            .url = "git+https://github.com/Scythe-Technology//zig-yaml#fa20c9955c1f38684b022b1fde715edcb558e9ec",
+            .url = "git+https://github.com/Scythe-Technology/zig-yaml#fa20c9955c1f38684b022b1fde715edcb558e9ec",
             .hash = "zig_yaml-0.3.0-C1161t_eAgBGR0MvnQ-ltXzflvBnY_wfAwfnIem2LutZ",
         },
         .lz4 = .{
