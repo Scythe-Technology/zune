@@ -40,7 +40,10 @@ function git.parse(url: string): (string, string)
         error("git pin must be a commit", 0)
     end
     local base = string.sub(url, 5, mark)
-    if mark < 8 or not mem.eqlSlice(url, mark - 4, ".git", 0, 4) then
+    while #base > 0 and string.sub(base, #base, #base) == "/" do
+        base = string.sub(base, 1, #base - 1)
+    end
+    if #base < 4 or not mem.eqlSlice(base, #base - 4, ".git", 0, 4) then
         base ..= ".git"
     end
     return base, oid
@@ -125,7 +128,9 @@ function git.archive(url: string, path: string, options: fetch.FetchOptions?): (
         on_progress = opts.on_progress,
         should_stop = opts.should_stop,
     })
-    local loaded, result = pcall(fetch.arrayToBuffer, fetch.loadArray(path))
+    local loaded, result = pcall(function()
+        return fetch.arrayToBuffer(fetch.loadArray(path))
+    end)
     pcall(function()
         io.cwd():deleteFile(path)
     end)

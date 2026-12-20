@@ -714,8 +714,32 @@ local function chooseTarget(map: any, target: string): any
     return map[`{arch}-{os_name}`]
 end
 
+local KEYWORDS: { [string]: boolean } = {
+    ["and"] = true,
+    ["break"] = true,
+    ["do"] = true,
+    ["else"] = true,
+    ["elseif"] = true,
+    ["end"] = true,
+    ["false"] = true,
+    ["for"] = true,
+    ["function"] = true,
+    ["if"] = true,
+    ["in"] = true,
+    ["local"] = true,
+    ["nil"] = true,
+    ["not"] = true,
+    ["or"] = true,
+    ["repeat"] = true,
+    ["return"] = true,
+    ["then"] = true,
+    ["true"] = true,
+    ["until"] = true,
+    ["while"] = true,
+}
+
 local function keyText(key: string): string
-    if string.match(key, "^[%a_][%w_]*$") then
+    if string.match(key, "^[%a_][%w_]*$") and not KEYWORDS[key] then
         return key
     end
     return `["{quote(key)}"]`
@@ -1019,7 +1043,7 @@ local function inside(path: string, root: string): boolean
     if fs.path.isAbsolute(relative) then
         return false
     end
-    return not mem.startsWith(relative, "../") and not mem.startsWith(relative, "..\\")
+    return relative ~= ".." and not mem.startsWith(relative, "../") and not mem.startsWith(relative, "..\\")
 end
 
 local function allow(ctx: Context, path: string): string
@@ -2258,6 +2282,7 @@ local function loadSource(ctx: Context, pkg: Package, source: string, call_build
                 )}{ansi.reset}`
             )
             print(zune.debug.dumpStacktrace(level, count))
+            return err
         end, dep)
         running = false
         if not build_ok then
@@ -2367,12 +2392,15 @@ local function relocate(ctx: Context, node: Node, pkg: Package)
             elseif fs.stat(current).kind == "directory" then
                 fs.deleteDir(current, true)
             end
+            local on_stack = ctx.stack_path[pkg.dir] == true
             ctx.by_path[pkg.dir] = nil
             ctx.stack_path[pkg.dir] = nil
             local real = allow(ctx, dest)
             pkg.dir = real
             ctx.by_path[real] = pkg
-            ctx.stack_path[real] = true
+            if on_stack then
+                ctx.stack_path[real] = true
+            end
             for live, _ in ctx.live do
                 if live.kind == "dependency" and live.info.hash == hash then
                     live.state.dir = real
@@ -2580,6 +2608,7 @@ local function fetchWave(ctx: Context, nodes: { Node })
         return stop
     end
     local running = coroutine.running()
+    local waiting = false
     local labels: { [string]: number } = {}
     for _, key in order do
         while active >= FETCH_CAP do
@@ -2655,12 +2684,14 @@ local function fetchWave(ctx: Context, nodes: { Node })
                 end
             end
             active -= 1
-            if active == 0 then
+            if active == 0 and waiting then
+                waiting = false
                 task.spawn(running)
             end
         end)
     end
     if active > 0 then
+        waiting = true
         coroutine.yield()
     end
     if failure then
@@ -2857,7 +2888,9 @@ local function resolveGraph(ctx: Context): Package
     for _, pkg in ctx.loaded do
         visit(pkg)
     end
-    finish(ctx, root)
+    if not ctx.no_fetch and not ctx.no_unpack then
+        finish(ctx, root)
+    end
     return root
 end
 
@@ -2873,7 +2906,7 @@ local function nodePlace(node: Node): string
     return `{node.kind} {node.name}`
 end
 
-local function placeFixed(ctx: Context, pkg: Package)
+local function placeFixed(ctx: Context, pkg: Package, defer_steps: boolean?)
     for _, node in pkg.scheduled do
         if node.kind == "self" and node.info.place then
             node.state.dir = resolveRelative(ctx, node.info.owner.dir, node.info.place)
@@ -2920,6 +2953,14 @@ local function placeFixed(ctx: Context, pkg: Package)
             current.state.dir = resolveRelative(ctx, current.info.owner.dir, current.info.place or ".")
         end
         local root_dir = if current then current.state.dir else nil
+        if
+            defer_steps
+            and not root_dir
+            and current
+            and (current.kind == "command" or current.kind == "execute")
+        then
+            continue
+        end
         if sub == nil or not root_dir then
             error(
                 `{ansi.red}unresolved{ansi.reset}: unable to resolve path for ({nodePlace(node)})\n{node.info.trace}`,
@@ -3526,7 +3567,7 @@ local function setup(ctx: Context, with_steps: boolean, ignore_config_status: bo
         end
     end
     for _, pkg in ctx.loaded do
-        placeFixed(ctx, pkg)
+        placeFixed(ctx, pkg, with_steps)
     end
     if with_steps then
         runCopies(ctx)
@@ -3535,6 +3576,9 @@ local function setup(ctx: Context, with_steps: boolean, ignore_config_status: bo
     local aliases = writeConfigs(ctx, ctx.loaded, ignore_config_status)
     if with_steps then
         runStepsFixed(ctx, ctx.loaded)
+        for _, pkg in ctx.loaded do
+            placeFixed(ctx, pkg, false)
+        end
     end
     return resolved, aliases
 end
