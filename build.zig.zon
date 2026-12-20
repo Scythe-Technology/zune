@@ -20,8 +20,8 @@
             .hash = "zig_yaml-0.3.0-C1161t_eAgBGR0MvnQ-ltXzflvBnY_wfAwfnIem2LutZ",
         },
         .lz4 = .{
-            .url = "git+https://github.com/Scythe-Technology/zig-lz4#06e4e5569b39026b5307d9db5c4e0a350da1f6e0",
-            .hash = "lz4-0.4.0-OvBcT0hbAADEWGWNLJeRv_1yC1K59cdmAZ2vQ4baydJf",
+            .url = "git+https://github.com/Scythe-Technology/zig-lz4#4e2435da8230474b53396fab98c9abced82133f2",
+            .hash = "lz4-0.4.1-OvBcT0VbAACPKiA2rWJ3zkefhKlKlhj95s54REAOfNU_",
         },
         .pcre2 = .{
             .url = "git+https://github.com/Scythe-Technology/zpcre2#f4e180b1f4997e3585d86790571b047c1644b56a",
