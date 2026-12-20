@@ -30,7 +30,7 @@ This project includes third-party components with the following licenses:
 | [`zio`](https://github.com/lalinsky/zio) | [MIT](https://github.com/lalinsky/zio/blob/v0.20.1/LICENSE) |
 | [`zig-json`](https://github.com/Scythe-Technology/zig-json) | [MIT](https://github.com/Scythe-Technology/zig-json/blob/457581a9bdabe589c9de705eded0cd3b8d5a33d8/LICENSE) |
 | [`zig-yaml`](https://github.com/Scythe-Technology/zig-yaml) | [MIT](https://github.com/Scythe-Technology/zig-yaml/blob/fa20c9955c1f38684b022b1fde715edcb558e9ec/LICENSE) |
-| [`zig-lz4`](https://github.com/Scythe-Technology/zig-lz4) | [MIT](https://github.com/Scythe-Technology/zig-lz4/blob/06e4e5569b39026b5307d9db5c4e0a350da1f6e0/LICENSE), [BSD-2-Clause](https://github.com/lz4/lz4/blob/v1.9.4/lib/LICENSE) |
+| [`zig-lz4`](https://github.com/Scythe-Technology/zig-lz4) | [MIT](https://github.com/Scythe-Technology/zig-lz4/blob/4e2435da8230474b53396fab98c9abced82133f2/LICENSE), [BSD-2-Clause](https://github.com/lz4/lz4/blob/v1.11.1/lib/LICENSE) |
 | [`zpcre2`](https://github.com/Scythe-Technology/zpcre2) | [MIT](https://github.com/Scythe-Technology/zpcre2/blob/2516dd15ff4aea294fa0398333d0a5f94e2b59fe/LICENSE), [BSD-3-Clause](https://github.com/PCRE2Project/pcre2/blob/pcre2-10.50/LICENCE.md) |
 | [`zdt`](https://github.com/Scythe-Technology/zdt) | [Unlicense](https://github.com/Scythe-Technology/zdt/blob/f793ef1c9456a74c684f2de22d85b2cc412567a2/LICENSE) |
 | [`tomlz`](https://github.com/Scythe-Technology/tomlz) | [MIT](https://github.com/Scythe-Technology/tomlz/blob/6271e83c367344cb28b6eb4ac0c4b22a189cf5ea/LICENCE) |

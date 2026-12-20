@@ -84,8 +84,8 @@ Copyright (c) 2021 Jakub Konka
 Same license as zune.
 
 --------------------------------------------------------------------------------
-lz4 0.4.0
-https://github.com/Scythe-Technology/zig-lz4/tree/06e4e5569b39026b5307d9db5c4e0a350da1f6e0
+lz4 0.4.1
+https://github.com/Scythe-Technology/zig-lz4/tree/4e2435da8230474b53396fab98c9abced82133f2
 
 LICENSE
 
@@ -120,14 +120,14 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-lz4 (upstream) v1.9.4
-https://github.com/lz4/lz4/tree/v1.9.4
+lz4 (upstream) v1.11.1
+https://github.com/lz4/lz4/tree/v1.11.1
 
 LICENSE
 
 This repository uses 2 different licenses :
 - all files in the `lib` directory use a BSD 2-Clause license
-- all other files use a GPLv2 license, unless explicitly stated otherwise
+- all other files use a GPL-2.0-or-later license, unless explicitly stated otherwise
 
 Relevant license is reminded at the top of each source file,
 and with presence of COPYING or LICENSE file in associated directories.
@@ -140,7 +140,7 @@ with no intention to support 3rd party integration use cases.
 
 lib/LICENSE
 
-Same license as lz4 0.4.0 LICENSE-LZ4.
+Same license as lz4 0.4.1 LICENSE-LZ4.
 
 --------------------------------------------------------------------------------
 zpcre2 0.1.0
