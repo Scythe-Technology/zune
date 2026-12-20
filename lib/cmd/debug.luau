@@ -1,5 +1,8 @@
 --!strict
---- @description Start interactive debug session for Luau scripts
+--- @description Start interactive debug session for Luau scripts.
+--- @description
+--- @description   debug [--break <source>:<line>] <file> [args...]
+--- @description
 
 local net = zune.net
 local process = zune.process
@@ -584,11 +587,6 @@ commands.n = commands.next
 local args = process.args
 if not args[2] then
     fail("usage", USAGE)
-    return
-end
-if args[2] == "-h" or args[2] == "--help" then
-    out:writeAll(`usage: {USAGE}\n`)
-    process.exit(0)
     return
 end
 local at = 2
