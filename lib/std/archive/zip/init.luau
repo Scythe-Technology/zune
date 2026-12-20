@@ -94,7 +94,7 @@ end
 
 -- TODO: with BufferArray support for streaming zip writing
 function zip.write(files: { File }): buffer
-    if #files > 65535 then
+    if #files >= 65535 then
         error("zip field too wide", 0)
     end
     local parts: { buffer } = {}

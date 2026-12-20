@@ -34,7 +34,7 @@ end
 local function headerName(header: buffer): string
     local name_end = mem.findScalarPos(header, 0, 0, 100)
     local name = buffer.readstring(header, 0, if name_end then name_end else 100)
-    if mem.eqlSlice(header, 257, "ustar", 0, 5) then
+    if mem.eqlSlice(header, 257, "ustar\0", 0, 6) then
         local prefix_end = mem.findScalarPos(header, 345, 0, 155)
         if prefix_end ~= 345 then
             local prefix = buffer.readstring(header, 345, if prefix_end then prefix_end - 345 else 155)
@@ -116,19 +116,21 @@ local function spans(read: Read, limit: number): { Span }
         local size = octalField(buffer.readstring(header, 124, 12))
         local typeflag = buffer.readu8(header, 156)
         local name = headerName(header)
-        if long_name then
-            name = long_name
-            long_name = nil
-        end
-        if pax_path and typeflag ~= 120 and typeflag ~= 103 then -- 'x', 'g'
-            name = pax_path
-            pax_path = nil
+        local meta = typeflag == 76 or typeflag == 120 or typeflag == 103 -- 'L', 'x', 'g'
+        if not meta then
+            if long_name then
+                name = long_name
+                long_name = nil
+            end
+            if pax_path then
+                name = pax_path
+                pax_path = nil
+            end
         end
         local step = size + ((512 - (size % 512)) % 512)
         if at + step > limit then
             error("truncated tar", 0)
         end
-        local meta = typeflag == 76 or typeflag == 120 or typeflag == 103 -- 'L', 'x', 'g'
         if meta and size > META_MAX then
             error("tar header too large", 0)
         end

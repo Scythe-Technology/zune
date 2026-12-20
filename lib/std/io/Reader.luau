@@ -79,21 +79,21 @@ function Reader.readRemainingAlloc(self: Reader, limit: number?): buffer
     local buf = buffer.create(capacity)
     while true do
         local bytes, err = self:read(buf, written)
-        if bytes == 0 or written == lim then
-            if err then
-                error(err, 0)
-            end
+        if err then
+            error(err, 0)
+        end
+        if bytes == 0 then
             break
         end
         written += bytes
-        if capacity < lim then
-            local predicted_size = grow(capacity, written + 1)
-            if predicted_size > capacity then
-                predicted_size = math.min(predicted_size, lim)
-                local new_buf = buffer.create(predicted_size)
-                buffer.copy(new_buf, 0, buf, 0, written)
-                buf, capacity = new_buf, predicted_size
-            end
+        if written >= lim then
+            break
+        end
+        if written >= capacity and capacity < lim then
+            local size = math.min(grow(capacity, written + 1), lim)
+            local next = buffer.create(size)
+            buffer.copy(next, 0, buf, 0, written)
+            buf, capacity = next, size
         end
     end
     if capacity > written then

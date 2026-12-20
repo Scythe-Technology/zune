@@ -1880,6 +1880,221 @@ end
         expect(ran.ok).toBe(true)
         expect(`{out_text}{err_text}`).toBe("target-bin\n")
     end)
+
+    test("no-exec", function()
+        local dir = `{TEMP_DIR}/pkg-no-exec`
+        fs.makeDir(`{dir}/deps/helper/steps`, true)
+        fs.writeFile(`{dir}/deps/helper/in.txt`, "seed")
+        fs.writeFile(`{dir}/deps/helper/steps/stamp.luau`, 'zune.io.cwd():createFile("ran.txt"):close()\n')
+        writePackage(
+            `{dir}/deps/helper`,
+            "helper",
+            [=[
+        b.execute("steps/stamp.luau", {
+            inputs = { b.self():path("in.txt") },
+        })
+]=]
+        )
+        fs.makeDir(dir, true)
+        fs.writeFile(`{dir}/root.txt`, "seed")
+        writePackage(
+            dir,
+            "app",
+            [=[
+        b.dependency({ path = "deps/helper" })
+        b.command({
+            run = "echo hi",
+            inputs = { b.self():path("root.txt") },
+        })
+]=]
+        )
+
+        local ok, err = pcall(function()
+            package.install({
+                dir = dir,
+                yes = true,
+                no_exec = true,
+            })
+        end)
+        expect(ok).toBe(false)
+        local msg = tostring(err)
+        expect(string.find(msg, "execution blocked (--no-exec):", 1, true)).toBeTruthy()
+        expect(string.find(msg, "helper: execute stamp.luau", 1, true)).toBeTruthy()
+        expect(string.find(msg, "app: echo hi", 1, true)).toBeTruthy()
+        expect(fs.stat(`{dir}/.zune/work`).kind).toBe("none")
+
+        package.install({
+            dir = dir,
+            yes = true,
+        })
+        expect(fs.stat(`{dir}/.zune/work`).kind).toBe("directory")
+
+        package.install({
+            dir = dir,
+            no_exec = true,
+        })
+    end)
+
+    test("offline", function()
+        local dir = `{TEMP_DIR}/pkg-offline`
+        local store = `{TEMP_DIR}/pkg-offline-src`
+        fs.makeDir(store, true)
+        local blob = tar.write({
+            {
+                path = "package.luau",
+                mode = 420,
+                data = buffer.fromstring(
+                    'return { name = "offpkg", version = "1.0.0", paths = { "init.luau" }, build = function() end }\n'
+                ),
+            },
+            {
+                path = "init.luau",
+                mode = 420,
+                data = buffer.fromstring('return "offline-ok"\n'),
+            },
+        })
+        local packed = `{store}/offpkg.tar`
+        fs.writeFile(packed, blob)
+        local hash = fetch.hashBuffer(blob)
+        local url = fetch.fileUrl(packed)
+        local cache = fs.path.join(slot.cacheRoot(), "pkg")
+        local function clearCache()
+            pcall(fs.deleteFile, fs.path.join(cache, `offpkg-1.0.0-{hash}.tar`))
+            pcall(fs.deleteFile, fs.path.join(cache, `P_-{hash}.tar`))
+            pcall(fs.deleteFile, fs.path.join(cache, `{hash}.tar`))
+        end
+        clearCache()
+        testing.defer(clearCache)
+
+        writePackage(dir, "app", `        b.dependency(\{ url = "{url}" \})`)
+        local no_hash_ok, no_hash_err = pcall(function()
+            package.install({ dir = dir, offline = true })
+        end)
+        expect(no_hash_ok).toBe(false)
+        expect(string.find(tostring(no_hash_err), "offline: missing cached dependencies:", 1, true)).toBeTruthy()
+        expect(string.find(tostring(no_hash_err), "(no hash)", 1, true)).toBeTruthy()
+
+        writePackage(dir, "app", `        b.dependency(\{ url = "{url}", hash = "{hash}" \})`)
+        local miss_ok, miss_err = pcall(function()
+            package.install({ dir = dir, offline = true })
+        end)
+        expect(miss_ok).toBe(false)
+        expect(string.find(tostring(miss_err), "offline: missing cached dependencies:", 1, true)).toBeTruthy()
+        expect(string.find(tostring(miss_err), "offpkg", 1, true)).toBeTruthy()
+        expect(fs.stat(`{dir}/.zune`).kind).toBe("none")
+
+        package.install({ dir = dir })
+        fs.deleteDir(`{dir}/.zune/pkg`, true)
+        fs.deleteFile(packed)
+
+        package.install({ dir = dir, offline = true })
+        local found = slot.findSlot(real(dir), hash)
+        expect(found).toBeTruthy()
+        expect(fs.readFile(fs.path.join(found :: string, "init.luau"))).toBe('return "offline-ok"\n')
+    end)
+
+    test("dry-run", function()
+        local dir = `{TEMP_DIR}/pkg-dry-run`
+        local store = `{TEMP_DIR}/pkg-dry-run-src`
+        fs.makeDir(store, true)
+        local blob = tar.write({
+            {
+                path = "package.luau",
+                mode = 420,
+                data = buffer.fromstring('return { name = "drypkg", version = "1.0.0", paths = { "init.luau" } }\n'),
+            },
+            {
+                path = "init.luau",
+                mode = 420,
+                data = buffer.fromstring('return "dry"\n'),
+            },
+        })
+        local packed = `{store}/drypkg.tar`
+        fs.writeFile(packed, blob)
+        local hash = fetch.hashBuffer(blob)
+        local url = fetch.fileUrl(packed)
+        local cache = fs.path.join(slot.cacheRoot(), "pkg")
+        local function clearCache()
+            pcall(fs.deleteFile, fs.path.join(cache, `drypkg-1.0.0-{hash}.tar`))
+            pcall(fs.deleteFile, fs.path.join(cache, `P_-{hash}.tar`))
+            pcall(fs.deleteFile, fs.path.join(cache, `{hash}.tar`))
+        end
+        clearCache()
+        testing.defer(clearCache)
+
+        fs.makeDir(dir, true)
+        fs.writeFile(`{dir}/main.luau`, 'print("hi")\n')
+        writePackage(
+            dir,
+            "app",
+            table.concat({
+                `        b.dependency(\{ url = "{url}", hash = "{hash}" \})`,
+                '        b.command({ run = "echo dry" })',
+                "        b.bind({ luau = { aliases = { self = b.self() } } })",
+                '        b.bundle({ name = "app", entry = b.self():path("main.luau") })',
+            }, "\n")
+        )
+
+        local messages: { string } = {}
+        local reporter: package.Reporter = {
+            message = function(_self: package.Reporter, message: string)
+                table.insert(messages, plain(message))
+            end,
+            confirm = function()
+                error("should not prompt in dry-run", 0)
+            end,
+            progress = function() end,
+        }
+
+        package.install({
+            dir = dir,
+            dry_run = true,
+            reporter = reporter,
+        })
+        local report = table.concat(messages, "\n")
+        expect(string.find(report, "would download:", 1, true)).toBeTruthy()
+        expect(string.find(report, "drypkg", 1, true)).toBeTruthy()
+        expect(string.find(report, "would configure:", 1, true)).toBeTruthy()
+        expect(string.find(report, ".config.luau", 1, true)).toBeTruthy()
+        expect(string.find(report, "would execute:", 1, true)).toBeTruthy()
+        expect(string.find(report, "app: echo dry", 1, true)).toBeTruthy()
+        expect(fs.stat(`{dir}/.zune`).kind).toBe("none")
+        expect(fs.stat(`{dir}/.config.luau`).kind).toBe("none")
+
+        local dry_no_exec_ok, dry_no_exec_err = pcall(function()
+            package.install({
+                dir = dir,
+                dry_run = true,
+                no_exec = true,
+                reporter = reporter,
+            })
+        end)
+        expect(dry_no_exec_ok).toBe(false)
+        expect(string.find(tostring(dry_no_exec_err), "execution blocked (--no-exec):", 1, true)).toBeTruthy()
+        expect(string.find(tostring(dry_no_exec_err), "app: echo dry", 1, true)).toBeTruthy()
+
+        local dry_offline_ok, dry_offline_err = pcall(function()
+            package.install({
+                dir = dir,
+                dry_run = true,
+                offline = true,
+                reporter = reporter,
+            })
+        end)
+        expect(dry_offline_ok).toBe(false)
+        expect(string.find(tostring(dry_offline_err), "offline: missing cached dependencies:", 1, true)).toBeTruthy()
+
+        table.clear(messages)
+        package.build({
+            dir = dir,
+            dry_run = true,
+            reporter = reporter,
+        })
+        local build_report = table.concat(messages, "\n")
+        expect(string.find(build_report, "would build:", 1, true)).toBeTruthy()
+        expect(string.find(build_report, fs.path.join(".zune", "out", "app"), 1, true)).toBeTruthy()
+        expect(fs.stat(`{dir}/.zune`).kind).toBe("none")
+    end)
 end)
 
 return nil

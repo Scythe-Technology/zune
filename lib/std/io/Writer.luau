@@ -49,57 +49,67 @@ function Writer.writeAll(self: Writer, src: buffer | string, src_offset: number?
         if err then
             return err
         end
+        if written <= 0 then
+            return "short write"
+        end
         n += written
     end
     return nil
 end
 
+local function writeFixed(self: Writer, buf: buffer, size: number)
+    local err = self:writeAll(buf, 0, size)
+    if err then
+        error(err, 0)
+    end
+end
+
 function Writer.writeu8(self: Writer, value: number)
     local b = buffer.create(1)
     buffer.writeu8(b, 0, value)
-    self:writeAll(b, 0, 1)
+    writeFixed(self, b, 1)
 end
 
 function Writer.writei8(self: Writer, value: number)
     local b = buffer.create(1)
     buffer.writei8(b, 0, value)
-    self:writeAll(b, 0, 1)
+    writeFixed(self, b, 1)
 end
 
 function Writer.writeu16(self: Writer, value: number)
     local b = buffer.create(2)
     buffer.writeu16(b, 0, value)
-    self:writeAll(b, 0, 2)
+    writeFixed(self, b, 2)
 end
 
 function Writer.writei16(self: Writer, value: number)
     local b = buffer.create(2)
     buffer.writei16(b, 0, value)
-    self:writeAll(b, 0, 2)
+    writeFixed(self, b, 2)
 end
 
 function Writer.writeu32(self: Writer, value: number)
     local b = buffer.create(4)
     buffer.writeu32(b, 0, value)
-    self:writeAll(b, 0, 4)
+    writeFixed(self, b, 4)
 end
 
 function Writer.writei32(self: Writer, value: number)
     local b = buffer.create(4)
     buffer.writei32(b, 0, value)
-    self:writeAll(b, 0, 4)
+    writeFixed(self, b, 4)
 end
 
 function Writer.writef32(self: Writer, value: number)
     local b = buffer.create(4)
     buffer.writef32(b, 0, value)
-    self:writeAll(b, 0, 4)
+    writeFixed(self, b, 4)
 end
 
 function Writer.writef64(self: Writer, value: number)
     local b = buffer.create(8)
     buffer.writef64(b, 0, value)
-    self:writeAll(b, 0, 8)
+    writeFixed(self, b, 8)
 end
 
 return Writer

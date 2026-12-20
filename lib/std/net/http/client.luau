@@ -137,8 +137,13 @@ local function readBody(
     return dest
 end
 
+local function hasNoBody(method: string, status: number): boolean
+    return method == "HEAD" or (status >= 100 and status < 200) or status == 204 or status == 304
+end
+
 local function runRequest(
     conn: session.Session,
+    method: string,
     text: string,
     body: RequestBody?,
     limits: Response.ParserLimits?
@@ -186,6 +191,16 @@ local function runRequest(
             local next_pos, status_or_err, reason, headers, content_len, chunked =
                 net.http.parseResponseHead(recv_buf, 0, n, max_headers, max_header_bytes)
             if next_pos and content_len and headers then
+                local status = status_or_err :: number
+                if hasNoBody(method, status) then
+                    return {
+                        ok = status >= 200 and status < 300,
+                        code = status,
+                        reason = reason or "",
+                        headers = headers,
+                        body = nil,
+                    }
+                end
                 if content_len > max_body then
                     error("body too large", 0)
                 end
@@ -202,8 +217,8 @@ local function runRequest(
                         end
                     end
                     return {
-                        ok = status_or_err >= 200 and status_or_err < 300,
-                        code = status_or_err,
+                        ok = status >= 200 and status < 300,
+                        code = status,
                         reason = reason or "",
                         headers = headers,
                         body = res_body,
@@ -306,7 +321,7 @@ function client.request(url: string, options: RequestOptions?): Response
     local text = buildHead(method, parsed, headers, body)
     local tls_arg: session.TlsOptions? = if parsed.tls or force_tls then { host = sni, ca = ca } else nil
     local conn = session.open(parsed, timeout_seconds, tls_arg)
-    local ok, result = pcall(runRequest, conn, text, body, limits)
+    local ok, result = pcall(runRequest, conn, method, text, body, limits)
     local timed_out = conn:timedOut()
     conn:close()
     if not ok then

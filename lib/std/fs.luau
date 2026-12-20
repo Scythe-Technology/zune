@@ -27,8 +27,13 @@ function fs.writeFile(path: string, content: string | buffer)
         nonblocking = true,
     })
     local writer = io.createPosWriter(file)
-    writer:writeAll(content)
+    local ok, err = pcall(function(): string?
+        return writer:writeAll(content)
+    end)
     file:close()
+    if not ok or err then
+        error(err, 0)
+    end
 end
 
 function fs.entries(target: string | Dir): { DirectoryEntry }
@@ -114,6 +119,7 @@ export type CreateOptions = {
     exclusive: boolean?,
     truncate: boolean?,
     mode: number?,
+    nonblocking: boolean?,
 }
 function fs.createFile(path: string, opts: CreateOptions?)
     local options = opts or {} :: CreateOptions
@@ -121,6 +127,7 @@ function fs.createFile(path: string, opts: CreateOptions?)
         read = if options.read == nil then true else options.read,
         exclusive = options.exclusive == true,
         truncate = if options.truncate == nil then true else options.truncate,
+        nonblocking = if options.nonblocking == nil then true else options.nonblocking,
     }
     if options.mode then
         create_opts.permissions = options.mode
@@ -167,32 +174,43 @@ function fs.move(src: string, dest: string, overwrite: boolean?)
     end
 end
 
-local function copyDirectory(src_dir: any, src: string, dest_dir: any, dest: string, overwrite: boolean?)
+local function copyDirectory(src_dir: Dir, dest_dir: Dir, overwrite: boolean?)
     local iter = src_dir:iterate()
-    while true do
-        local entry = iter:next()
-        if not entry then
-            break
-        end
-        if entry.kind == "directory" then
-            local sub_src_dir = src_dir:openDir(entry.name, {
-                iterate = true,
-            })
-            if fs.statFile(dest_dir, entry.name).kind ~= "directory" then
-                dest_dir:createDir(entry.name)
-            else
-                if not overwrite then
-                    sub_src_dir:close()
-                    error("PathAlreadyExists", 0)
-                end
+    local ok, err = pcall(function()
+        while true do
+            local entry = iter:next()
+            if not entry then
+                break
             end
-            local sub_dest_dir = dest_dir:openDir(entry.name)
-            copyDirectory(sub_src_dir, entry.name, sub_dest_dir, entry.name, overwrite)
-        else
-            src_dir:copyFile(entry.name, dest_dir, entry.name, {
-                replace = overwrite,
-            })
+            if entry.kind == "directory" then
+                local sub_src = src_dir:openDir(entry.name, { iterate = true })
+                local sub_dest: Dir? = nil
+                local sub_ok, sub_err = pcall(function()
+                    if fs.statFile(dest_dir, entry.name).kind ~= "directory" then
+                        dest_dir:createDir(entry.name)
+                    elseif not overwrite then
+                        error("PathAlreadyExists", 0)
+                    end
+                    sub_dest = dest_dir:openDir(entry.name)
+                    copyDirectory(sub_src, sub_dest :: Dir, overwrite)
+                end)
+                if sub_dest then
+                    sub_dest:close()
+                end
+                sub_src:close()
+                if not sub_ok then
+                    error(sub_err, 0)
+                end
+            else
+                src_dir:copyFile(entry.name, dest_dir, entry.name, {
+                    replace = overwrite,
+                })
+            end
         end
+    end)
+    iter:close()
+    if not ok then
+        error(err, 0)
     end
 end
 
@@ -200,19 +218,24 @@ function fs.copy(src: string, dest: string, overwrite: boolean?)
     local dir = io.cwd()
     local stat = fs.statFile(dir, src)
     if stat.kind == "directory" then
-        local source_dir = dir:openDir(src, {
-            iterate = true,
-        })
-        if fs.statFile(dir, dest).kind ~= "directory" then
-            dir:createDir(dest)
-        else
-            if not overwrite then
-                source_dir:close()
+        local source_dir = dir:openDir(src, { iterate = true })
+        local target_dir: Dir? = nil
+        local ok, err = pcall(function()
+            if fs.statFile(dir, dest).kind ~= "directory" then
+                dir:createDir(dest)
+            elseif not overwrite then
                 error("PathAlreadyExists", 0)
             end
+            target_dir = dir:openDir(dest)
+            copyDirectory(source_dir, target_dir :: Dir, overwrite)
+        end)
+        if target_dir then
+            target_dir:close()
         end
-        local target_dir = dir:openDir(dest)
-        copyDirectory(source_dir, src, target_dir, dest, overwrite)
+        source_dir:close()
+        if not ok then
+            error(err, 0)
+        end
         return
     end
     dir:copyFile(src, dir, dest, {

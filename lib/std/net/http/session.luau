@@ -129,7 +129,7 @@ local function remaining(gate: Gate): number?
         return nil
     end
     local left = deadline - os.clock()
-    if left <= 0 then
+    if left < 0.001 then
         gate.timed_out = true
         error("timed out", 0)
     end
@@ -166,10 +166,10 @@ function session.parseUrl(raw: string): ParsedUrl
 end
 
 local function socketRecv(self: Session, dest: buffer, offset: number, count: number, timeout: number?): number
-    if count <= 0 then
+    if count <= 0 or not self.socket.open then
         return 0
     end
-    local limit = timeout
+    local limit = if timeout and timeout > 0 then timeout else nil
     if not limit then
         limit = remaining(self.gate)
     end
@@ -357,11 +357,11 @@ end
 function SessionMethods.read(self: Session, dest: buffer, dest_offset: number, count: number, timeout: number?): number
     local state = self.tls_state
     if not state then
-        if count <= 0 then
+        if count <= 0 or not self.socket.open then
             return 0
         end
         local gate = self.gate
-        local limit = timeout or remaining(gate)
+        local limit = if timeout and timeout > 0 then timeout else remaining(gate)
         local amount, err = self.socket:recv(dest, dest_offset, count, limit)
         if err then
             if gate.timed_out or err == "Timeout" then
@@ -578,14 +578,15 @@ function session.open(parsed: ParsedUrl, timeout_seconds: number?, tls_opts: Tls
         })
     end
 
+    local limit = if timeout_seconds and timeout_seconds > 0 then timeout_seconds else nil
     local gate: Gate = {
         timed_out = false,
         socket = nil,
-        deadline = if timeout_seconds then os.clock() + timeout_seconds else nil,
+        deadline = if limit then os.clock() + limit else nil,
     }
     local watchdog: thread? = nil
-    if timeout_seconds then
-        watchdog = task.delay(timeout_seconds, timeoutClose, gate)
+    if limit then
+        watchdog = task.delay(limit, timeoutClose, gate)
     end
 
     local ok, result = pcall(openConnect, gate, parsed.host, parsed.port, tls, watchdog)
@@ -622,7 +623,8 @@ function session.accept(sock: Socket, tls: CryptoTls?, timeout: number?): Sessio
         deadline = nil,
     }
     local conn = newConnection(sock, tls, gate)
-    local ok, err = pcall(handshake, conn, true, timeout)
+    local limit = if timeout and timeout > 0 then timeout else nil
+    local ok, err = pcall(handshake, conn, true, limit)
     if not ok then
         conn:close()
         error(err, 0)

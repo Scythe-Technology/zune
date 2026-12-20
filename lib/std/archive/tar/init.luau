@@ -40,7 +40,7 @@ local function split(path: string): (string?, string?)
             break
         end
         local name_len = len - (slash + 1)
-        if slash <= 155 and name_len <= 100 and name_len > 0 then
+        if slash > 0 and slash <= 155 and name_len <= 100 and name_len > 0 then
             chosen = slash
         end
         i = slash + 1
@@ -101,7 +101,8 @@ function tar.spans(read: Iterator.Read, size: number): { Iterator.Span }
 end
 
 function tar.write(files: { File }): buffer
-    table.sort(files, function(left: File, right: File)
+    local sorted = table.clone(files)
+    table.sort(sorted, function(left: File, right: File)
         return left.path < right.path
     end)
     local blocks: { buffer } = {}
@@ -110,7 +111,7 @@ function tar.write(files: { File }): buffer
         table.insert(blocks, block)
         total += buffer.len(block)
     end
-    for _, file in files do
+    for _, file in sorted do
         if not split(file.path) then
             local record = paxRecord("path", file.path)
             add(headerFor(file.path, #record, 420, "x"))

@@ -127,18 +127,29 @@ local function joinUrl(base: string, location: string): string
         return location
     end
     local parsed = session.parseUrl(base)
+    local scheme = if parsed.tls then "https" else "http"
+    if mem.startsWith(location, "//") then
+        return `{scheme}:{location}`
+    end
+    local host = head.host(parsed.host, parsed.port, if parsed.tls then 443 else 80)
     if mem.startsWith(location, "/") then
-        local scheme = if parsed.tls then "https" else "http"
-        local host = parsed.host
-        if parsed.port ~= (if parsed.tls then 443 else 80) then
-            host = `{host}:{parsed.port}`
-        end
         return `{scheme}://{host}{location}`
     end
-    local scheme_at = mem.findPos(base, 0, "://")
+    local clean = base
+    local cut = mem.findPos(clean, 0, "#")
+    if cut then
+        clean = string.sub(clean, 1, cut)
+    end
+    cut = mem.findPos(clean, 0, "?")
+    if cut then
+        clean = string.sub(clean, 1, cut)
+    end
+    local scheme_at = mem.findPos(clean, 0, "://")
     assert(scheme_at)
-    local path_at = mem.findPos(base, (scheme_at :: number) + 3, "/")
-    local origin = if path_at then string.sub(base, 1, path_at + 1) else `{base}/`
+    local slash_at = mem.findLast(clean, "/")
+    local origin = if slash_at and slash_at >= (scheme_at :: number) + 3
+        then string.sub(clean, 1, slash_at + 1)
+        else `{clean}/`
     return `{origin}{location}`
 end
 
@@ -385,23 +396,27 @@ local function requestOnce(
     end
     local text = `{table.concat(lines, "\r\n")}\r\n\r\n`
     local conn = session.open(parsed, options.timeout or 300)
+    local code = 0
+    local response_headers: { [string]: string } = {}
     local ok, err = pcall(function()
         conn:write(text)
         if body then
             conn:write(body)
         end
+        local rest: buffer
+        code, response_headers, rest = readHeader(conn, options.should_stop)
+        if redirectSpec(code) then
+            return
+        end
+        pump(conn, rest, response_headers, io.createPosWriter(file), hasher, options.on_progress, options.should_stop)
     end)
+    conn:close()
     if not ok then
-        conn:close()
         error(tostring(err), 0)
     end
-    local code, response_headers, rest = readHeader(conn, options.should_stop)
     if redirectSpec(code) then
-        conn:close()
         return code, response_headers, url
     end
-    pump(conn, rest, response_headers, io.createPosWriter(file), hasher, options.on_progress, options.should_stop)
-    conn:close()
     if code < 200 or code >= 300 then
         error(`http {code}`, 0)
     end
@@ -478,7 +493,7 @@ function fetch.toFile(url: string, path: string, options: FetchOptions?): FetchR
     local method = opts.method or "GET"
     local body = opts.body
     for _ = 1, MAX_REDIRECTS do
-        local parent = string.match(path, "^(.*)/[^/]+$")
+        local parent = fs.path.dirname(path)
         if parent and parent ~= "" then
             pcall(function()
                 io.cwd():createDirPath(parent)

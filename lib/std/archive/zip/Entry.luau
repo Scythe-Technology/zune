@@ -50,6 +50,9 @@ function Entry.bytes(self: Entry): buffer
     end
     self:locate()
     if self.method == 0 then
+        if self.count ~= self.size then
+            error("zip size mismatch", 0)
+        end
         if self.count == 0 then
             return buffer.create(0)
         end

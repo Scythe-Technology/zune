@@ -48,7 +48,7 @@ describe("lz4", function()
 
     describe("standard", function()
         local compressed_sample_default =
-            "\x13 \x01\x00\xF3*Lorem ipsum dolor sit amet, consectetur adipiscing elit.\n@\x00\x01\x02\x00\x0FE\x00\xFF\xFF\xFF\xFF\xFF\x04P\n    "
+            "\x13 \x01\x00\xF3*Lorem ipsum dolor sit amet, consectetur adipiscing elit.\n@\x00\x01\x01\x00\x0FE\x00\xFF\xFF\xFF\xFF\xFF\x04P\n    "
 
         describe("compression", function()
             test("default", function()
@@ -96,7 +96,7 @@ describe("lz4", function()
         local compressed_sample_default =
             'd\x05\x00\x00\x04"M\x18d@\xA7P\x00\x00\x00\x13 \x01\x00\xF4*Lorem ipsum dolor sit amet, consectetur adipiscing elit.\nA\x00\x0FE\x00\xFF\xFF\xFF\xFF\xFF\bP\n    \x00\x00\x00\x00\xC0rE3'
         local compressed_sample_level0 =
-            'd\x05\x00\x00\x04"M\x18d@\xA7S\x00\x00\x00\x13 \x01\x00\xF3*Lorem ipsum dolor sit amet, consectetur adipiscing elit.\n@\x00\x01\x02\x00\x0FE\x00\xFF\xFF\xFF\xFF\xFF\x04P\n    \x00\x00\x00\x00\xC0rE3'
+            'd\x05\x00\x00\x04"M\x18d@\xA7S\x00\x00\x00\x13 \x01\x00\xF3*Lorem ipsum dolor sit amet, consectetur adipiscing elit.\n@\x00\x01\x01\x00\x0FE\x00\xFF\xFF\xFF\xFF\xFF\x04P\n    \x00\x00\x00\x00\xC0rE3'
 
         describe("compression", function()
             test("default", function()

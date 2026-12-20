@@ -753,7 +753,7 @@ local function onFrame(peer: Peer, reader: Reader): boolean
 end
 
 local function beginPayload(peer: Peer, reader: Reader, size: number): boolean
-    if size > peer.max_message or reader.message_size + size > peer.max_message then
+    if reader.opcode < 8 and (size > peer.max_message or reader.message_size + size > peer.max_message) then
         failProtocol(peer, "protocol", "message too large", 1009)
         return false
     end
@@ -1123,7 +1123,7 @@ function websocket.connect(url: string, options: ConnectOptions?): Socket
 
     conn:releaseDeadline()
     peer.stage = "active"
-    task.spawn(readLoop, peer, reader, upgrade.spill)
+    task.defer(readLoop, peer, reader, upgrade.spill)
     return socket
 end
 
@@ -1164,7 +1164,7 @@ function websocket.handles(method: string, headers: { [string]: string }): boole
         return false
     end
     local upgrade = headers.upgrade
-    if upgrade and string.lower(upgrade) ~= "websocket" then
+    if not upgrade or string.lower(upgrade) ~= "websocket" then
         return false
     end
     return true
@@ -1255,7 +1255,7 @@ function websocket.accept(conn: session.Session, incoming: UpgradeRequest, spill
         })
     )
     if not wrote then
-        readLoop(peer, reader, nil)
+        conn:close()
         return
     end
     peer.stage = "active"

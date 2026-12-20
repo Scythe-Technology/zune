@@ -175,6 +175,9 @@ local function spans(read: Read, limit: number): { Span }
             local nlen = buffer.readu16(local_hdr, 26)
             local elen = buffer.readu16(local_hdr, 28)
             data_at = local_at + 30 + nlen + elen
+            if method == 0 and compressed ~= uncompressed then
+                error("bad zip directory", 0)
+            end
             if data_at > limit or data_at + compressed > limit then
                 error("truncated zip", 0)
             end

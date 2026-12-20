@@ -93,6 +93,16 @@ local function prompt(
         error("not a terminal")
     end
 
+    local selection = {}
+    if kind == "select" or kind == "multiselect" then
+        assert(options, "Options are required for select and multiselect")
+        assert(#options > 0, "Options cannot be empty")
+        for i = 1, #options do
+            assert((spec.string(options[i])), "Option must be strings")
+            selection[i] = false
+        end
+    end
+
     local was_raw = io.terminal.getCurrentMode() == "raw"
     local enabled = false
     if not was_raw then
@@ -103,14 +113,7 @@ local function prompt(
 
     local input = ""
     local order = 0
-    local selection = {}
     if kind == "select" or kind == "multiselect" then
-        assert(options, "Options are required for select and multiselect")
-        assert(#options > 0, "Options cannot be empty")
-        for i = 1, #options do
-            assert((spec.string(options[i])), "Option must be strings")
-            selection[i] = false
-        end
         for i = 1, #options do
             if kind == "select" then
                 io.stderr:write(
@@ -125,7 +128,9 @@ local function prompt(
                 )
             end
         end
-        io.stderr:write(ansi.cursorMove("up", #options - 1))
+        if #options > 1 then
+            io.stderr:write(ansi.cursorMove("up", #options - 1))
+        end
         io.stderr:write(ansi.cursorMove("gotocol", 0))
         order = 1
     elseif kind == "confirm" then
@@ -136,12 +141,12 @@ local function prompt(
 
     local function renderSelection(id: number, hovered: boolean)
         if kind == "select" then
-            io.stderr:write(`${ansi.cursorMove("gotocol", 0)}\x1b[2K`)
+            io.stderr:write(`{ansi.cursorMove("gotocol", 0)}\x1b[2K`)
             io.stderr:write(
                 ` {if hovered then ansi.paint(ansi.green, ">") else " "} {ansi.paint(ansi.bold, options[id])}`
             )
         else
-            io.stderr:write(`${ansi.cursorMove("gotocol", 0)}\x1b[2K`)
+            io.stderr:write(`{ansi.cursorMove("gotocol", 0)}\x1b[2K`)
             local selected = selection[id]
             if hovered then
                 io.stderr:write(
@@ -166,7 +171,7 @@ local function prompt(
         task.wait()
         local amt = io.stdin:read(input_buf, 0, 3)
         if amt == 0 then
-            continue
+            break
         end
 
         local bytes = {}
@@ -235,12 +240,15 @@ local function prompt(
                 continue
             end
         elseif bytes[1] == 0x03 or bytes[1] == 0x04 then -- interrupt
+            if enabled then
+                io.terminal.restoreMode()
+            end
             error("Interrupted")
-        elseif bytes[1] == 0x0A then -- enter
+        elseif bytes[1] == 0x0A or bytes[1] == 0x0D then -- '\n', '\r'
             break
-        elseif bytes[1] == 0x7F then -- backspace
+        elseif bytes[1] == 0x7F or bytes[1] == 0x08 then -- backspace
             if kind == "text" then
-                if #input == 0 then
+                if order == 0 then
                     continue
                 end
                 io.stderr:write(ansi.cursorMove("left", 1))
@@ -267,9 +275,15 @@ local function prompt(
             end
         elseif bytes[1] >= 0x20 and bytes[1] <= 0x7E then -- printable
             if kind == "text" then
-                input ..= buffer.readstring(input_buf, 0, amt)
-                order += 1
-                io.stderr:write(input_buf, 0, amt)
+                local text = buffer.readstring(input_buf, 0, amt)
+                local tail = input:sub(order + 1)
+                input = `{input:sub(1, order)}{text}{tail}`
+                order += #text
+                io.stderr:write(text)
+                if #tail > 0 then
+                    io.stderr:write(tail)
+                    io.stderr:write(ansi.cursorMove("left", #tail))
+                end
             elseif kind == "confirm" then
                 if bytes[1] == 121 or bytes[1] == 89 then
                     input = "yes"
@@ -309,7 +323,7 @@ local function prompt(
         end
     end
 
-    if not enabled then
+    if enabled then
         io.terminal.restoreMode()
     end
 
@@ -320,13 +334,13 @@ local function prompt(
             io.stderr:write(ansi.cursorMove("down", down))
         end
         for _ = 1, len do
-            io.stderr:write(`${ansi.cursorMove("gotocol", 0)}\x1b[2K`)
+            io.stderr:write(`{ansi.cursorMove("gotocol", 0)}\x1b[2K`)
             io.stderr:write(ansi.cursorMove("up", 1))
         end
         if kind == "select" then
             io.stderr:write(
                 `\x1b[2K{ansi.paint(ansi.green, "✔")} {ansi.paint(ansi.bold, message)} · {ansi.paint(
-                    "green",
+                    ansi.green,
                     options[order]
                 )}`
             )
@@ -352,7 +366,7 @@ local function prompt(
             end
         end
     else
-        io.stderr:write(`${ansi.cursorMove("gotocol", 0)}\x1b[2K`)
+        io.stderr:write(`{ansi.cursorMove("gotocol", 0)}\x1b[2K`)
         io.stderr:write(
             `{ansi.paint(ansi.green, "✔")} {ansi.paint(ansi.bold, message)} · {ansi.paint(ansi.green, input)}`
         )

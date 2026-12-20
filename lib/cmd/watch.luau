@@ -1,5 +1,8 @@
 --!strict
---- @description Hot reloading for Luau scripts
+--- @description Hot reloading for Luau scripts.
+--- @description
+--- @description   watch [--verbose] [run options] <file> [args...]
+--- @description
 
 local net = zune.net
 local task = zune.task
@@ -66,15 +69,12 @@ local function addWatch(
     watched[resolved] = true
 end
 
-local function parseArgs(args: { string }): string?
+local function parseArgs(args: { string }): string
     if not args[2] then
         return fail("usage", USAGE)
     end
     for at = 2, #args do
         local arg = args[at]
-        if arg == "-h" or arg == "--help" then
-            return nil
-        end
         if arg == "--verbose" then
             verbose = true
             continue
@@ -97,11 +97,6 @@ local function parseArgs(args: { string }): string?
 end
 
 local target = parseArgs(process.args)
-if not target then
-    out:writeAll(`usage: {USAGE}\n`)
-    process.exit(0)
-    return
-end
 local resolved_entry, resolved_path = pcall(fs.realPathFileAlloc, io.cwd(), target)
 if resolved_entry then
     entry_path = resolved_path

@@ -1,11 +1,11 @@
 --!strict
 --- @description Install, fetch, and build from package.luau.
 --- @description
---- @description   package install [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [<options>]
+--- @description   package install [--yes] [--no-exec] [--offline] [--dry-run] [--vendor] [--target <arch>-<os>[-<abi>]] [<options>]
 --- @description   package add <url>
 --- @description   package why [hash]
---- @description   package build [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]
---- @description   package clean [--unused] [--cache] [--cache-system] [--env] [--reset]
+--- @description   package build [--yes] [--no-exec] [--offline] [--dry-run] [--vendor] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]
+--- @description   package clean [--unused] [--cache] [--cache-system] [--env] [--reset] [--dry-run]
 --- @description
 
 local mem = zune.mem
@@ -17,11 +17,11 @@ local pkg_tui = require("@zune/package/tui")
 local ansi = require("@zune/ansi").auto()
 
 local USAGE = table.concat({
-    `{ansi.red}usage{ansi.reset}: package install [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [<options>]`,
+    `{ansi.red}usage{ansi.reset}: package install [--yes] [--no-exec] [--offline] [--dry-run] [--vendor] [--target <arch>-<os>[-<abi>]] [<options>]`,
     "       package add <url>",
     "       package why [hash]",
-    "       package build [--yes] [--vendor] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]",
-    "       package clean [--unused] [--cache] [--cache-system] [--env] [--reset]",
+    "       package build [--yes] [--no-exec] [--offline] [--dry-run] [--vendor] [--target <arch>-<os>[-<abi>]] [--zune-bin <file>] [--out <dir>] [--debug] [<options>]",
+    "       package clean [--unused] [--cache] [--cache-system] [--env] [--reset] [--dry-run]",
 }, "\n")
 
 local function parseNumber(text: string): number?
@@ -87,18 +87,17 @@ end
 local function main()
     local args = process.args
     local sub = args[2]
-    if not sub or sub == "-h" or sub == "--help" then
-        print(USAGE)
-        if not sub then
-            process.exit(1)
-        end
-        return
+    if not sub then
+        error(USAGE, 0)
     end
 
     local reporter = pkg_tui.reporter()
 
     local options: pkg.Options = {
         yes = false,
+        no_exec = false,
+        offline = false,
+        dry_run = false,
         vendor = false,
         target = nil,
         zune_bin = nil,
@@ -117,6 +116,12 @@ local function main()
         local arg = args[i]
         if arg == "--yes" then
             options.yes = true
+        elseif arg == "--no-exec" and (sub == "install" or sub == "build") then
+            options.no_exec = true
+        elseif arg == "--offline" and (sub == "install" or sub == "build") then
+            options.offline = true
+        elseif arg == "--dry-run" and (sub == "install" or sub == "build" or sub == "clean") then
+            options.dry_run = true
         elseif arg == "--vendor" and (sub == "install" or sub == "build") then
             options.vendor = true
         elseif arg == "--target" then
