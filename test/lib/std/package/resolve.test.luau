@@ -2092,7 +2092,7 @@ end
         })
         local build_report = table.concat(messages, "\n")
         expect(string.find(build_report, "would build:", 1, true)).toBeTruthy()
-        expect(string.find(build_report, ".zune/out/app", 1, true)).toBeTruthy()
+        expect(string.find(build_report, fs.path.join(".zune", "out", "app"), 1, true)).toBeTruthy()
         expect(fs.stat(`{dir}/.zune`).kind).toBe("none")
     end)
 end)

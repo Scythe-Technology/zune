@@ -3756,7 +3756,7 @@ local function setup(
     end
     if ctx.dry_run then
         if std_needed then
-            table.insert(ctx.would_unpack, ".zune/std")
+            table.insert(ctx.would_unpack, fs.path.join(".zune", "std"))
         end
         if #ctx.would_download == 0 and #ctx.would_unpack == 0 then
             for _, pkg in ctx.loaded do
