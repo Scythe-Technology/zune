@@ -1123,7 +1123,7 @@ function websocket.connect(url: string, options: ConnectOptions?): Socket
 
     conn:releaseDeadline()
     peer.stage = "active"
-    task.spawn(readLoop, peer, reader, upgrade.spill)
+    task.defer(readLoop, peer, reader, upgrade.spill)
     return socket
 end
 
